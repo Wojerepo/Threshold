@@ -52,11 +52,13 @@ export function wayBack(rooms: Rooms, target: string): Map<string, { steps: numb
 /** The promise the generator makes: every room can be entered, and every room has a way home. */
 export const solvable = (rooms: Rooms, start: string) => reachable(rooms, start).size === rooms.size && wayBack(rooms, start).size === rooms.size;
 
+/** Runs are long and layouts hold still, so there has to be somewhere to get to. */
+export const SPRAWL = 1.6;
 export function generate(floor: FloorDef, seed: number, prefix = ''): Level {
   const rng = new Rng(seed);
   const rooms: Rooms = new Map();
   const parent = new Map<string, { room: string; door: number; entry: number }>();
-  const target = rng.int(floor.rooms.min, floor.rooms.max);
+  const target = Math.round(rng.int(floor.rooms.min, floor.rooms.max) * SPRAWL);
   const startMod = floor.modules.find(m => m.role === 'threshold') ?? floor.modules[0]!;
   const start = `${prefix}r0`;
   rooms.set(start, instantiate(floor, startMod, start, 0, rng));
@@ -72,7 +74,7 @@ export function generate(floor: FloorDef, seed: number, prefix = ''): Level {
   let n = 1;
   while (rooms.size < target && open.length) {
     // bias toward the frontier so levels have real depth, not a blob around the door
-    const idx = rng.chance(0.62) ? open.length - 1 : rng.int(0, open.length - 1);
+    const idx = rng.chance(0.72) ? open.length - 1 : rng.int(0, open.length - 1);
     const slot = open.splice(idx, 1)[0]!;
     const from = rooms.get(slot.room)!, depth = from.depth + 1;
     const late = rooms.size > target * 0.4;

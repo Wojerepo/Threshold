@@ -29,7 +29,7 @@ export function abbreviate(name: string, max: number): string {
 }
 export const useVerb = (d: ItemDef): string => {
   const u = d.use!;
-  if (u.special) return ({ beacon: 'Place beacon', relay: 'Reopen threshold', spray: 'Spray', firesalt: 'Throw', greekfire: 'Throw', chlorine: 'Throw', noise: 'Throw', cake: 'Place', purify: 'Purify water', repair: 'Repair held item', battery: 'Recharge held device', film: 'Load camera', read: 'Read', outlet: 'Install outlet', stove: 'Cook', filter: 'Fit new filter' } as const)[u.special];
+  if (u.special) return ({ glow: 'Drop one', chalk: 'Draw arrow', extender: 'Plant here', rope: 'Pay out / tie off', beacon: 'Place beacon', relay: 'Reopen threshold', spray: 'Spray', firesalt: 'Throw', greekfire: 'Throw', chlorine: 'Throw', noise: 'Throw', cake: 'Place', purify: 'Purify water', repair: 'Repair held item', battery: 'Recharge held device', film: 'Load camera', read: 'Read', outlet: 'Install outlet', stove: 'Cook', filter: 'Fit new filter' } as const)[u.special];
   return d.category === 'food' ? 'Eat' : d.category === 'water' ? 'Drink' : 'Use';
 };
 const canEquip = (d: ItemDef | undefined) => !!d && (!!d.weapon || !!d.device || d.use?.special === 'repair');

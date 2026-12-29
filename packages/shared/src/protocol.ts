@@ -77,7 +77,7 @@ export interface EntityView {
   phase: number;                       // free-running animation seed
 }
 export interface GroundView { id: string; room: string; x: number; z: number; itemId: string; count: number; cache?: string; held?: string } // cache = death cache owner; held = player id with reservation
-export interface PatchView { id: string; kind: 'fire' | 'gas' | 'salt' | 'cake' | 'noise' | 'beacon'; room: string; x: number; z: number; r: number; until: number }
+export interface PatchView { id: string; kind: 'fire' | 'gas' | 'salt' | 'cake' | 'noise' | 'beacon' | 'extender' | 'glow' | 'arrow' | 'rope'; room: string; x: number; z: number; r: number; until: number; yaw?: number; hue?: number; /** extender: in touch with the door */ on?: boolean; /** rope: x,z pairs from the home end */ pts?: number[]; chain?: string; seq?: number }
 /** 0..1 inputs of the corruption stack. There is deliberately no sanity readout anywhere in the UI. */
 export interface Corruption { sanity: number; stability: number; proximity: number; health: number; base: number }
 export interface SelfView {
@@ -89,7 +89,7 @@ export interface SelfView {
   sick: boolean; breath: number;       // 0..1 air left when submerged
   corruption: Corruption;
   /** compass: bearing (yaw in room space) of the next door toward the threshold; strength 0..1; jitter 0..1. null in the hub. */
-  signal: { yaw: number; strength: number; jitter: number } | null;
+  signal: { yaw: number; strength: number; jitter: number; rope?: boolean } | null;
   action: { label: string; start: number; dur: number } | null;
   hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;
   light: boolean; camera: boolean; recording: number; // seconds of current take

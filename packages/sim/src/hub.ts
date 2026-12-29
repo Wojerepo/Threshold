@@ -15,7 +15,7 @@ export function newSave(name: string, seed: number): SaveGame {
   const now = new Date().toISOString();
   let n = 0; const mk = (itemId: string, count = 1): ItemStack => { const d = itemDef(itemId); return { uid: `s${n++}`, itemId, count, x: 0, y: 0, rot: 0, ...(d?.spoilageRate ? { spoil: { used: 0, at: 0, mult: SPOIL.shelf } } : {}), ...(d?.weapon ? { dur: d.weapon.durability } : d?.device ? { dur: d.device.charge } : {}) }; };
   const stash = { ...HUB_TIERS[0]!.stash, items: [] as ItemStack[] };
-  for (const [id, c] of [['item.food.canned_beans', 3], ['item.food.crackers', 2], ['item.water.clean_bottle', 4], ['item.water.almond', 1], ['item.medical.bandage', 2], ['item.power.fuel_can', 1], ['item.tool.film', 1], ['item.tool.beacon', 1], ['item.cable.short', 1], ['item.component.scrap', 6], ['item.component.cloth', 3], ['item.component.wiring', 2]] as const)
+  for (const [id, c] of [['item.food.canned_beans', 3], ['item.food.crackers', 2], ['item.water.clean_bottle', 4], ['item.water.almond', 1], ['item.medical.bandage', 2], ['item.power.fuel_can', 1], ['item.tool.film', 1], ['item.tool.beacon', 1], ['item.tool.glowstick', 10], ['item.tool.chalk', 10], ['item.tool.rope', 1], ['item.tool.extender', 2], ['item.cable.short', 1], ['item.component.scrap', 6], ['item.component.cloth', 3], ['item.component.wiring', 2]] as const)
     if (ITEMS.has(id)) for (let left: number = c; left > 0; left -= itemDef(id)!.maxStack) insert(stash, itemDef, mk(id, Math.min(left, itemDef(id)!.maxStack)), 0, () => `s${n++}`);
   return {
     schemaVersion: SCHEMA_VERSION, id: `base-${seed.toString(36)}-${Date.now().toString(36)}`, name, createdAt: now, updatedAt: now, contentVersion: CONTENT_VERSION, worldTime: 0, difficulty: defaultDifficulty(), seed,

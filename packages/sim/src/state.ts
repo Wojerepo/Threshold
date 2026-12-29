@@ -22,6 +22,7 @@ export interface Player {
   events: GameEvent[]; sent: Map<string, number>; sentInv: number; sentBase: number; invRev: number;
   field: Field | null; fieldAt: number;
   prox: number; waterTime: number; lastHurt: number; unsealed: boolean;
+  rope: { chain: string; seq: number; uid: string; x: number; z: number } | null;
   bad: number;                          // 0..1 how foul the air here is
   phantoms: { until: number; players: PlayerView[]; entities: EntityView[]; ground: GroundView[] };
 }
@@ -41,6 +42,6 @@ export interface Run {
   blackoutUntil: number; nextBlackout: number; nextSpawn: number; nextShift: number; sealedFor: number;
   entities: Entity[]; ground: Ground[]; boxes: Map<string, LootBox>; patches: Patch[];
   lastSeen: Map<string, number>; shifted: Map<string, number>; visited: Set<string>;
-  extracted: Set<string>; lost: Set<string>; docs: number; anyEntered: boolean; reopened: boolean;
+  extracted: Set<string>; lost: Set<string>; docs: number; anyEntered: boolean; reopened: boolean; cover: Map<string, number> | null; visits: number;
 }
 export type { Target, FurnitureSave };

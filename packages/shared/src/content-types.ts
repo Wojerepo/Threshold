@@ -6,6 +6,10 @@ export type ItemCategory =
 
 export type SpecialUse =
   | 'beacon'        // place an anchor beacon in the current room
+  | 'extender'      // carries the door's signal further in
+  | 'glow'          // drop a lit glowstick
+  | 'chalk'         // draw an arrow the way you face
+  | 'rope'          // pay out a guide rope, or tie it off
   | 'relay'         // hub only: reopen a sealed threshold
   | 'spray'         // anti-entity spray: cone, repels and stuns
   | 'firesalt'      // thrown burst of light/heat at the feet: repels fire-fearing entities

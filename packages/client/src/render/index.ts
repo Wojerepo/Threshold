@@ -8,7 +8,8 @@ import {
   type DoorInst, type GameEvent, type Obb, type RoomInst, type Settings,
 } from '@threshold/shared';
 import type { GameView, IRenderer } from '../contracts.ts';
-import { buildTextures } from './textures.ts';
+import { T, buildTextures } from './textures.ts';
+import { Geo } from './geo.ts';
 import { Materials, MAX_D, MAX_L, U } from './materials.ts';
 import { settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, disposeRoom, furnitureProp, hubSig, itemDef, lampLin, lin, paletteOf, wallYaw, type RoomBuild } from './room.ts';
 import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, poseEntity, posePerson } from './chars.ts';
@@ -210,6 +211,24 @@ class Renderer implements IRenderer {
     let e = this.envs.get(f); if (e === undefined) { this.envs.set(f, null); void new HDRLoader().loadAsync(`./art/hdri/${f}`).then(t => { t.mapping = THREE.EquirectangularReflectionMapping; const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); rt.fromEquirectangularTexture(this.gl, t); const d = t.image.data as unknown as ArrayLike<number>, half = d instanceof Uint16Array; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 37) { const v = half ? THREE.DataUtils.fromHalfFloat(d[i + 1]!) : d[i + 1]!; s += Math.min(v, 6); n++; } this.envs.set(f, { t: rt.texture, avg: Math.max(s / n, 0.01) }); t.dispose(); this.gl.setRenderTarget(null); this.mats.features({ QUAL: this.qual, VOL: 1, PROBE: 1 }); }).catch(() => undefined); return; }
     if (!e) { U.uProbeP.value.w = 0; return; } const g = (b.glow[0] + b.glow[1] + b.glow[2]) / 3, a = U.uAmb.value; U.uProbe.value = e.t; const lv = (g * 0.16 + (a.x + a.y + a.z) * 0.3) * 0.9; U.uProbeP.value.set(lv * 3.5, b.h * 0.5, 0, lv / e.avg);
   }
+  private trail = new Map<string, { o: THREE.Mesh; key: string }>();
+  /** Glowsticks, chalk, extenders and rope: small meshes kept for as long as the host lists them. */
+  private trails(view: GameView, shown: Set<RoomBuild>) {
+    const live = new Set<string>();
+    for (const p of view.patches) {
+      if (p.kind !== 'glow' && p.kind !== 'arrow' && p.kind !== 'rope' && p.kind !== 'extender') continue; live.add(p.id); const key = `${p.kind}${p.pts?.length ?? 0}${p.on ? 1 : 0}`; let e = this.trail.get(p.id);
+      if (!e || e.key !== key) {
+        e?.o.geometry.dispose(); e?.o.removeFromParent(); const g = new Geo(), c = glowHue(p.hue ?? 90), hex = c.clone().lerp(new THREE.Color(1, 1, 1), 0.25).getHex();
+        if (p.kind === 'glow') { g.push(0, 0.011, 0, p.yaw ?? 0, Math.PI / 2); g.paint(T.flat, hex, { em: 1, grime: 0 }).cyl(0, -0.075, 0, 0.0085, 0.0085, 0.15, 8); g.paint(T.flat, 0xd8d8d0, { gloss: 0.4 }).cyl(0, 0.075, 0, 0.0095, 0.007, 0.014, 8); g.pop(); }
+        else if (p.kind === 'arrow') { g.push(0, 0.006, 0, p.yaw ?? 0); g.paint(T.flat, 0xe9e6da, { em: 0.12, gloss: 0, grime: 0 }); const bar = (x0: number, z0: number, x1: number, z1: number, w: number) => { const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = (-(z1 - z0) / l) * w, nz = ((x1 - x0) / l) * w; g.quad([x0 + nx, 0, z0 + nz], [x1 + nx, 0, z1 + nz], [x1 - nx, 0, z1 - nz], [x0 - nx, 0, z0 - nz], [0, 0, 1, 1], true); }; bar(0.01, 0.32, -0.01, -0.3, 0.02); bar(-0.01, -0.31, 0.17, -0.1, 0.019); bar(0, -0.3, -0.18, -0.08, 0.02); bar(0.02, 0.3, 0.004, -0.2, 0.009); g.pop(); }
+        else if (p.kind === 'extender') { const on = !!p.on; g.push(0, 0, 0, p.yaw ?? 0); g.paint(T.flat, 0x3a4038, { gloss: 0.3 }).box(0, 0, 0, 0.17, 0.11, 0.12, 0.01); g.paint(T.paintmetal, 0x8a8c88, { gloss: 0.6 }).tube([[0.055, 0.1, 0], [0.055, 0.72, 0]], 0.006, 6).tube([[-0.03, 0.1, 0], [-0.1, 0.5, 0]], 0.0045, 6); g.paint(T.flat, on ? 0x7dffb0 : 0xff5a3a, { em: 1, grime: 0 }).box(-0.045, 0.065, 0.061, 0.018, 0.018, 0.004, 0).ball(0.055, 0.73, 0, 0.012, 0.012, 0.012, 8, 6); g.pop(); }
+        else { const q = p.pts!, v: [number, number, number][] = []; for (let i = 0; i + 1 < q.length; i += 2) v.push([q[i]!, 0.013 + 0.004 * Math.sin(i * 1.7), q[i + 1]!]); if (v.length > 1) { g.paint(T.fabric, 0xe0762a, { gloss: 0.05, grime: 0.15 }).tube(v, 0.011, 6); } }
+        const geo = g.solid.toGeometry(), o = new THREE.Mesh(geo, this.mats.solid); o.frustumCulled = false; e = { o, key }; this.trail.set(p.id, e);
+      }
+      const b = this.builds.get(p.room); if (b && shown.has(b)) { if (p.kind === 'rope') e.o.position.set(0, 0, 0); else e.o.position.set(p.x, 0.002 - poolDrop(b.inst, p.x, p.z, true), p.z); if (e.o.parent !== b.opaque) b.opaque.add(e.o); } else e.o.removeFromParent();
+    }
+    for (const [id, e] of this.trail) if (!live.has(id)) { e.o.removeFromParent(); e.o.geometry.dispose(); this.trail.delete(id); }
+  }
   private fogOf(b: RoomBuild): V3 { const f = lin(b.pal.fog), k = b.hub ? 0.5 + 0.5 * this.hubPower : (b.inst.features.dark ? 0.35 : 1) * (0.22 + 0.78 * this.power) * (b.outdoor ? 1.25 : 0.9), e = b.outdoor ? 0.012 : 0.003; return [f[0] * k + e, f[1] * k + e, f[2] * k + e * 1.2]; }
   private level(l: RoomBuild['lights'][number], t: number): number {
     if (l.broken) return 0; if (!l.flicker) return 1; const f = clamp(l.flicker); if (!this.set.flicker) return 1 - f * 0.3;
@@ -319,8 +338,9 @@ class Renderer implements IRenderer {
     const gs = new Set<string>(); for (const i of view.ground) { gs.add(i.id); const key = (i.cache ? 'cache' : i.itemId) + this.itemRev; let o = this.grounds.get(i.id); if (!o || o.key !== key) { o?.o.removeFromParent(); const h = hashString(i.id), m = itemModel(i.itemId), n = new THREE.Group(); if (i.cache) n.add(new THREE.Mesh(cacheModel(), this.mats.solid)); else { const q = itemMesh(i.itemId, this.mats); const bx = q.userData.box as THREE.Box3 | undefined; if (bx) { if (bx.max.y - bx.min.y > 2.2 * (bx.max.x - bx.min.x) && !/extinguisher|lantern|jug/.test(i.itemId)) { q.rotation.x = Math.PI / 2; q.position.y = bx.max.z; } else q.position.y = -bx.min.y; } else if (m.lay) { q.rotation.set(Math.PI / 2, 0, 0); q.position.y = 0.03; } else if (m.hold === 'gun') { q.rotation.z = Math.PI / 2; q.position.y = 0.03; } n.add(q); if (i.count > 1 && !i.itemId.startsWith('furniture.')) { const q2 = q.clone(); q2.position.x += 0.11; q2.position.z += 0.05; q2.rotation.y += 0.8; n.add(q2); } } n.rotation.y = (h % 628) / 100; o = { o: n, key }; this.grounds.set(i.id, o); }
       const b = this.builds.get(i.room); if (b && shown.has(b)) { o.o.position.set(i.x, 0.004 - poolDrop(b.inst, i.x, i.z, true), i.z); if (o.o.parent !== b.opaque) b.opaque.add(o.o); if (i.cache) out.push({ room: i.room, x: i.x, y: 0.6, z: i.z, r: 0.35, g: 0.27, b: 0.13, range: 2.6 }); } else o.o.removeFromParent(); }
     for (const [id, o] of this.grounds) if (!gs.has(id)) { o.o.removeFromParent(); this.grounds.delete(id); }
-    for (const p of view.patches) { const f = st ? 0.75 + 0.25 * n1(t * 11 + p.x) : 0.85; if (p.kind === 'fire') out.push({ room: p.room, x: p.x, y: 0.7, z: p.z, r: 2.1 * f, g: 0.85 * f, b: 0.2 * f, range: 8 }); else if (p.kind === 'salt') out.push({ room: p.room, x: p.x, y: 0.4, z: p.z, r: 1 * f, g: 0.4 * f, b: 0.12 * f, range: p.r + 2.5 }); else if (p.kind === 'beacon') { const k = 0.55 + 0.25 * Math.sin(t * 2.2); out.push({ room: p.room, x: p.x, y: 1.2, z: p.z, r: TEAL[0] * k, g: TEAL[1] * k, b: TEAL[2] * k, range: 6.5 }); } else if (p.kind === 'gas') out.push({ room: p.room, x: p.x, y: 0.8, z: p.z, r: 0.1, g: 0.14, b: 0.03, range: p.r + 1 }); }
+    for (const p of view.patches) { const f = st ? 0.75 + 0.25 * n1(t * 11 + p.x) : 0.85; if (p.kind === 'fire') out.push({ room: p.room, x: p.x, y: 0.7, z: p.z, r: 2.1 * f, g: 0.85 * f, b: 0.2 * f, range: 8 }); else if (p.kind === 'salt') out.push({ room: p.room, x: p.x, y: 0.4, z: p.z, r: 1 * f, g: 0.4 * f, b: 0.12 * f, range: p.r + 2.5 }); else if (p.kind === 'beacon') { const k = 0.55 + 0.25 * Math.sin(t * 2.2); out.push({ room: p.room, x: p.x, y: 1.2, z: p.z, r: TEAL[0] * k, g: TEAL[1] * k, b: TEAL[2] * k, range: 6.5 }); } else if (p.kind === 'glow') { const c = glowHue(p.hue ?? 90), k = 0.62 + 0.05 * Math.sin(t * 1.3 + p.x * 7); out.push({ room: p.room, x: p.x, y: 0.22, z: p.z, r: c.r * k, g: c.g * k, b: c.b * k, range: 4.2 }); } else if (p.kind === 'extender' && p.on) { const k = (t % 2) < 0.18 ? 0.5 : 0.12; out.push({ room: p.room, x: p.x, y: 0.4, z: p.z, r: 0.3 * k, g: 1 * k, b: 0.55 * k, range: 3 }); } else if (p.kind === 'gas') out.push({ room: p.room, x: p.x, y: 0.8, z: p.z, r: 0.1, g: 0.14, b: 0.03, range: p.r + 1 }); }
     for (const p of view.patches) if (p.kind === 'beacon' || p.kind === 'cake' || p.kind === 'noise') { const k = `patch:${p.id}`, id = p.kind === 'beacon' ? 'item.tool.beacon' : p.kind === 'cake' ? 'item.tech.party_cake' : 'item.tech.noisemaker'; let o = this.grounds.get(k); if (!o) { o = { o: itemMesh(id, this.mats), key: id }; if (p.kind === 'beacon') o.o.scale.setScalar(1.5); this.grounds.set(k, o); } const b = this.builds.get(p.room); if (b && shown.has(b)) { o.o.position.set(p.x, 0.004, p.z); b.opaque.add(o.o); } }
+    this.trails(view, shown);
     for (const f of this.flashes) { const k = this.set.flicker ? f.life / f.max : 0.25 * (f.life / f.max); if (f.kind !== 'smoke') out.push({ ...f, r: f.r * k, g: f.g * k, b: f.b * k }); }
     if (st) for (const b of shown) for (const s of b.sparks) if (n1(t * 6 + s.x * 9) > 0.78) out.push({ room: b.id, x: s.x, y: 0.2, z: s.z, r: 0.7, g: 0.8, b: 1.1, range: 2.5 });
     return out;
@@ -335,6 +355,7 @@ class Renderer implements IRenderer {
     for (const p of view.patches) {
       if (p.room !== id) continue; const r = Math.max(0.3, p.r), end = clamp((p.until - t) / 1.2);
       if (p.kind === 'fire') { const m = Math.min(22, Math.round(8 + r * r * 8)); for (let i = 0; i < m; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / m) * r * 0.85, h = (0.75 + 0.35 * Math.sin(i * 5.1)) * (1.1 - (q / r) * 0.45); sp.add(2, p.x + Math.cos(a) * q, h * 0.47, p.z + Math.sin(a) * q, h * 0.95, h, [1, 0.75, 0.5], 0.42 * end, 0, i * 3.7); } sp.add(1, p.x, 1.5, p.z, r * 1.7, 1.6, [0.05, 0.045, 0.04], 0.35 * end, 0, 3); sp.add(0, p.x, 0.5, p.z, r * 3, r * 2.4, [1, 0.45, 0.12], 0.16 * end); }
+      else if (p.kind === 'glow') { const c = glowHue(p.hue ?? 90); sp.add(0, p.x, 0.05, p.z, 0.55, 0.4, [c.r, c.g, c.b], 0.4); } else if (p.kind === 'extender') { if (p.on && t % 2 < 0.2) sp.add(0, p.x, 0.72, p.z, 0.4, 0.4, [0.4, 1.3, 0.8], 0.8); }
       else if (p.kind === 'gas') for (let i = 0; i < 12; i++) { const a = i * 2.4 + t * 0.12, q = Math.sqrt((i + 0.5) / 12) * r * 0.8; sp.add(1, p.x + Math.cos(a) * q, 0.45 + 0.4 * Math.sin(i * 3 + t * 0.4) + 0.3, p.z + Math.sin(a) * q, r * 0.95, r * 0.75, [0.33, 0.38, 0.1], 0.75 * end, i, i * 5.3); }
       else if (p.kind === 'salt') { sp.add(4, p.x, 0.03, p.z, r * 2, r * 2, [1.5, 0.55, 0.14], 0.8 * end, 0, 2); for (let i = 0; i < 10; i++) { const u = (t * 0.5 + i * 0.137) % 1, a = i * 2.4; sp.add(0, p.x + Math.cos(a) * r * 0.8, u * 0.9, p.z + Math.sin(a) * r * 0.8, 0.06, 0.06, [1.5, 0.6, 0.15], (1 - u) * end); } }
       else if (p.kind === 'beacon') { const u = (t * 0.45) % 1; sp.add(5, p.x, 1.6, p.z, 0.75, 3.2, TEAL, 0.5); sp.add(4, p.x, 0.03, p.z, (0.4 + u * 3) * 1.6, (0.4 + u * 3) * 1.6, TEAL, 0.5 * (1 - u)); sp.add(0, p.x, 0.36, p.z, 0.9, 0.9, TEAL, 0.55 + 0.2 * Math.sin(t * 2.2)); }
@@ -360,4 +381,5 @@ class Renderer implements IRenderer {
   }
 }
 export { createPreview } from './preview.ts';
+const glowHue = (h: number) => new THREE.Color().setHSL((h % 360) / 360, 0.95, 0.55);
 export function createRenderer(canvas: HTMLCanvasElement): IRenderer { return new Renderer(canvas); }
