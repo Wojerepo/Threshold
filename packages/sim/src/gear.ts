@@ -1,23 +1,11 @@
 /** Worn gear: what it protects from, what it costs you, and the filter that everybody forgets about. */
-import { STARTER_WEAR, WEAR_SLOTS, clamp, dist, type ItemStack, type RoomInst, type WearDef, type WearSlot } from '@threshold/shared';
+import { STARTER_WEAR, WEAR_SLOTS, clamp, dist, wearStats, type ItemStack, type RoomInst, type WearDef, type WearSlot } from '@threshold/shared';
 import { itemDef } from '@threshold/content';
 import type { Player, Run } from './state.ts';
 import type { World } from './world.ts';
 
 export const wearDef = (it: ItemStack | null | undefined): WearDef | undefined => (it ? itemDef(it.itemId)?.wear : undefined);
-export interface WearStats { armor: number; gas: number; sealed: number; cold: number; heat: number; air: number; thirst: number; speed: number; noise: number; sanity: number }
-export function stats(p: Player): WearStats {
-  const s: WearStats = { armor: 0, gas: 0, sealed: 0, cold: 0, heat: 0, air: 0, thirst: 1, speed: 1, noise: 1, sanity: 1 };
-  const keep = { gas: 1, sealed: 1, cold: 1, heat: 1 };
-  for (const slot of WEAR_SLOTS) {
-    const it = p.g.wear[slot], d = wearDef(it); if (!d) continue;
-    s.armor += d.armor ?? 0; s.air += d.air ?? 0; s.thirst *= d.thirst ?? 1; s.speed *= d.speed ?? 1; s.noise *= d.noise ?? 1; s.sanity *= d.sanity ?? 1;
-    const live = slot !== 'head' || !d.filter || (it!.dur ?? 0) > 0;
-    keep.gas *= 1 - (live ? d.gas ?? 0 : 0); keep.sealed *= 1 - (d.sealed ?? 0); keep.cold *= 1 - (d.cold ?? 0); keep.heat *= 1 - (d.heat ?? 0);
-  }
-  s.armor = Math.min(0.5, s.armor); s.gas = 1 - keep.gas; s.sealed = 1 - keep.sealed; s.cold = 1 - keep.cold; s.heat = 1 - keep.heat;
-  return s;
-}
+export const stats = (p: Player) => wearStats(p.g.wear, itemDef);
 export const worn = (p: Player): string[] => WEAR_SLOTS.flatMap(s => (p.g.wear[s] ? [p.g.wear[s]!.itemId] : [])).concat([p.g.rigItem, p.g.packItem].filter((x): x is string => !!x));
 export const filterLeft = (p: Player) => { const h = p.g.wear.head, f = wearDef(h)?.filter; return f ? clamp((h!.dur ?? 0) / f) : 1; };
 export function badAir(run: Run | null, r: RoomInst, p: Player): number {

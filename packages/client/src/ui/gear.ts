@@ -1,6 +1,6 @@
-/** What worn gear adds up to. Mirrors the host's sums so the equip screen can show a change before it is made. */
+/** What worn gear adds up to. The equip screen uses it to show a change before it is made. */
 import type { ItemStack, WearDef, WearSlot } from '@threshold/shared';
-import { WEAR_SLOTS, WEIGHT_CAP, WEIGHT_COMFORT, clamp } from '@threshold/shared';
+import { WEAR_SLOTS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, wearStats as sumWear } from '@threshold/shared';
 import { h } from './dom.ts';
 import { defs } from './lib.ts';
 
@@ -16,16 +16,7 @@ export const STATS: { k: StatKey; label: string; what: string; mult?: boolean; l
   { k: 'speed', label: 'Speed', what: 'What the gear alone does to your pace, before weight.', mult: true },
   { k: 'thirst', label: 'Thirst', what: 'How fast you get thirsty on a level. Lower is better.', mult: true, low: true },
 ];
-export function wearStats(w: Worn): Record<StatKey, number> {
-  const s: Record<StatKey, number> = { armor: 0, gas: 1, sealed: 1, cold: 1, heat: 1, noise: 1, speed: 1, thirst: 1, air: 0 };
-  for (const slot of WEAR_SLOTS) {
-    const it = w[slot], d = it ? defs(it.itemId)?.wear : undefined; if (!d) continue;
-    const live = slot !== 'head' || !d.filter || (it!.dur ?? d.filter) > 0;
-    s.armor += d.armor ?? 0; s.air += d.air ?? 0; s.noise *= d.noise ?? 1; s.speed *= d.speed ?? 1; s.thirst *= d.thirst ?? 1;
-    s.gas *= 1 - (live ? d.gas ?? 0 : 0); s.sealed *= 1 - (d.sealed ?? 0); s.cold *= 1 - (d.cold ?? 0); s.heat *= 1 - (d.heat ?? 0);
-  }
-  return { ...s, armor: Math.min(0.5, s.armor), gas: 1 - s.gas, sealed: 1 - s.sealed, cold: 1 - s.cold, heat: 1 - s.heat };
-}
+export const wearStats = (w: Worn): Record<StatKey, number> => sumWear(w, defs);
 /** Fraction of pace lost to weight alone. */
 export const loadPenalty = (kg: number) => kg > WEIGHT_CAP ? 0.9 : 0.4 * Math.pow(clamp((kg - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), 1.3);
 /** The slot an item would go into, following the host's rule for accessories. */

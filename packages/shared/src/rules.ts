@@ -1,5 +1,6 @@
 /** Numbers and small formulas that both the host and the UI need. */
-import type { FloorDef, FurnitureDef, ItemDef } from './content-types.ts';
+import { WEAR_SLOTS, type FloorDef, type FurnitureDef, type ItemDef, type WearSlot } from './content-types.ts';
+import type { DefLookup, ItemStack } from './grid.ts';
 import type { FurnitureSave } from './save.ts';
 import type { Obb } from './geometry.ts';
 
@@ -43,3 +44,16 @@ export function snapPlacement(def: FurnitureDef, x: number, z: number, rot: numb
 }
 /** Flat or tiny furniture (rugs, desk lamps, mattresses) does not block walking. */
 export const furnitureSolid = (def: FurnitureDef) => !def.hang && def.footprint.h > 0.35 && Math.max(def.footprint.w, def.footprint.d) > 0.42;
+
+export interface WearStats { armor: number; gas: number; sealed: number; cold: number; heat: number; air: number; thirst: number; speed: number; noise: number; sanity: number }
+/** What a set of worn gear adds up to. The respirator's gas protection only counts while its filter lasts. */
+export function wearStats(w: Partial<Record<WearSlot, ItemStack | null>>, defs: DefLookup): WearStats {
+  const s: WearStats = { armor: 0, gas: 1, sealed: 1, cold: 1, heat: 1, air: 0, thirst: 1, speed: 1, noise: 1, sanity: 1 };
+  for (const slot of WEAR_SLOTS) {
+    const it = w[slot], d = it ? defs(it.itemId)?.wear : undefined; if (!it || !d) continue;
+    s.armor += d.armor ?? 0; s.air += d.air ?? 0; s.thirst *= d.thirst ?? 1; s.speed *= d.speed ?? 1; s.noise *= d.noise ?? 1; s.sanity *= d.sanity ?? 1;
+    const live = slot !== 'head' || !d.filter || (it.dur ?? d.filter) > 0;
+    s.gas *= 1 - (live ? d.gas ?? 0 : 0); s.sealed *= 1 - (d.sealed ?? 0); s.cold *= 1 - (d.cold ?? 0); s.heat *= 1 - (d.heat ?? 0);
+  }
+  return { ...s, armor: Math.min(0.5, s.armor), gas: 1 - s.gas, sealed: 1 - s.sealed, cold: 1 - s.cold, heat: 1 - s.heat };
+}
