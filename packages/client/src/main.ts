@@ -119,6 +119,11 @@ input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 addEventListener('wheel', e => { if (state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (Math.PI / 12); }, { passive: true });
 
+// Some hosts sandbox the page without form submission. Raise the submit event ourselves so buttons and Enter always work.
+const submit = (e: Event, f: HTMLFormElement | null | undefined) => { if (!f) return; e.preventDefault(); if (f.checkValidity()) f.dispatchEvent(new Event('submit', { cancelable: true })); else f.reportValidity(); };
+addEventListener('click', e => { const b = (e.target as Element | null)?.closest?.('form button') as HTMLButtonElement | null; if (b?.type === 'submit') submit(e, b.form); }, true);
+addEventListener('keydown', e => { const t = e.target as HTMLInputElement | null; if (e.key === 'Enter' && t?.tagName === 'INPUT' && !['checkbox', 'button', 'submit'].includes(t.type)) submit(e, t.form); }, true);
+
 // ------------------------------------------------------------------ loop
 let last = performance.now(), queue: InputCmd[] = [], sendAt = 0;
 function frame(now: number) {

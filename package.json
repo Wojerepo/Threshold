@@ -15,7 +15,9 @@
     "test": "vitest run",
     "validate": "tsx tools/content-validate/index.ts",
     "migrate": "tsx tools/save-migrate/index.ts",
-    "check": "pnpm typecheck && pnpm validate && pnpm test"
+    "check": "pnpm typecheck && pnpm validate && pnpm test",
+    "e2e": "node tests/e2e/play.cjs && node tests/e2e/coop.cjs",
+    "build:single": "pnpm --filter @threshold/client build && node tools/build-single.mjs threshold-solo.html"
   },
   "devDependencies": {
     "@threshold/content": "workspace:*",

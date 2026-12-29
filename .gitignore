@@ -4,3 +4,4 @@ release
 *.sqlite*
 .DS_Store
 test-output
+threshold-solo.html
