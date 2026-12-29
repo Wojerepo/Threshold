@@ -1,0 +1,47 @@
+import type { FloorDef } from '@threshold/shared';
+import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
+
+const room = roomsFor(49), OPEN = { outdoor: true, fog: 0.12 }, WET = { ...OPEN, water: { depth: 0.12, dark: true } };
+const lamp = { kind: 'bulb', color: 0xffb468 } as const;
+/** Duckboards down the middle, wire along the lip on both sides. */
+const boards = (b: RoomBuilder, wire = true) => {
+  for (let z = -b.d / 2 + 1.4; z < b.d / 2 - 1; z += 2.45) b.put('duckboard', 0, z);
+  if (wire) for (const s of [-1, 1]) for (let z = -b.d / 2 + 2.4; z < b.d / 2 - 1.6; z += 3.6) b.put('barbed_wire', s * (b.w / 2 - 0.5), z, 1, { y: 2.95 });
+  return b;
+};
+
+export const level_49: FloorDef = {
+  id: 'floor.level_49', number: 49, name: 'Level 49', subtitle: 'The Unfilled River', status: 'active',
+  summary: 'A trench system from a war nobody can name, dug in all directions and never relieved. Keep below the parapet. Keep moving when it floods. Something comes down the line to clear it, and it does not check for uniforms.',
+  danger: 5, techEra: 'Great War pattern',
+  palette: { wall: 0x5e4c39, wall2: 0x4a3b2c, floor: 0x6a5642, ceiling: 0x101418, trim: 0x3e3226, accent: 0x8a3a28, light: 0xffc890, fog: 0x66625a, fogDensity: 0.025, ambient: 1.05, grade: { tint: 0xf4efe0, sat: 0.7, contrast: 1.12 }, wallTex: 'rock', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x54534e, low: 0x8e8a7e, far: 'plain' } },
+  ambience: { hum: 0, hvac: 0, drip: 0.5, wind: 0.6, machinery: 0.05, water: 0.2, tone: 31, reverb: 0.12, footstep: 'rock', oneshots: ['siren', 'moan', 'distant_steps', 'creak', 'splash'] },
+  quirks: ['cold', 'contaminated_water', 'light_attracts', 'signal_hazard'], rooms: { min: 24, max: 32 }, runSeconds: 1140, powerCost: 52,
+  modules: [
+    room('threshold', 'Relief Point', [9, 14, 3], 'n0 s0 e3', b => boards(b, false).wall('w', 'sandbag_wall', [-4, -1.5]).wall('w', 'crate', 1).wall('w', 'crate', 2.1).wall('e', 'bench', -3).wall('e', 'barrel', [-5.4, -0.8]).put('barbed_wire', -4, -2, 1, { y: 2.95 }).put('barbed_wire', 4, -2, 1, { y: 2.95 }).put('signpost', 2.6, 4.8, 3).light(-3, 4, { ...lamp, kind: 'glow', y: 1.6 }), { role: 'threshold', features: OPEN }),
+    room('fire_trench', 'Fire Trench', [4.2, 26, 3], 'n0 s0 e-6 w6', b => boards(b).wall('w', 'sandbag_wall', [-10, -7.4]).wall('e', 'sandbag_wall', [0, 2.5]).wall('e', 'ammo_crate', 5).wall('w', 'crate', 1.4).put('corpse', 1.2, 9).put('papers', 0.6, -2), { weight: 2.6, doc: true, features: OPEN }),
+    room('flooded_trench', 'Flooded Traverse', [4.4, 22, 3], 'n0 s0', b => boards(b).wall('w', 'sandbag_wall', [-6, 3]).put('barrel', 1.5, -3).put('corpse', -1.2, 6).put('suitcase', 1.4, 1), { weight: 1.7, minDepth: 1, features: { ...OPEN, water: { depth: 0.45, dark: true } } }),
+    room('corner', 'Dog-Leg', [9, 9, 3], 's-2 e-2', b => b.part(1, 0.6, 4.5, 0.6).part(0.6, 1, 0.6, 4.5).put('duckboard', -2, 3).put('duckboard', -2, 0.5).put('duckboard', 1.4, -2, 1).put('duckboard', 3.2, -2, 1).put('sandbag_wall', -3.2, -3.9).wall('w', 'sandbag_wall', -1).put('barbed_wire', -4, 1.4, 1, { y: 2.95 }), { weight: 1.6, features: OPEN }),
+    room('gun_pit', 'Gun Pit', [16, 14, 3], 's0 w3', b => { b.put('field_gun', 0, -1.6, 2).put('field_gun', 5, -1.4, 2); for (const x of [-5.6, -3, 3, 5.6]) b.put('sandbag_wall', x, -5.6); return b.wall('e', 'ammo_crate', [2, 3.2]).wall('e', 'shell_rack', 5).put('shell_rack', -6.6, -2, 1).put('crate', -4.6, 4.8).put('pallet', 2.6, 4).put('ammo_crate', 2.6, 4, 0, { y: 0.15 }).put('corpse', -2.6, 1.6, 1).put('duckboard', 0, 3.3).put('duckboard', 0, 5.7); }, { weight: 1.4, doc: true, features: OPEN }),
+    room('no_mans_land', 'Over the Top', [46, 40, 3], 'n0 s0', b => { for (const z of [-11, 0, 11]) for (const x of [-17, -12.8, -8.6, 8.6, 12.8, 17]) b.put('barbed_wire', x, z + (x * 0.7) % 2); return b.put('dead_tree', -9, -6).put('dead_tree', 13, 5).put('dead_tree', -15, 14).put('car', 12, -6, 1).put('sandbag_wall', 3.4, 8).put('sandbag_wall', -4, -4).put('sandbag_wall', 4, -9).put('corpse', 1.6, 5).put('corpse', -3, -7, 1).put('corpse', 8, 14).put('corpse', -12, 4).put('backpack_abandoned', 2.4, 6).put('field_gun', -15, -5, 1).scatter('rock', 7); }, { weight: 1, minDepth: 2, doc: true, features: { ...OPEN, fog: 0.4, water: { depth: 0.6, dark: true, rect: { x: -5, z: 13, w: 7, d: 5 } } } }),
+    room('dugout', 'Dugout', [9, 8, 2.6], 'n0 w2', b => b.wall('e', 'bunk_bed', [-2.4, 0.2]).wall('s', 'bunk_bed', -1.6).put('table', -1, -1).put('chair', -1, -1.9).put('chair', -1.4, 0, 2).wall('s', 'footlocker', 1).wall('n', 'corkboard', -2.8).wall('n', 'shelf', 3).put('desk_lamp', -1, -1, 0, { y: 0.75 }).put('barn_beam', 0, 1.6, 0, { chance: 1 }).lit(1, 1, lamp), { weight: 1.6 }),
+    room('aid_post', 'Aid Post', [11, 9, 2.8], 's0 e0', b => b.wall('n', 'hospital_bed', [-4, -2.4, -0.8]).wall('w', 'medical_cabinet', [0, 1]).wall('n', 'medkit_wall', 1.6).put('table', 2.6, -2.6).put('corpse', 3, 2.6).put('mattress', -3, 2.4).put('mattress', -1.6, 2.6).wall('s', 'locker', 4.6).wall('n', 'curtain', 3.6).lit(2, 1, lamp), { weight: 1.2, doc: true }),
+    room('signals', 'Signals', [8, 7, 2.6], 'w0 s1', b => b.wall('n', 'radio_station', -1).wall('n', 'map_board', 2.4).put('table', 1.6, -0.4, 1).wall('e', 'filing_cabinet', [-2.4, -1.8]).wall('e', 'phone', 1, { y: 0.9 }).put('cable_coil', -3, 2.6).put('chair', -1, -1.8, 2).put('papers', 1.6, -0.4, 0, { y: 0.75 }).lit(1, 1, lamp), { weight: 1.1 }),
+    room('store_bunker', 'Quartermaster', [10, 9, 2.8], 'e0 n-3', b => b.wall('w', 'shelf', [-2.4, -1, 0.4, 1.8]).stack('crate', 2, -3.8, 2).put('crate', 3.2, -3.8).wall('s', 'barrel', [-3, -2.2, -1.4]).wall('s', 'ammo_crate', [0.6, 1.6]).wall('s', 'gun_rack', 3.4).put('pallet', 0, 0).put('cardboard_boxes', 0, 0, 0, { y: 0.15 }).lit(1, 1, lamp), { weight: 1.2 }),
+    room('brotherhood', 'Rest Trench', [12, 14, 3], 'n0 s0', b => boards(b, false).put('field_tent', -4, -2, 1).put('meg_crate', 4.8, -4).put('meg_crate', 4.8, -2.8).wall('e', 'sandbag_wall', [0.4, 3]).put('meg_table', -4.4, 3).put('campfire', 2.4, 1.6).wall('w', 'sandbag_wall', [-5.6, 5.6]).light(-3, 2, { ...lamp, kind: 'glow', y: 1.7 }), { role: 'outpost', minDepth: 2, features: OPEN }),
+    room('whistle', 'Zero Hour', [10, 11, 3], 's0 w0', b => b.wall('n', 'anomaly_clock', 0, anomaly('wrong_clock')).put('ship_ladder', -2.4, -3.6, 0).put('ship_ladder', 2.4, -3.6, 0).put('sandbag_wall', 3.6, 1.4, 1).row('backpack_abandoned', -1.6, -1, 0.8, 0, 5).put('duckboard', 0, 2).put('duckboard', 0, 4.3), { role: 'anomaly', minDepth: 2, features: OPEN }),
+    room('static_line', 'The Quiet Sector', [5, 24, 3], 'n0 s0', b => boards(b).put('anomaly_tear', 1.6, 0, 3, anomaly('static_tear')).wall('w', 'sandbag_wall', [-6, 6]).put('corpse', -1.4, -2), { role: 'anomaly', minDepth: 3, weight: 0.8, features: OPEN }),
+    room('river', 'The River, Filled', [18, 26, 3], 'n-5 s5', b => b.put('corpse', -3, -6).put('corpse', 2, -3, 1).put('corpse', -1, 2).put('corpse', 4, 6, 1).put('corpse', -5, 7).put('field_gun', 4.6, -7, 1).wall('w', 'sandbag_wall', [-6, 0, 4]).put('barbed_wire', -2, 0).put('barbed_wire', 3, 10).put('nest', -6.4, 10).put('crate', 7.6, 2).put('dead_tree', -6, -9).scatter('duckboard', 6), { role: 'deep', minDepth: 5, doc: true, features: { ...WET, fog: 0.5 } }),
+  ],
+  loot: stock(['crate', 'barrel', 'locker', 'medkit', 'cabinet', 'suitcase', 'car', 'nest', 'toolbox'], {
+    crate: [['food.canned_meat', 11, 0, 1, 2], ['food.canned_beans', 10, 0, 1, 2], ['food.mre', 5], ['tool.rope', 4], ['power.fuel_can', 3, 1]], locker: [['component.filter', 8, 0, 1, 2], ['weapon.pistol', 0.8, 3], ['ammo.pistol', 1.6, 2, 2, 5], ['pack.rig_basic', 5]], medkit: [['medical.bandage', 18, 0, 1, 3], ['medical.tourniquet', 7], ['medical.first_aid', 9]], corpse: [['medical.bandage', 6], ['ammo.pistol', 1.5, 3, 1, 4], ['weapon.spear', 3], ['research.field_notes', 3]], cabinet: [['research.document_page', 18, 0, 1, 3]], barrel: [['water.dirty_bottle', 12, 0, 1, 2]], suitcase: [['junk.wallet', 8], ['food.jerky', 6]],
+  }),
+  spawns: [
+    { entity: 'entity.trenchcleaner', weight: 3, minDepth: 2, max: 1, when: 'always' }, { entity: 'entity.false_puddle', weight: 3, minDepth: 2, max: 3, when: 'always' }, { entity: 'entity.hound', weight: 1.6, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.faceling_hostile', weight: 2.4, minDepth: 2, max: 3, when: 'always' }, { entity: 'entity.duller', weight: 2, minDepth: 2, max: 2, when: 'lowSanity' }, { entity: 'entity.trenchcleaner', weight: 1.5, minDepth: 5, max: 1, when: 'late' },
+  ],
+  unlock: { key: 'item.key.level_49', docs: 16, hint: 'A recruitment poster on Level 11 has a whistle hanging from the nail. Another washed down the drains into Level 34, still on its lanyard.' },
+  killEvent: { id: 'kill.level_49', text: 'The guns stop. In the silence, along the whole length of the line, whistles.' },
+  radio: 'blocked', megCache: 0.35, outpost: 0.3, scarcity: 0.3,
+  canonNote: 'An endless trench system of rotten planks, sandbags, wire, gun positions and bunkers, where unseen guns kill anyone who climbs out, floods come without warning, and gun-carrying machines called Trenchcleaners hunt by heat. Here nobody fires on the strip above ground except a Trenchcleaner, which is enough. The hounds and the soldiers without faces are THRESHOLD\'s.',
+  wikiUrl: 'https://backrooms-wiki.wikidot.com/level-49',
+};
