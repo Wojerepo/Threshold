@@ -406,7 +406,7 @@ class Garment:
                 if not (any if anyv else all)(test(p.V[i]) for i in f): keep.append(f); uk.append(p.uv[c:c + n_])
                 c += n_
             p.F = keep; p.uv = np.concatenate(uk) if uk else np.zeros((0, 2))
-        for p in getattr(g, 'under', []): drop(p, lambda v: v[1] > g.hem_y + .03, True)   # nothing hides under a coat
+        for p in getattr(g, 'under', []): drop(p, lambda v: v[1] > g.hem_y - .015, True)   # nothing hides under a coat
         if g.name.startswith('hazmat'):
             for p in g.parts:
                 if getattr(p, 'shell', False): drop(p, lambda v: v[1] < .115)
