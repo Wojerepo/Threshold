@@ -91,32 +91,12 @@
   "file": "carton_food.glb",
   "grip": "up"
  },
- "item.food.eggs": {
-  "file": "potato.glb",
-  "grip": "up"
- },
- "item.food.raw_meat": {
-  "file": "potato.glb",
-  "grip": "up"
- },
- "item.food.raw_fish": {
-  "file": "potato.glb",
-  "grip": "up"
- },
  "item.food.potato": {
-  "file": "potato.glb",
-  "grip": "up"
- },
- "item.food.greens": {
   "file": "potato.glb",
   "grip": "up"
  },
  "item.food.frozen_dinner": {
   "file": "carton_food.glb",
-  "grip": "up"
- },
- "item.food.mushroom": {
-  "file": "potato.glb",
   "grip": "up"
  },
  "item.food.cooked_meat": {
@@ -171,16 +151,8 @@
   "file": "meal.glb",
   "grip": "up"
  },
- "item.food.thing_flesh": {
-  "file": "potato.glb",
-  "grip": "up"
- },
  "item.food.thing_steak": {
   "file": "meal.glb",
-  "grip": "up"
- },
- "item.food.spider_leg": {
-  "file": "potato.glb",
   "grip": "up"
  },
  "item.food.cooked_spider": {
@@ -343,10 +315,6 @@
   "file": "anchor_beacon.glb",
   "grip": "up"
  },
- "item.tool.portable_stove": {
-  "file": "welding_torch.glb",
-  "grip": "up"
- },
  "item.tool.portable_purifier": {
   "file": "fuel_cell.glb",
   "grip": "up"
@@ -357,10 +325,6 @@
  },
  "item.weapon.letter_opener": {
   "file": "knife.glb",
-  "grip": "up"
- },
- "item.weapon.stapler": {
-  "file": "pipe_wrench.glb",
   "grip": "up"
  },
  "item.weapon.kitchen_knife": {
@@ -749,10 +713,6 @@
  },
  "item.blueprint.outlet_strip": {
   "file": "document.glb",
-  "grip": "up"
- },
- "item.blueprint.portable_stove": {
-  "file": "welding_torch.glb",
   "grip": "up"
  },
  "item.blueprint.nail_gun_ammo": {

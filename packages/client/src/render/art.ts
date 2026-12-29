@@ -63,6 +63,18 @@ export interface Glb { gltf: GLTF; parts: Part[]; box: THREE.Box3; tris: number 
 /** Largest texture edge to keep, by quality. */
 export const art = { cap: 1024 };
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+// Pictures inside a model are decoded straight from its bytes. The stock path goes through fetch(blob:), which strict page policies refuse.
+interface ParserLike { json: { images?: { bufferView?: number; mimeType?: string; name?: string }[] }; sourceCache: Record<number, Promise<THREE.Texture>>; loadImageSource: (i: number, l: unknown) => Promise<THREE.Texture | null>; getDependency: (k: string, i: number) => Promise<ArrayBuffer> }
+loader.register(parser => {
+  const p = parser as unknown as ParserLike, stock = p.loadImageSource.bind(p), seen = new Map<number, Promise<THREE.Texture>>();
+  p.loadImageSource = (i, l) => {
+    const def = p.json.images?.[i]; if (def?.bufferView === undefined || typeof createImageBitmap === 'undefined') return stock(i, l);
+    const had = seen.get(i); if (had) return had.then(t => t.clone());
+    const t = p.getDependency('bufferView', def.bufferView).then(async b => { const x = new THREE.Texture((await createImageBitmap(new Blob([b], { type: def.mimeType ?? 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })) as unknown as HTMLImageElement); x.userData.mimeType = def.mimeType; x.needsUpdate = true; return x; });
+    seen.set(i, t); return t;
+  };
+  return { name: 'threshold_direct_images' };
+});
 const glbs = new Map<string, { v: Glb | null; state: 0 | 1 | 2; at: number }>(); // 0 loading 1 ready 2 failed
 /** Synchronous peek; starts the download the first time it is asked for. */
 export function glb(path: string, prio = 0): Glb | null {

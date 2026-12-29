@@ -198,7 +198,7 @@ class Renderer implements IRenderer {
     const f = floorId ? floorOf(floorId) : undefined; if (!f || !manifests.ready) { if (!manifests.ready) this.ready = null; return; } for (const k of new Set(f.modules.flatMap(m => m.props.map(p => p.kind as string)))) for (const x of manifests.props?.[k] ?? []) glb(`props/${x}`, -2);
   }
   private hazeRoom = ''; private hazeIn = 1; private fogK = 0;
-  private maskOf(view: GameView): number { const id = view.self.wear?.find(w => itemDef(w)?.wear?.slot === 'head'), v = id ? itemDef(id)?.wear?.visor : undefined; return this.camK > 0.5 || !v || (this.set as Settings & { maskFrame?: boolean }).maskFrame === false ? 0 : { none: 0, half: 1, full: 2, round: 3, panoramic: 4 }[v]; }
+  private maskOf(view: GameView): number { const id = view.self.wear?.find(w => itemDef(w)?.wear?.slot === 'head'), v = id ? itemDef(id)?.wear?.visor : undefined; return this.camK > 0.5 || !v || this.set.maskFrame === false ? 0 : { none: 0, half: 1, full: 2, round: 3, panoramic: 4 }[v]; }
   /** Condensation: builds with exertion and a failing filter, clears between breaths. */
   private breathOf(view: GameView, dt: number): number { const s = view.self, work = clamp(1 - s.stamina / 60) * 0.7 + (view.pose.sprinting ? 0.25 : 0) + (1 - (s.filter ?? 1)) * 0.35 + (s.badAir ? 0.12 : 0); this.fogK += (clamp(work) - this.fogK) * (1 - Math.exp(-dt * 0.5)); return clamp(this.fogK * (0.75 + 0.25 * Math.sin(this.time * (1.6 + this.fogK * 2)))); }
   private hero = -1; private noVol = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();

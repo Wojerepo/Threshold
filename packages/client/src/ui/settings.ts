@@ -45,7 +45,7 @@ export class SettingsPanel {
     const s = this.ctx.settings;
     return [h('h3', null, 'Flashing and motion'),
       this.n('glitch', 'Glitch intensity', 0, 1, 0.05, pct, 'Scales every distortion in the picture and the interface'), this.b('flicker', 'Flicker', 'Flashing lights, stuttering digits and strobing'), this.b('warp', 'Warping'), this.b('aberration', 'Colour fringing'), this.b('scanlines', 'Scanlines'), this.b('grain', 'Film grain'),
-      this.b('headBob', 'Head bob'), this.n('cameraSway', 'Camera sway', 0, 1, 0.05), this.n('fov', 'Field of view', 60, 110, 1, v => `${v}\u00b0`),
+      this.b('headBob', 'Head bob'), this.b('maskFrame', 'Mask edges in view'), this.n('cameraSway', 'Camera sway', 0, 1, 0.05), this.n('fov', 'Field of view', 60, 110, 1, v => `${v}\u00b0`),
       h('h3', null, 'Reading and hearing'),
       this.b('subtitles', 'Subtitles', 'Speech and important sounds, with an arrow toward the source'), choice('Subtitle size', s.subtitleSize, [[1, 'Small'], [2, 'Medium'], [3, 'Large']], v => this.ctx.save({ subtitleSize: v })),
       choice('Colours', s.colorMode, [['default', 'Default'], ['deuteranopia', 'Deuteranopia'], ['protanopia', 'Protanopia'], ['tritanopia', 'Tritanopia'], ['highContrast', 'High contrast']], v => this.ctx.save({ colorMode: v }), 'Status always has an icon or a label as well'),

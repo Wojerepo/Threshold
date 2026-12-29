@@ -280,6 +280,7 @@ class Garment:
             j = (i + 1) % m
             for q in range(k - 1): F.append((i * k + q, j * k + q, j * k + q + 1, i * k + q + 1)); a, b = prof[q][0] * width, prof[q + 1][0] * width; uv += [(a, L[i]), (a, L[i + 1]), (b, L[i + 1]), (b, L[i])]
         F = [f[::-1] for f in F]; uv = np.array(uv).reshape(-1, 4, 2)[:, ::-1].reshape(-1, 2); return g.add(V, F, uv, mat, rigid=rigid, W=W)
+    over_body = .024
     def ring(g, c, axis, width, mat, t=.002, seg=28, lift=.002, rmax=.4, tilt=0, bv=None):
         """band around a limb or the torso: plane through c with normal axis"""
         axis = nz(np.array(axis, float)); a = nz(np.cross(axis, [0, 0, 1.] if abs(axis[2]) < .8 else [1., 0, 0])); b = np.cross(axis, a); pts, nn = [], []
@@ -287,7 +288,9 @@ class Garment:
             d = a * np.cos(th) + b * np.sin(th); h = ray(bv or g.bv, np.array(c), d, rmax)
             if h is None: pts.append(None); continue
             pts.append(h[0]); nn.append(d)
-        ok = [p for p in pts if p is not None]; pts = np.array(ok); r = np.linalg.norm(pts - c, axis=1); md = np.median(r); bad = r > md * 1.9; pts = pts[~bad]; nn = np.array(nn)[~bad]
+        ok = [p for p in pts if p is not None]
+        if len(ok) < 6 and bv is None and getattr(g, 'body', None) is not None: return g.ring(c, axis, width, mat, t, seg, lift + g.over_body, rmax, tilt, g.body)
+        pts = np.array(ok); r = np.linalg.norm(pts - c, axis=1); md = np.median(r); bad = r > md * 1.9; pts = pts[~bad]; nn = np.array(nn)[~bad]
         for _ in range(2): pts = smooth_line(pts, True)
         return g.strap(pts, width, mat, t, True, False, lift, normals=nn, seg=len(pts), hug=True, bv=bv)
     def tube(g, pts, r, mat, seg=8, n=None, closed=False, corr=0.0, pitch=.008, rigid=None, W=None, caps=True, smooth=True):

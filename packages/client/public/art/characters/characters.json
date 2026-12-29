@@ -1,7 +1,113 @@
 {
  "wear": {
+  "backpack_hiker": {
+   "file": "characters/backpack_hiker.glb",
+   "slot": "backpack",
+   "hides": []
+  },
+  "backpack_meg": {
+   "file": "characters/backpack_meg.glb",
+   "slot": "backpack",
+   "hides": []
+  },
+  "backpack_school": {
+   "file": "characters/backpack_school.glb",
+   "slot": "backpack",
+   "hides": []
+  },
+  "beanie": {
+   "file": "characters/beanie.glb",
+   "slot": "headwear",
+   "hides": [],
+   "under_hood": true
+  },
+  "boots_meg": {
+   "file": "characters/boots_meg.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "boots_rubber": {
+   "file": "characters/boots_rubber.glb",
+   "slot": "feet",
+   "hides": [
+    "feet",
+    "shins"
+   ]
+  },
+  "boots_winter": {
+   "file": "characters/boots_winter.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "boots_work": {
+   "file": "characters/boots_work.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "chest_lamp": {
+   "file": "characters/chest_lamp.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "coveralls": {
+   "file": "characters/coveralls.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
+  },
+  "dosimeter": {
+   "file": "characters/dosimeter.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "drysuit": {
+   "file": "characters/drysuit.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck"
+   ]
+  },
+  "gloves_meg": {
+   "file": "characters/gloves_meg.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "gloves_nitrile": {
+   "file": "characters/gloves_nitrile.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
   "gloves_rubber": {
    "file": "characters/gloves_rubber.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "gloves_winter": {
+   "file": "characters/gloves_winter.glb",
    "slot": "hands",
    "hides": [
     "hands"
@@ -14,89 +120,20 @@
     "hands"
    ]
   },
+  "glowsticks": {
+   "file": "characters/glowsticks.glb",
+   "slot": "accessory",
+   "hides": []
+  },
   "hardhat": {
    "file": "characters/hardhat.glb",
    "slot": "headwear",
    "hides": []
   },
-  "hazmat_yellow": {
-   "file": "characters/hazmat_yellow.glb",
-   "slot": "body",
-   "hides": [
-    "torso",
-    "upperarms",
-    "hips",
-    "thighs",
-    "shins",
-    "forearms",
-    "neck",
-    "hair"
-   ],
-   "hood": true
-  },
-  "jacket_field": {
-   "file": "characters/jacket_field.glb",
-   "slot": "body",
-   "hides": [
-    "torso",
-    "upperarms",
-    "hips",
-    "thighs",
-    "shins",
-    "forearms"
-   ],
-   "cuffs": true
-  },
-  "mask_canister": {
-   "file": "characters/mask_canister.glb",
-   "slot": "head",
+  "harness": {
+   "file": "characters/harness.glb",
+   "slot": "accessory",
    "hides": []
-  },
-  "mask_dust": {
-   "file": "characters/mask_dust.glb",
-   "slot": "head",
-   "hides": []
-  },
-  "mask_fullface": {
-   "file": "characters/mask_fullface.glb",
-   "slot": "head",
-   "hides": []
-  },
-  "mask_half": {
-   "file": "characters/mask_half.glb",
-   "slot": "head",
-   "hides": []
-  },
-  "mask_improvised": {
-   "file": "characters/mask_improvised.glb",
-   "slot": "head",
-   "hides": []
-  },
-  "mask_meg": {
-   "file": "characters/mask_meg.glb",
-   "slot": "head",
-   "hides": []
-  },
-  "mask_rebreather": {
-   "file": "characters/mask_rebreather.glb",
-   "slot": "head",
-   "hides": [],
-   "chest": true
-  },
-  "mask_surplus": {
-   "file": "characters/mask_surplus.glb",
-   "slot": "head",
-   "hides": [
-    "hair"
-   ],
-   "hose": true
-  },
-  "boots_work": {
-   "file": "characters/boots_work.glb",
-   "slot": "feet",
-   "hides": [
-    "feet"
-   ]
   },
   "hazmat_light": {
    "file": "characters/hazmat_light.glb",
@@ -144,26 +181,8 @@
    "hood": true,
    "encapsulated": true
   },
-  "boots_rubber": {
-   "file": "characters/boots_rubber.glb",
-   "slot": "feet",
-   "hides": [
-    "feet",
-    "shins"
-   ]
-  },
-  "kneepads": {
-   "file": "characters/kneepads.glb",
-   "slot": "accessory",
-   "hides": []
-  },
-  "rig_basic": {
-   "file": "characters/rig_basic.glb",
-   "slot": "rig",
-   "hides": []
-  },
-  "suit_meg": {
-   "file": "characters/suit_meg.glb",
+  "hazmat_yellow": {
+   "file": "characters/hazmat_yellow.glb",
    "slot": "body",
    "hides": [
     "torso",
@@ -176,6 +195,84 @@
     "hair"
    ],
    "hood": true
+  },
+  "headlamp": {
+   "file": "characters/headlamp.glb",
+   "slot": "headwear",
+   "hides": [],
+   "under_hood": true
+  },
+  "helmet_rescue": {
+   "file": "characters/helmet_rescue.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "jacket_field": {
+   "file": "characters/jacket_field.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ],
+   "cuffs": true
+  },
+  "kneepads": {
+   "file": "characters/kneepads.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "lanyard": {
+   "file": "characters/lanyard.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "mask_canister": {
+   "file": "characters/mask_canister.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_dust": {
+   "file": "characters/mask_dust.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_fullface": {
+   "file": "characters/mask_fullface.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_half": {
+   "file": "characters/mask_half.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_improvised": {
+   "file": "characters/mask_improvised.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_meg": {
+   "file": "characters/mask_meg.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_rebreather": {
+   "file": "characters/mask_rebreather.glb",
+   "slot": "head",
+   "hides": [],
+   "chest": true
+  },
+  "mask_surplus": {
+   "file": "characters/mask_surplus.glb",
+   "slot": "head",
+   "hides": [
+    "hair"
+   ],
+   "hose": true
   },
   "parka": {
    "file": "characters/parka.glb",
@@ -192,6 +289,54 @@
    ],
    "hood": true
   },
+  "rig_basic": {
+   "file": "characters/rig_basic.glb",
+   "slot": "rig",
+   "hides": []
+  },
+  "rig_meg": {
+   "file": "characters/rig_meg.glb",
+   "slot": "rig",
+   "hides": []
+  },
+  "scarf": {
+   "file": "characters/scarf.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "sneakers": {
+   "file": "characters/sneakers.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "suit_meg": {
+   "file": "characters/suit_meg.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "tool_belt": {
+   "file": "characters/tool_belt.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "trapper_hat": {
+   "file": "characters/trapper_hat.glb",
+   "slot": "headwear",
+   "hides": [],
+   "under_hood": true
+  },
   "turnout": {
    "file": "characters/turnout.glb",
    "slot": "body",
@@ -204,69 +349,6 @@
     "forearms",
     "neck"
    ]
-  },
-  "coveralls": {
-   "file": "characters/coveralls.glb",
-   "slot": "body",
-   "hides": [
-    "torso",
-    "upperarms",
-    "hips",
-    "thighs",
-    "shins",
-    "forearms"
-   ]
-  },
-  "drysuit": {
-   "file": "characters/drysuit.glb",
-   "slot": "body",
-   "hides": [
-    "torso",
-    "upperarms",
-    "hips",
-    "thighs",
-    "shins",
-    "forearms",
-    "neck"
-   ]
-  },
-  "gloves_nitrile": {
-   "file": "characters/gloves_nitrile.glb",
-   "slot": "hands",
-   "hides": [
-    "hands"
-   ]
-  },
-  "gloves_meg": {
-   "file": "characters/gloves_meg.glb",
-   "slot": "hands",
-   "hides": [
-    "hands"
-   ]
-  },
-  "sneakers": {
-   "file": "characters/sneakers.glb",
-   "slot": "feet",
-   "hides": [
-    "feet"
-   ]
-  },
-  "boots_meg": {
-   "file": "characters/boots_meg.glb",
-   "slot": "feet",
-   "hides": [
-    "feet"
-   ]
-  },
-  "headlamp": {
-   "file": "characters/headlamp.glb",
-   "slot": "headwear",
-   "hides": []
-  },
-  "beanie": {
-   "file": "characters/beanie.glb",
-   "slot": "headwear",
-   "hides": []
   }
  },
  "bodies": {

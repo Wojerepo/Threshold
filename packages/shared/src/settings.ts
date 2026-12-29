@@ -4,7 +4,7 @@ export interface Settings {
   // accessibility
   glitch: number;                      // 0..1 master intensity
   warp: boolean; aberration: boolean; scanlines: boolean; flicker: boolean; grain: boolean;
-  headBob: boolean; cameraSway: number; // 0..1
+  headBob: boolean; maskFrame: boolean; cameraSway: number; // 0..1
   fov: number;                         // 60..110
   subtitles: boolean; subtitleSize: 1 | 2 | 3;
   colorMode: 'default' | 'deuteranopia' | 'protanopia' | 'tritanopia' | 'highContrast';
@@ -27,7 +27,7 @@ export const DEFAULT_KEYS: Record<string, string> = {
 };
 export const defaultSettings = (): Settings => ({
   seenWarning: false, playerName: 'Wanderer', playerKey: '',
-  glitch: 1, warp: true, aberration: true, scanlines: true, flicker: true, grain: true, headBob: true, cameraSway: 1, fov: 75,
+  glitch: 1, warp: true, aberration: true, scanlines: true, flicker: true, grain: true, headBob: true, maskFrame: true, cameraSway: 1, fov: 75,
   subtitles: true, subtitleSize: 2, colorMode: 'default', uiScale: 1, brightness: 1,
   sensitivity: 1, invertY: false, holdCrouch: true, keys: { ...DEFAULT_KEYS },
   master: 0.8, ambience: 0.8, effects: 0.9, voice: 1, music: 0.6, pushToTalk: true, micEnabled: false,
