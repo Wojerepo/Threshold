@@ -18,7 +18,7 @@ const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold selector'
 export function createUI(deps: UIDeps): IUI {
   let settings = deps.settings, view: GameView | null = null, mode: 'boot' | 'menu' | 'game' = 'boot', info: { roomCode: string | null; address?: string } = { roomCode: null };
   let tab: Tab | null = null, suppressed: string | null = null, peek = false, screen: Screen | null = null, paused: false | 'main' | 'settings' = false, summary: RunSummary | null = null, deathText: string | null = null, deadAt = 0, dead = false;
-  const root = h('div', { class: 'ui' });
+  const root = h('div', { class: 'ui', style: 'pointer-events:none' }); // inline: only panels may catch the mouse, whatever the host page says
   const ctx: Ctx = {
     deps, get settings() { return settings; }, send: c => deps.send(c), toast: (t, tone) => hud.toast(t, tone), view: () => view, close: () => closePanels(),
     save: patch => { settings = { ...settings, ...patch }; apply(settings); deps.saveSettings(settings); },
@@ -65,11 +65,17 @@ export function createUI(deps: UIDeps): IUI {
     if (next !== screen) {
       const prev = screen; if (prev) panelOf[prev].hide?.();
       screen = next; show(shell, !!next); win.dataset['screen'] = next ?? '';
-      if (next) { if (next === 'bench' || next === 'stove') bench.station = next; if (next === 'archive' || next === 'desk') arch.readOnly = next === 'archive'; clear(body, panelOf[next].el); drawTabs(); hud.closeChat(true); }
+      if (next) { if (next === 'bench' || next === 'stove') bench.station = next; if (next === 'archive' || next === 'desk') arch.readOnly = next === 'archive'; clear(body, panelOf[next].el); drawTabs(); hud.closeChat(true); freeMouse(); }
       else { body.replaceChildren(); if (!isOpen()) deps.resume(); }
     }
-    if (screen) panelOf[screen].update(view);
+    if (!screen || (pressed && !inv.dragging && !base.dragging && screen !== 'selector')) return; // never rebuild a button between press and release
+    const f = document.activeElement, sel1 = 'button, input, select, [tabindex]', at = f && f !== body && body.contains(f) ? [...body.querySelectorAll(sel1)].indexOf(f) : -1;
+    panelOf[screen].update(view);
+    if (at >= 0 && !body.contains(document.activeElement)) body.querySelectorAll<HTMLElement>(sel1)[at]?.focus({ preventScroll: true });
   }
+  let pressed = false;
+  shell.addEventListener('pointerdown', () => { pressed = true; });
+  for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => setTimeout(() => { pressed = false; }, 0));
   let tabSig = '';
   function drawTabs() {
     const t = TITLES[screen!], hub = !!view && inHub(view), sig = `${screen}|${hub}`; if (sig === tabSig) return; tabSig = sig;
@@ -81,9 +87,11 @@ export function createUI(deps: UIDeps): IUI {
   function leaveStation() { const k = view && stationKey(view); if (k && k !== suppressed) { suppressed = k; deps.send({ t: 'cancel' }); } peek = false; }
   function closePanels() { inv.cancelDrag(); leaveStation(); tab = null; sync(); }
 
+  function freeMouse() { if (document.pointerLockElement) document.exitPointerLock(); }
+
   // --- modal screens
   function drawModal() {
-    show(modal, !!paused || dead || !!summary); modal.className = `modal${dead && !paused ? ' m-dead' : ''}`; if (modal.hidden) return;
+    show(modal, !!paused || dead || !!summary); modal.className = `modal${dead && !paused ? ' m-dead' : ''}`; if (modal.hidden) return; freeMouse();
     if (paused === 'settings') { pauseSet.render(); clear(modal, h('div', { class: 'card wide' }, h('div', { class: 'mm-ph' }, h('h2', null, 'Settings'), btn('Back', () => { paused = 'main'; drawModal(); })), pauseSet.el)); return; }
     if (paused) {
       const code = info.roomCode, copy = btn('Copy', () => { const t = info.address ? `${info.address} ${code}` : code!; void navigator.clipboard?.writeText(t).then(() => txt(copy, 'Copied'), () => txt(copy, 'Copy failed')); setTimeout(() => txt(copy, 'Copy'), 1500); });
@@ -128,7 +136,7 @@ export function createUI(deps: UIDeps): IUI {
         case 'chat': hud.chat(ev.from === v.self.id ? 'You' : ev.name, ev.text, ev.radio, v.players.find(p => p.id === ev.from)?.hue); break;
         case 'died': deathText = ev.text; if (dead) drawModal(); break;
         case 'runStart': hud.toast(`The threshold is open to ${floorName(ev.floorId)}`, 'warn'); break;
-        case 'runEnd': summary = ev.summary; closePanels(); drawModal(); if (document.pointerLockElement) document.exitPointerLock(); break;
+        case 'runEnd': summary = ev.summary; closePanels(); drawModal(); break;
         case 'doc': hud.toast(`${ev.level === 2 ? 'Documented' : 'Partial record'}: ${ev.title || archiveTitle(ev.archiveId)}, +${ev.rp} RP`, 'good'); break;
         case 'shot': hud.toast(ev.shot.subject ? `Captured: ${ev.title}` : 'Nothing useful in frame', ev.shot.subject ? 'good' : 'info'); break;
         case 'milestone': hud.toast(ev.text, 'good'); break;

@@ -170,9 +170,13 @@ describe('http', () => {
   it('imports, exports and deletes saves; refuses garbage, newer saves and foreign origins', async () => {
     await boot({ adminToken: 'sesame' });
     const save = FakeWorld.newSave('Shared');
-    const post = (body: string) => api('/api/saves/import', { method: 'POST', body });
-    const a = await (await post(JSON.stringify(save))).json() as { id: string }, b = await (await post(JSON.stringify(save))).json() as { id: string };
+    const post = (body: string, q = '') => api(`/api/saves/import${q}`, { method: 'POST', body });
+    const a = await (await post(JSON.stringify(save))).json() as { id: string }, b = await (await post(JSON.stringify(save), '?copy=1')).json() as { id: string };
     expect(a.id).toBe(save.id); expect(b.id).not.toBe(save.id);
+    // the same base again: newer replaces older, older never replaces newer
+    const stored = async () => JSON.parse(await (await api(`/api/saves/${save.id}/export`)).text()).stats.v;
+    await post(JSON.stringify({ ...save, updatedAt: '2026-01-02T00:00:00Z', stats: { v: 2 } })); expect(await stored()).toBe(2);
+    expect(await (await post(JSON.stringify({ ...save, updatedAt: '2026-01-01T00:00:00Z', stats: { v: 1 } }))).json()).toMatchObject({ kept: true }); expect(await stored()).toBe(2);
     expect((await post('{nope')).status).toBe(400);
     const newer = await post(JSON.stringify({ ...save, schemaVersion: SCHEMA_VERSION + 1 }));
     expect(newer.status).toBe(400); expect(await newer.text()).toMatch(/newer version/);

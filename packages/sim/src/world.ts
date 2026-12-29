@@ -847,12 +847,12 @@ export class World {
     if (!run) { const ok = this.power.state === 'ok'; d += this.power.state === 'blackout' ? -0.05 : ok ? 0.55 : 0.3; d += Hub.comfort(this); p.prox = this.breach.length ? 0.8 : 0; }
     else {
       const lit = this.roomLit(r) || p.light, q = run.floor.quirks;
-      d -= 0.035 + Math.min(0.06, r.depth * 0.006); if (!lit) d -= 0.32; if (q.includes('sanity_drain')) d -= 0.14; if (p.hiding) d -= 0.05;
+      d -= 0.025 + Math.min(0.03, r.depth * 0.003); if (!lit) d -= 0.22; if (q.includes('sanity_drain')) d -= 0.09; if (p.hiding) d -= 0.05;
       if (g.food < 25) d -= 0.07; if (g.water < 25) d -= 0.1;
       let near = 0; for (const e of run.entities) if (e.state !== 'dead' && p.field) { const s = fieldDist(p.field, e.room, e.x, e.z); if (s < 14) near = Math.max(near, (1 - s / 14) * (0.3 + e.def.threat * 0.14)); }
       p.prox += (near - p.prox) * Math.min(1, dt * 3); d -= near * 0.7;
       const mates = [...this.players.values()].filter(o => o !== p && o.state === 'alive' && o.inRun);
-      if (this.isolated(p)) d -= 0.05; else if (mates.some(o => this.gap(p, o) < 9)) d += 0.12; else if (mates.length) d -= 0.05;
+      if (this.isolated(p)) d -= 0.025; else if (mates.some(o => this.gap(p, o) < 9)) d += 0.12; else if (mates.length) d -= 0.05;
       if (r.role === 'outpost') d += 0.35;
     }
     g.sanity = clamp(g.sanity + d * dt * (d < 0 ? this.save.difficulty.drain : 1), 0, 100);

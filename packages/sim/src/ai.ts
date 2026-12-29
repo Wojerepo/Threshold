@@ -5,6 +5,8 @@ import type { Entity, Player, Run } from './state.ts';
 import type { World } from './world.ts';
 import { anyDoor, field, fieldDist, freeSpot, inWater, offAxis, sees, travel } from './nav.ts';
 
+/** Seconds after the threshold opens before anything in there notices you. Dread needs a run-up. */
+const QUIET = 45;
 let eid = 0;
 export function spawn(w: World, run: Run, defId: string, room: string, at?: { x: number; z: number }): Entity | null {
   const def = ENTITIES.get(defId), r = run.rooms.get(room) ?? (room === 'hub' ? w.hub : undefined);
@@ -79,7 +81,7 @@ export function tickEntities(w: World, run: Run, dt: number) {
     const r = run.rooms.get(e.room);
     if (!r) { run.entities.splice(run.entities.indexOf(e), 1); continue; }
     const seen: Seen[] = [];
-    for (const p of alive) {
+    if (run.t > QUIET || e.hyper || e.mem.hostile) for (const p of alive) {
       const path = p.field ? fieldDist(p.field, e.room, e.x, e.z) : Infinity;
       if (path > 45) continue;
       const vis = path < 40 ? sees(run.rooms, e.room, e.x, e.z, p.m.room, p.m.x, p.m.z) : null;

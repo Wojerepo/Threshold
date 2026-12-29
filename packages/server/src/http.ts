@@ -63,7 +63,17 @@ export function createHandler(o: { store: Store; World: WorldCtor; clientDir: st
       }
       try {
         const s = o.World.load(raw).toSave();
-        if (typeof s.id !== 'string' || !/^[\w.:-]{1,100}$/.test(s.id) || o.store.has(s.id)) s.id = o.store.freshId(); // never overwrite an existing base
+        if (typeof s.id !== 'string' || !/^[\w.:-]{1,100}$/.test(s.id)) s.id = o.store.freshId();
+        if (o.store.has(s.id)) {
+          if (new URL(req.url!, 'http://x').searchParams.has('copy')) s.id = o.store.freshId();
+          else {
+            // Same base coming back from a client: the newer of the two wins, and what gets replaced goes to save_backups.
+            [...lobbies].find(l => l.saveId === s.id)?.persist(false);
+            const mine = Date.parse(JSON.parse(o.store.json(s.id)!).updatedAt ?? '') || 0, theirs = Date.parse((raw as { updatedAt?: string }).updatedAt ?? '') || 0;
+            if (mine > theirs || [...lobbies].some(l => l.saveId === s.id)) return json(res, 200, { id: s.id, name: s.name, kept: true });
+            o.store.open(s.id);
+          }
+        }
         s.name = String(s.name || 'Imported base').slice(0, 60);
         o.store.put(s);
         return json(res, 200, { id: s.id, name: s.name });

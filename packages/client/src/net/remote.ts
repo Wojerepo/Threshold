@@ -24,6 +24,7 @@ export function parseAddress(raw: string): string {
     if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) return location.origin;
     throw new ConnectError('Enter the address of the host, for example 192.168.1.20.');
   }
+  if (typeof location !== 'undefined' && a === location.host) return location.origin; // the server that served this page
   const hasScheme = /^https?:\/\//i.test(a);
   const secure = !hasScheme && typeof location !== 'undefined' && location.protocol === 'https:';
   let u: URL;
