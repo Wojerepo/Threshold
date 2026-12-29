@@ -7,6 +7,8 @@ export interface InputCmd {
   mx: number; mz: number;              // -1..1 strafe / forward (forward = +1)
   yaw: number; pitch: number;
   sprint: boolean; crouch: boolean;
+  /** room whose space `yaw` is expressed in; lets the host reconcile a doorway crossed one input earlier or later */
+  room?: string;
 }
 export interface MoveState { room: string; x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; crouch: boolean; sprinting: boolean }
 export interface MoveEnv {
@@ -14,6 +16,8 @@ export interface MoveEnv {
   /** speed multiplier from weight, vitals, carrying */
   speed: number; canSprint: boolean;
   canPass?: (room: RoomInst, d: DoorInst) => boolean;
+  /** colliders that are not room props (installed hub furniture) */
+  extra?: (roomId: string) => readonly Obb[];
 }
 export interface MoveResult { crossed: { from: string; door: number; to: string; dyaw: number } | null; moved: number }
 export const WALK = 2.5, SPRINT = 4.6, CROUCH = 1.2;
@@ -32,10 +36,17 @@ export function waterDepthAt(room: RoomInst, x: number, z: number): number {
   if (w.rect && (Math.abs(x - w.rect.x) > w.rect.w / 2 || Math.abs(z - w.rect.z) > w.rect.d / 2)) return 0;
   return w.depth;
 }
+function yawBetween(env: MoveEnv, from: string, to: string): number {
+  const a = env.rooms.get(from), b = env.rooms.get(to);
+  if (!a || !b) return 0;
+  const f = a.doors.find(d => doorPassable(d) && d.to!.room === to); if (f) return portalTransform(a, f.i, b, f.to!.door).dyaw;
+  const g = b.doors.find(d => doorPassable(d) && d.to!.room === from); if (g) return -portalTransform(b, g.i, a, g.to!.door).dyaw;
+  return 0;
+}
 export function stepMovement(s: MoveState, i: InputCmd, env: MoveEnv): MoveResult {
   const res: MoveResult = { crossed: null, moved: 0 };
   const dt = clamp(i.dt, 0, 0.1);
-  s.yaw = wrapAngle(i.yaw); s.pitch = clamp(i.pitch, -1.5, 1.5);
+  s.yaw = wrapAngle(i.yaw + (i.room && i.room !== s.room ? yawBetween(env, i.room, s.room) : 0)); s.pitch = clamp(i.pitch, -1.5, 1.5);
   s.crouch = i.crouch;
   let room = env.rooms.get(s.room);
   if (!room) return res;
@@ -55,7 +66,8 @@ export function stepMovement(s: MoveState, i: InputCmd, env: MoveEnv): MoveResul
     const ox = s.x, oz = s.z;
     const p = { x: s.x + ((s.vx + cx) * dt) / steps, z: s.z + ((s.vz + cz) * dt) / steps };
     const rm = room;
-    for (let it = 0; it < 2; it++) for (const c of cachedColliders(rm)) { const o = pushOut(p.x, p.z, PLAYER_R, c); if (o) { p.x = o.x; p.z = o.z; } }
+    const extra = env.extra?.(rm.id) ?? [];
+    for (let it = 0; it < 2; it++) for (const set of [cachedColliders(rm), extra]) for (const c of set) { const o = pushOut(p.x, p.z, PLAYER_R, c); if (o) { p.x = o.x; p.z = o.z; } }
     const door = resolveOuter(rm, p, PLAYER_R, d => doorPassable(d) && !!env.rooms.get(d.to!.room) && (env.canPass?.(rm, d) ?? true));
     res.moved += Math.hypot(p.x - ox, p.z - oz);
     s.x = p.x; s.z = p.z;

@@ -1,0 +1,24 @@
+appId: game.threshold.desktop
+productName: THRESHOLD
+artifactName: threshold-${version}-${os}-${arch}.${ext}
+directories: { output: release, buildResources: build }
+files: [dist/main.cjs, dist/preload.cjs, package.json, '!node_modules']
+extraResources:
+  - { from: dist/resources/server, to: server }
+  - { from: dist/resources/client, to: client }
+asar: true
+npmRebuild: false
+electronLanguages: [en-US]
+linux:
+  target: [AppImage, tar.gz]
+  category: Game
+  executableName: threshold
+win:
+  target: [nsis, zip]
+nsis: { oneClick: false, allowToChangeInstallationDirectory: true, perMachine: false }
+mac:
+  target: [dmg, zip]
+  category: public.app-category.games
+  extendInfo:
+    NSMicrophoneUsageDescription: THRESHOLD uses the microphone for proximity voice chat.
+    NSLocalNetworkUsageDescription: THRESHOLD connects to lobbies on your local network.

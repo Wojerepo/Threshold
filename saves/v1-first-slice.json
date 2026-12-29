@@ -1,0 +1,5 @@
+{"schemaVersion":1,"id":"fixture-v1","name":"First slice","createdAt":"2026-12-29T00:00:00Z","updatedAt":"2026-12-29T01:00:00Z","worldTime":5400,"seed":11,
+"stash":{"w":10,"h":8,"items":[{"itemId":"item.food.canned_beans","count":3,"grid":{"x":0,"y":0,"w":1,"h":1,"rot":0},"freshness":0.9},{"itemId":"item.food.bread","count":1,"grid":{"x":2,"y":0,"w":1,"h":1,"rot":0},"freshness":0.5},{"itemId":"item.component.scrap","count":7,"grid":{"x":0,"y":3,"w":1,"h":1,"rot":0}},{"itemId":"item.removed.old_ration","count":2,"grid":{"x":6,"y":4,"w":1,"h":1,"rot":0}}]},
+"containers":{"f-fridge":{"w":5,"h":6,"items":[{"itemId":"item.food.apple","count":2,"grid":{"x":0,"y":0},"freshness":0.8}]}},
+"base":{"tier":0,"power":55,"furniture":[{"uid":"f-fridge","itemId":"furniture.fridge.basic","x":2,"z":2,"rot":0},{"uid":"f-odd","itemId":"furniture.removed.lava_lamp","x":-2,"z":2,"rot":0}]},
+"economy":{"rc":80},"research":{"rp":40,"documented":["archive.anomaly.threshold"],"blueprints":["item.blueprint.beacon"],"unlocked":["floor.level_4"]}}

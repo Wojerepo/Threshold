@@ -1,0 +1,170 @@
+import './styles.css';
+import type { GameEvent, RunSummary, Settings } from '@threshold/shared';
+import type { GameView, IUI, Pick, UIDeps } from '../contracts.ts';
+import { btn, clear, h, show, txt } from './dom.ts';
+import { ArchivePanel } from './archive.ts';
+import { BasePanel } from './base.ts';
+import { Hud } from './hud.ts';
+import { InventoryPanel } from './inventory.ts';
+import { MenuScreen } from './menu.ts';
+import { SettingsPanel } from './settings.ts';
+import { CraftPanel, SelectorPanel, TerminalPanel, type Panel } from './stations.ts';
+import { archiveTitle, dur, floorName, floorOf, inHub, type Ctx } from './lib.ts';
+
+type Tab = 'inventory' | 'craft' | 'base' | 'archive';
+type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove';
+const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold selector', terminal: 'Requisition terminal', desk: 'Archive', bench: 'Workbench', stove: 'Stove' };
+
+export function createUI(deps: UIDeps): IUI {
+  let settings = deps.settings, view: GameView | null = null, mode: 'boot' | 'menu' | 'game' = 'boot', info: { roomCode: string | null; address?: string } = { roomCode: null };
+  let tab: Tab | null = null, suppressed: string | null = null, peek = false, screen: Screen | null = null, paused: false | 'main' | 'settings' = false, summary: RunSummary | null = null, deathText: string | null = null, deadAt = 0, dead = false;
+  const root = h('div', { class: 'ui' });
+  const ctx: Ctx = {
+    deps, get settings() { return settings; }, send: c => deps.send(c), toast: (t, tone) => hud.toast(t, tone), view: () => view, close: () => closePanels(),
+    save: patch => { settings = { ...settings, ...patch }; apply(settings); deps.saveSettings(settings); },
+  };
+  const hud = new Hud(ctx, () => { if (!isOpen()) deps.resume(); });
+  const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
+  hand.station = 'hand';
+  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench };
+
+  // --- layers
+  const tabs = h('div', { class: 'shell-tabs', role: 'tablist' }), title = h('h2'), body = h('div', { class: 'shell-body' });
+  const win = h('div', { class: 'shell-win' }, h('header', null, title, tabs, btn('Close', () => closePanels(), { class: 'x' })), body);
+  const shell = h('div', { class: 'shell', hidden: true }, win), modal = h('div', { class: 'modal', hidden: true }), load = h('div', { class: 'loading', hidden: true, role: 'status' }, h('div', { class: 'ld-bars', 'aria-hidden': 'true' }), h('p')), fatalEl = h('div', { class: 'fatal', hidden: true, role: 'alert' }), overlay = h('div', { class: 'overlay' });
+  const menu = new MenuScreen(ctx, t => loading(t));
+  inv.mountOverlay(overlay);
+  root.append(hud.el, shell, modal, menu.el, overlay, load, fatalEl); deps.root.append(root);
+  // Typing never reaches the game. keyup still does, so keys held before focusing a field are released properly.
+  root.addEventListener('keydown', e => {
+    const t = e.target as HTMLElement; if (!t.matches?.('input:not([type=checkbox]):not([type=range]), textarea, select')) return;
+    e.stopPropagation(); if (e.key === 'Escape') t.blur();
+  });
+  root.addEventListener('contextmenu', e => { if (!(e.target as Element).matches('input')) e.preventDefault(); });
+
+  function scale() { document.documentElement.style.fontSize = `${(10 * settings.uiScale * Math.max(0.85, Math.pow(Math.min(innerWidth / 1280, innerHeight / 720), 0.55))).toFixed(2)}px`; }
+  function apply(s: Settings) { settings = s; scale(); root.dataset['colors'] = s.colorMode; root.dataset['subs'] = String(s.subtitleSize); root.classList.toggle('calm', !s.flicker || s.glitch === 0); hud.applySettings(s); }
+  window.addEventListener('resize', scale);
+
+  const isOpen = () => mode !== 'game' || !!paused || !!summary || dead || !!screen || hud.chatOpen;
+  const stationKey = (v: GameView) => v.self.station ? `st:${v.self.station}` : v.self.open ? `open:${v.self.open}` : null;
+  function want(v: GameView): Screen | null {
+    if (v.self.state === 'dead') return null;
+    const k = stationKey(v); if (!k) { suppressed = null; peek = false; }
+    if (k && k !== suppressed && !peek) {
+      const s = v.self.station;
+      if (s === 'selector' || s === 'terminal' || s === 'bench' || s === 'stove') return s;
+      return s === 'archive' ? 'desk' : 'inventory';
+    }
+    if (tab === 'base' && !inHub(v)) tab = null;
+    return peek ? 'inventory' : tab;
+  }
+  function sync() {
+    if (!view) return;
+    const next = want(view);
+    if (next !== screen) {
+      const prev = screen; if (prev) panelOf[prev].hide?.();
+      screen = next; show(shell, !!next); win.dataset['screen'] = next ?? '';
+      if (next) { if (next === 'bench' || next === 'stove') bench.station = next; if (next === 'archive' || next === 'desk') arch.readOnly = next === 'archive'; clear(body, panelOf[next].el); drawTabs(); hud.closeChat(true); }
+      else { body.replaceChildren(); if (!isOpen()) deps.resume(); }
+    }
+    if (screen) panelOf[screen].update(view);
+  }
+  let tabSig = '';
+  function drawTabs() {
+    const t = TITLES[screen!], hub = !!view && inHub(view), sig = `${screen}|${hub}`; if (sig === tabSig) return; tabSig = sig;
+    txt(title, t ?? ''); show(title, !!t); show(tabs, !t); if (t) return;
+    const list: [Tab, string][] = [['inventory', 'Inventory'], ['craft', 'Craft by hand'], ...(hub ? [['base', 'Base'] as [Tab, string]] : []), ['archive', 'Archive']];
+    clear(tabs, list.map(([id, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === screen), class: id === screen ? 'on' : '', onclick: () => { leaveStation(); tab = id; sync(); } }, l)));
+  }
+  /** Tell the host we are done with a station or container, and ignore it until the host agrees. */
+  function leaveStation() { const k = view && stationKey(view); if (k && k !== suppressed) { suppressed = k; deps.send({ t: 'cancel' }); } peek = false; }
+  function closePanels() { inv.cancelDrag(); leaveStation(); tab = null; sync(); }
+
+  // --- modal screens
+  function drawModal() {
+    show(modal, !!paused || dead || !!summary); modal.className = `modal${dead && !paused ? ' m-dead' : ''}`; if (modal.hidden) return;
+    if (paused === 'settings') { pauseSet.render(); clear(modal, h('div', { class: 'card wide' }, h('div', { class: 'mm-ph' }, h('h2', null, 'Settings'), btn('Back', () => { paused = 'main'; drawModal(); })), pauseSet.el)); return; }
+    if (paused) {
+      const code = info.roomCode, copy = btn('Copy', () => { const t = info.address ? `${info.address} ${code}` : code!; void navigator.clipboard?.writeText(t).then(() => txt(copy, 'Copied'), () => txt(copy, 'Copy failed')); setTimeout(() => txt(copy, 'Copy'), 1500); });
+      const others = view?.players.length ?? 0;
+      clear(modal, h('div', { class: 'card' }, h('h2', null, code ? 'Menu' : 'Paused'), code ? h('p', { class: 'mut' }, 'The base keeps running while this is open.') : null, h('div', { class: 'stack' }, btn('Resume', () => unpause(), { class: 'pri' }), btn('Settings', () => { paused = 'settings'; drawModal(); })),
+        code ? h('div', { class: 'roomcode' }, h('span', null, 'Room code'), h('b', null, code), copy, info.address ? h('small', { class: 'mut' }, info.address) : null, h('small', { class: 'mut' }, others ? `${others + 1} people here` : 'Nobody else is here yet')) : null,
+        view && !inHub(view) && view.run && !dead ? h('p', { class: 'warnline' }, 'You are past the threshold. Leaving now can cost you what you carry.') : null,
+        h('div', { class: 'stack' }, btn(code && !view?.self.isHost ? 'Leave lobby' : 'Save and leave', () => { paused = false; drawModal(); loading('Leaving'); void deps.menu.leave().finally(() => loading(null)); }))));
+      modal.querySelector<HTMLButtonElement>('.pri')?.focus(); return;
+    }
+    if (dead) {
+      const b = btn('Wake up at the base', () => deps.send({ t: 'respawn' }), { class: 'pri', disabled: true }); setTimeout(() => { b.disabled = false; b.focus(); }, Math.max(0, deadAt + 2300 - performance.now()));
+      clear(modal, h('div', { class: 'death' }, h('h1', null, 'You died'), h('p', null, deathText ?? 'The recording ends here.'), h('p', { class: 'mut' }, 'What you carried is in a cache where you fell, if the level kept that room. Your secure container is still with you.'), b)); return;
+    }
+    const s = summary!, name = (id: string) => id === view?.self.id ? 'You' : view?.players.find(p => p.id === id)?.name ?? id, f = floorOf(s.floorId);
+    const row = (k: string, v: string) => [h('dt', null, k), h('dd', null, v)];
+    clear(modal, h('div', { class: 'card sum' }, h('h2', null, s.lost.length && !s.extracted.length ? 'Nobody came back' : 'Threshold sealed'), h('p', null, s.reason), h('dl', { class: 'facts' }, row('Destination', f ? `${floorName(s.floorId)}, ${f.name}` : s.floorId), row('Time open', dur(s.seconds)), row('Made it back', s.extracted.map(name).join(', ') || 'Nobody'), s.lost.length ? row('Lost', s.lost.map(name).join(', ')) : null, row('Rooms entered', String(s.rooms)), row('New footage', s.docs ? `${s.docs} ${s.docs === 1 ? 'subject' : 'subjects'}. Develop it at the archive` : 'None')), h('div', { class: 'stack' }, btn('Back to the base', () => { summary = null; drawModal(); if (!isOpen()) deps.resume(); }, { class: 'pri' }))));
+    modal.querySelector<HTMLButtonElement>('.pri')?.focus();
+  }
+  function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
+  function loading(t: string | null) { show(load, t !== null); if (t !== null) txt(load.lastElementChild!, t); }
+  function resetGame() { closeAll(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
+  function closeAll() { tab = null; suppressed = null; peek = false; if (screen) panelOf[screen].hide?.(); screen = null; tabSig = ''; show(shell, false); body.replaceChildren(); }
+
+  apply(settings);
+  return {
+    applySettings: apply,
+    showMenu(error) { mode = 'menu'; resetGame(); show(hud.el, false); loading(null); menu.show(error); },
+    enterGame(i) { info = i; mode = 'game'; resetGame(); menu.hide(); loading(null); show(hud.el, true); if (i.roomCode) hud.toast(`Room code ${i.roomCode}. It is in the pause menu too`, 'info'); },
+    update(v, pick) {
+      if (mode !== 'game') return;
+      view = v;
+      if ((v.self.state === 'dead') !== dead) { dead = v.self.state === 'dead'; if (dead) { deadAt = performance.now(); closeAll(); hud.closeChat(true); } else deathText = null; drawModal(); if (!isOpen()) deps.resume(); }
+      sync(); if (screen) drawTabs();
+      hud.update(v, pick, !!screen || !!paused || !!summary || dead);
+    },
+    onEvent(ev: GameEvent, v) {
+      if (mode !== 'game') return;
+      switch (ev.e) {
+        case 'toast': hud.toast(ev.text, ev.tone); break;
+        case 'caption': hud.caption(ev.text, null); break;
+        case 'chat': hud.chat(ev.from === v.self.id ? 'You' : ev.name, ev.text, ev.radio, v.players.find(p => p.id === ev.from)?.hue); break;
+        case 'died': deathText = ev.text; if (dead) drawModal(); break;
+        case 'runStart': hud.toast(`The threshold is open to ${floorName(ev.floorId)}`, 'warn'); break;
+        case 'runEnd': summary = ev.summary; closePanels(); drawModal(); if (document.pointerLockElement) document.exitPointerLock(); break;
+        case 'doc': hud.toast(`${ev.level === 2 ? 'Documented' : 'Partial record'}: ${ev.title || archiveTitle(ev.archiveId)}, +${ev.rp} RP`, 'good'); break;
+        case 'shot': hud.toast(ev.shot.subject ? `Captured: ${ev.title}` : 'Nothing useful in frame', ev.shot.subject ? 'good' : 'info'); break;
+        case 'milestone': hud.toast(ev.text, 'good'); break;
+        case 'kick': this.showMenu(ev.reason); break;
+        case 'hurt': case 'ping': hud.onEvent(ev, v); break;
+      }
+    },
+    caption: (t, d) => { if (mode === 'game') hud.caption(t, d); },
+    get open() { return isOpen(); },
+    action(name, v) {
+      if (mode !== 'game') return name === 'escape' ? menu.back() : false;
+      view = v;
+      if (pauseSet.rebinding) return true;
+      if (name === 'escape') {
+        if (hud.chatOpen) hud.closeChat(); else if (inv.dragging) inv.cancelDrag(); else if (inv.menuOpen) inv.closeMenu();
+        else if (paused === 'settings') { paused = 'main'; drawModal(); } else if (paused) unpause(); else if (summary && !dead) { summary = null; drawModal(); if (!isOpen()) deps.resume(); }
+        else if (screen) closePanels(); else { paused = 'main'; drawModal(); }
+        return true;
+      }
+      if (paused || summary || dead) return name !== 'inventory' && name !== 'talk'; // Tab keeps moving focus in dialogs
+      if (hud.chatOpen) return true;
+      if (name === 'talk') return false;
+      if (name === 'inventory') {
+        if (screen === 'terminal') peek = true; else if (peek) peek = false; else if (screen) { closePanels(); return true; } else tab = 'inventory';
+        sync(); return true;
+      }
+      if (name === 'archive') { if (screen === 'archive' || screen === 'desk') closePanels(); else { leaveStation(); tab = 'archive'; sync(); } return true; }
+      if (name === 'chat') { if (!screen) hud.openChat(); return true; }
+      if (!screen) return false;
+      if ((name === 'rotate' || name === 'reload') && (inv.rotate() || base.rotate())) return true;
+      if (screen === 'inventory' && inv.itemAction(name)) return true;
+      if (name === 'interact' && stationKey(v)) closePanels();
+      return true;
+    },
+    closePanels() { if (mode === 'game') { closePanels(); hud.closeChat(true); } },
+    loading,
+    fatal(t) { show(load, false); show(fatalEl, true); clear(fatalEl, h('div', { class: 'card' }, h('h2', null, 'The game stopped'), h('p', null, t), h('p', { class: 'mut' }, 'Your base is saved automatically, so reloading should bring you back close to here.'), btn('Reload', () => location.reload(), { class: 'pri' }))); fatalEl.querySelector('button')?.focus(); },
+  };
+}

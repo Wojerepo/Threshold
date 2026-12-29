@@ -18,6 +18,9 @@
     "check": "pnpm typecheck && pnpm validate && pnpm test"
   },
   "devDependencies": {
+    "@threshold/content": "workspace:*",
+    "@threshold/shared": "workspace:*",
+    "@threshold/sim": "workspace:*",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",

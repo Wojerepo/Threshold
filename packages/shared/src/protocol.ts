@@ -114,6 +114,7 @@ export interface BaseView {
   legacy: LegacyBucket;
   difficulty: Difficulty;
   stats: Record<string, number>;
+  submitted: Record<string, number>;   // recent terminal submissions per item id, for appraise()
   reinforce: { cost: Record<string, number>; label: string } | null;
 }
 export type Tone = 'info' | 'good' | 'warn' | 'bad' | 'eerie';

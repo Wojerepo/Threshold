@@ -1,0 +1,142 @@
+import { defaultSettings, furnitureObb, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
+import { ITEMS, itemDef } from '@threshold/content';
+import { World } from '@threshold/sim';
+import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session } from './contracts.ts';
+import { createRenderer } from './render/index.ts';
+import { createUI } from './ui/index.ts';
+import { createAudio } from './audio/index.ts';
+import { connectRemote } from './net/remote.ts';
+import { VoiceChat } from './net/voice.ts';
+import { ClientState } from './game/state.ts';
+import { Input } from './game/input.ts';
+import { LocalSession } from './game/local.ts';
+import { allSaves, getSave, putSave, removeSave } from './game/saves.ts';
+
+interface Desktop { version: string; host(): Promise<{ address: string; port: number }>; quit(): void; lanAddresses(): Promise<string[]> | string[] }
+const desktop = (globalThis as { thresholdDesktop?: Desktop }).thresholdDesktop;
+const SKEY = 'threshold.settings';
+function loadSettings(): Settings {
+  const d = defaultSettings();
+  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); } catch { /* storage blocked: defaults */ }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches && !d.seenWarning) Object.assign(d, { headBob: false, cameraSway: 0, warp: false, flicker: false });
+  if (!d.playerKey) d.playerKey = `p-${crypto.randomUUID()}`;
+  return d;
+}
+let settings = loadSettings();
+const canvas = document.getElementById('view') as HTMLCanvasElement, root = document.getElementById('ui')!;
+let renderer: IRenderer, ui: IUI; const audio: IAudio = createAudio();
+let session: Session | null = null, state = new ClientState(), voice: VoiceChat | null = null, hostBase: string | null = null;
+const input = new Input(canvas, settings);
+const send = (c: Command) => session?.send(c);
+
+function saveSettings(s: Settings) { settings = s; input.settings = s; try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* fine */ } renderer.applySettings(s); audio.applySettings(s); ui.applySettings(s); }
+
+async function start(s: Session) {
+  session = s; state = new ClientState(); lastPick = null; ghostRot = 0;
+  s.onSnapshot = (snap: Snapshot) => {
+    const first = !state.view; state.apply(snap, performance.now()); const v = state.view!;
+    if (first) { ui.loading(null); ui.enterGame({ roomCode: s.roomCode, ...(s.address ? { address: s.address } : {}) }); input.enabled = true; input.lock(); }
+    for (const ev of snap.events) { renderer.onEvent(ev, v); audio.onEvent(ev, v); ui.onEvent(ev, v); if (ev.e === 'voice') voice?.handle(ev); if (ev.e === 'kick') void leave(ev.reason); }
+  };
+  s.onClose = reason => { void leave(reason); };
+  audio.unlock(); voice = s.mode === 'solo' ? null : new VoiceChat(s, audio, settings);
+}
+async function leave(error?: string) {
+  const s = session; session = null; voice?.dispose(); voice = null; input.enabled = false; input.unlock();
+  if (s) { await s.close().catch(() => {}); if (hostBase) await pull(hostBase).catch(() => {}); hostBase = null; }
+  state = new ClientState(); ui.loading(null); ui.showMenu(error);
+}
+/** Copy server-side saves that are newer than ours back into local storage. */
+async function pull(base: string) {
+  const r = await fetch(`${base}/api/saves`).catch(() => null); if (!r?.ok) return;
+  for (const m of (await r.json()) as { id: string; updatedAt?: string }[]) {
+    const mine = await getSave(m.id); if (mine && m.updatedAt && mine.updatedAt >= m.updatedAt) continue;
+    const e = await fetch(`${base}/api/saves/${encodeURIComponent(m.id)}/export`); if (e.ok) await putSave((await e.json()) as SaveGame);
+  }
+}
+const menu: MenuHost = {
+  canHost: !!desktop,
+  ...(desktop ? { quit: () => desktop.quit() } : {}),
+  async playSolo(id, name) {
+    ui.loading('Opening the base');
+    try { const raw = (id && (await getSave(id))) || World.newSave(name || 'Base'); await putSave(raw); await start(new LocalSession(raw, settings.playerKey, settings.playerName || 'Wanderer')); }
+    catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
+  },
+  async hostLobby(id, name) {
+    ui.loading('Starting the lobby');
+    try {
+      const h = desktop ? await desktop.host() : { address: location.hostname, port: Number(location.port) || (location.protocol === 'https:' ? 443 : 80) };
+      const base = desktop ? `http://127.0.0.1:${h.port}` : location.origin, raw = (id && (await getSave(id))) || World.newSave(name || 'Base');
+      const up = await fetch(`${base}/api/saves/import`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(raw) });
+      const saveId = up.ok ? raw.id : null;
+      const s = await connectRemote({ address: desktop ? `127.0.0.1:${h.port}` : location.host, create: { saveId, name: raw.name }, playerName: settings.playerName, playerKey: settings.playerKey });
+      s.address = `${h.address}:${h.port}`; hostBase = base; await start(s);
+    } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
+  },
+  async joinLobby(address, code) {
+    ui.loading('Knocking'); try { await start(await connectRemote({ address, code, playerName: settings.playerName, playerKey: settings.playerKey })); } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
+  },
+  async listSaves() { return (await allSaves()).map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt, tier: s.base?.tier ?? 0, hours: (s.worldTime ?? 0) / 3600 })); },
+  deleteSave: removeSave,
+  async exportSave(id) { const s = await getSave(id); if (!s) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' })); a.download = `threshold-${s.name.replace(/\W+/g, '-').toLowerCase()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  async importSave(file) { const raw = JSON.parse(await file.text()); const w = World.load(raw); const s = w.toSave(); if (await getSave(s.id)) s.id += `-${Date.now().toString(36)}`; await putSave(s); },
+  leave: () => leave(),
+};
+
+// ------------------------------------------------------------------ actions
+let lastPick: Pick | null = null, ghostRot = 0, recording = false;
+const recorder = () => itemDef(state.view?.self.hands?.itemId ?? '')?.device?.kind;
+function ghost() {
+  const v = state.view; if (!v || !v.self.carrying || v.pose.room !== 'hub') return null;
+  const p = renderer.floorPoint(v), d = itemDef(v.self.carrying.itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
+  const rot = v.pose.yaw + Math.PI + ghostRot, snap = Math.round(rot / (Math.PI / 12)) * (Math.PI / 12), o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
+  const x = Math.max(-r.w / 2 + ex + 0.02, Math.min(r.w / 2 - ex - 0.02, p.x)), z = Math.max(-r.d / 2 + ez + 0.02, Math.min(r.d / 2 - ez - 0.02, p.z));
+  return { itemId: v.self.carrying.itemId, x, z, rot: snap, valid: Math.hypot(x - v.pose.x, z - v.pose.z) < 4 };
+}
+const place = () => { const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
+input.onAction = (a, down) => {
+  const v = state.view; if (!v || !session) return;
+  if (a === 'talk') { voice?.setTalking(down); return; }
+  if (down && ui.action(a, v)) { if (ui.open) input.unlock(); return; }
+  if (ui.open) return;
+  const S = v.self;
+  if (!down) { if (a === 'primary' && recording) { recording = false; send({ t: 'capture', on: false }); } return; }
+  if (S.state === 'dead') { if (a === 'interact' || a === 'primary') send({ t: 'respawn' }); return; }
+  switch (a) {
+    case 'interact': if (S.hiding) send({ t: 'interact', target: { kind: 'prop', id: '' } }); else if (S.carrying && !lastPick) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target }); break;
+    case 'alt': if (S.carrying) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target, alt: true }); break;
+    case 'primary': if (S.carrying) { place(); break; } if (S.camera) { recording = recorder() === 'video'; send({ t: 'capture', on: true }); } else send({ t: 'attack' }); break;
+    case 'secondary': case 'camera': if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: !S.camera }); else if (a === 'camera') { const all = [v.inv?.pockets, v.inv?.rig, v.inv?.backpack].flatMap(c => c?.items ?? []), cam = all.find(i => itemDef(i.itemId)?.device?.kind === 'video') ?? all.find(i => itemDef(i.itemId)?.device?.kind === 'camera'); if (cam) { send({ t: 'equip', uid: cam.uid }); send({ t: 'camera', raised: true }); } } break;
+    case 'light': send({ t: 'light', on: !S.light }); break;
+    case 'reload': if (S.carrying) ghostRot += Math.PI / 12; else send({ t: 'reload' }); break;
+    case 'drop': if (S.carrying) place(); else if (S.hands) send({ t: 'drop', uid: S.hands.uid }); break;
+    case 'showId': send({ t: 'showid' }); break;
+    case 'ping': send({ t: 'ping' }); break;
+    default: { const m = /^slot(\d)$/.exec(a); if (m) send({ t: 'slot', slot: Number(m[1]) - 1 }); }
+  }
+};
+input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
+addEventListener('wheel', e => { if (state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (Math.PI / 12); }, { passive: true });
+
+// ------------------------------------------------------------------ loop
+let last = performance.now(), queue: InputCmd[] = [], sendAt = 0;
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
+  const v = state.view; if (!v || !session) return;
+  v.uiOpen = ui.open; const active = !ui.open && (input.locked || input.noLock);
+  const cmd = state.frame(input.sample(dt, active), dt, now); if (cmd) queue.push(cmd);
+  if (queue.length && now >= sendAt) { sendAt = now + (session.mode === 'solo' ? 0 : 33); send({ t: 'input', i: queue }); queue = []; }
+  lastPick = ui.open || v.self.state === 'dead' ? null : renderer.pick(v, v.self.carrying ? 0 : 2.6);
+  renderer.setGhost(ghost()); renderer.render(v); audio.update(v); voice?.update(v); ui.update(v, lastPick);
+}
+try {
+  renderer = createRenderer(canvas);
+  ui = createUI({ root, send, settings, saveSettings, menu, resume: () => { input.lock(); } });
+  audio.onCaption = (t, d) => ui.caption(t, d);
+  renderer.applySettings(settings); audio.applySettings(settings); ui.applySettings(settings);
+  addEventListener('resize', () => renderer.resize()); addEventListener('pointerdown', () => audio.unlock(), { once: true });
+  ui.showMenu(); requestAnimationFrame(frame);
+} catch (e) { root.textContent = `THRESHOLD could not start: ${e instanceof Error ? e.message : e}. It needs WebGL 2.`; console.error(e); }
+// test hook used by the end-to-end suite
+Object.assign(globalThis, { __threshold: { get view() { return state.view; }, get session() { return session; }, send, items: ITEMS, input } });

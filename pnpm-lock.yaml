@@ -8,6 +8,15 @@ importers:
 
   .:
     devDependencies:
+      '@threshold/content':
+        specifier: workspace:*
+        version: link:packages/content
+      '@threshold/shared':
+        specifier: workspace:*
+        version: link:packages/shared
+      '@threshold/sim':
+        specifier: workspace:*
+        version: link:packages/sim
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8

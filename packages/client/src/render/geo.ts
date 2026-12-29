@@ -1,0 +1,236 @@
+/** Procedural mesh builder. Everything the game draws is built from these primitives into one interleaved-ish vertex layout. */
+import * as THREE from 'three';
+import { TILE, T } from './textures.ts';
+
+/** Raw arrays for one draw call. */
+export class Buf {
+  pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
+  get n() { return this.pos.length / 3; }
+  toGeometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry(), n = this.n;
+    const nor = new Int8Array(n * 4);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) nor[i * 4 + k] = Math.round(this.nor[i * 3 + k]! * 127);
+    const pos = new Float32Array(this.pos);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aNor', new THREE.BufferAttribute(nor, 4, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.col), 4, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(this.mat), 4, false));
+    g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+type V3 = [number, number, number];
+export interface PaintOpts { gloss?: number; em?: number; grime?: number; cut?: boolean; uv?: number }
+
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+export class Geo {
+  solid = new Buf(); cut = new Buf();
+  /** 3x4 row-major current matrix */
+  private m: number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+  private stack: number[][] = [];
+  layer = 0; r = 1; g = 1; b = 1; em = 0; gloss = 0; grime = 0; useCut = false; uvs = 1;
+  /** light index (static rooms, 1-based) or bone index (characters) */
+  bone = 0;
+
+  paint(layer: number, hex: number, o: PaintOpts = {}): this {
+    this.layer = layer; this.r = ((hex >> 16) & 255) / 255; this.g = ((hex >> 8) & 255) / 255; this.b = (hex & 255) / 255;
+    this.gloss = o.gloss ?? 0.15; this.em = o.em ?? 0; this.grime = o.grime ?? 0.35; this.useCut = o.cut ?? false; this.uvs = o.uv ?? 1;
+    return this;
+  }
+  /** T * Ry * Rx * Rz * S */
+  push(x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1): this {
+    this.stack.push(this.m);
+    const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), cz = Math.cos(rz), sz = Math.sin(rz);
+    const l = [
+      (cy * cz + sy * sx * sz) * s, (-cy * sz + sy * sx * cz) * s, sy * cx * s, x,
+      cx * sz * s, cx * cz * s, -sx * s, y,
+      (-sy * cz + cy * sx * sz) * s, (sy * sz + cy * sx * cz) * s, cy * cx * s, z,
+    ];
+    const a = this.m, o = new Array<number>(12);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++)
+      o[r * 4 + c] = a[r * 4]! * l[c]! + a[r * 4 + 1]! * l[4 + c]! + a[r * 4 + 2]! * l[8 + c]! + (c === 3 ? a[r * 4 + 3]! : 0);
+    this.m = o;
+    return this;
+  }
+  /** Non-uniform scale applied on top of the current matrix; pair with pop(). */
+  scale(x: number, y: number, z: number): this {
+    this.stack.push(this.m);
+    const a = this.m;
+    this.m = [a[0]! * x, a[1]! * y, a[2]! * z, a[3]!, a[4]! * x, a[5]! * y, a[6]! * z, a[7]!, a[8]! * x, a[9]! * y, a[10]! * z, a[11]!];
+    return this;
+  }
+  pop(): this { this.m = this.stack.pop() ?? this.m; return this; }
+
+  v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, shade = 1): number {
+    const b = this.useCut ? this.cut : this.solid, m = this.m, s = 255 * shade;
+    b.pos.push(m[0]! * x + m[1]! * y + m[2]! * z + m[3]!, m[4]! * x + m[5]! * y + m[6]! * z + m[7]!, m[8]! * x + m[9]! * y + m[10]! * z + m[11]!);
+    const n = norm([m[0]! * nx + m[1]! * ny + m[2]! * nz, m[4]! * nx + m[5]! * ny + m[6]! * nz, m[8]! * nx + m[9]! * ny + m[10]! * nz]);
+    b.nor.push(n[0], n[1], n[2]);
+    b.uv.push(u, w);
+    b.col.push(Math.min(255, this.r * s), Math.min(255, this.g * s), Math.min(255, this.b * s), Math.min(255, this.em * 255));
+    b.mat.push(this.layer, this.bone, Math.min(255, this.gloss * 255), Math.min(255, this.grime * 255));
+    return b.pos.length / 3 - 1;
+  }
+  /** Adds a triangle wound to agree with its vertex normals. */
+  tri(a: number, b: number, c: number) {
+    const B = this.useCut ? this.cut : this.solid, p = B.pos, n = B.nor;
+    const ax = p[a * 3]!, ay = p[a * 3 + 1]!, az = p[a * 3 + 2]!;
+    const gn = cross([p[b * 3]! - ax, p[b * 3 + 1]! - ay, p[b * 3 + 2]! - az], [p[c * 3]! - ax, p[c * 3 + 1]! - ay, p[c * 3 + 2]! - az]);
+    const d = gn[0] * (n[a * 3]! + n[b * 3]! + n[c * 3]!) + gn[1] * (n[a * 3 + 1]! + n[b * 3 + 1]! + n[c * 3 + 1]!) + gn[2] * (n[a * 3 + 2]! + n[b * 3 + 2]! + n[c * 3 + 2]!);
+    if (d >= 0) B.idx.push(a, b, c); else B.idx.push(a, c, b);
+  }
+  quadIdx(a: number, b: number, c: number, d: number) { this.tri(a, b, c); this.tri(a, c, d); }
+  private k() { return this.uvs / (TILE[this.layer] ?? 1); }
+
+  /** Box standing on y, centred on x/z, with rounded-shaded chamfered edges. UVs are in metres. */
+  box(x: number, y: number, z: number, w: number, h: number, d: number, c = 0.012): this {
+    const hx = w / 2, hy = h / 2, hz = d / 2, k = this.k();
+    c = Math.min(c, hx * 0.45, hy * 0.45, hz * 0.45);
+    const cy = y + hy, id: number[] = [];
+    const ou = this.uvs === 1 ? (x * 0.37 + z * 0.71) : 0;
+    for (let i = 0; i < 8; i++) {
+      const sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1, sz = i & 4 ? 1 : -1;
+      const X = sx * (hx - c), Y = sy * (hy - c), Z = sz * (hz - c);
+      id.push(this.v(x + sx * hx, cy + Y, z + Z, sx, 0, 0, (Z * -sx + ou) * k, (Y + hy) * k));
+      id.push(this.v(x + X, cy + sy * hy, z + Z, 0, sy, 0, (X + ou) * k, -Z * k));
+      id.push(this.v(x + X, cy + Y, z + sz * hz, 0, 0, sz, (X * sz + ou) * k, (Y + hy) * k));
+    }
+    const V = (i: number, a: number) => id[i * 3 + a]!;
+    for (const s of [0, 1]) {
+      this.quadIdx(V(s, 0), V(s + 2, 0), V(s + 6, 0), V(s + 4, 0));
+      this.quadIdx(V(s * 2, 1), V(s * 2 + 1, 1), V(s * 2 + 5, 1), V(s * 2 + 4, 1));
+      this.quadIdx(V(s * 4, 2), V(s * 4 + 1, 2), V(s * 4 + 3, 2), V(s * 4 + 2, 2));
+    }
+    if (c > 0) {
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        const p = a * 2 + b * 4, q = a + b * 4, r = a + b * 2;
+        this.quadIdx(V(p, 1), V(p + 1, 1), V(p + 1, 2), V(p, 2));
+        this.quadIdx(V(q, 0), V(q + 2, 0), V(q + 2, 2), V(q, 2));
+        this.quadIdx(V(r, 0), V(r + 4, 0), V(r + 4, 1), V(r, 1));
+      }
+      for (let i = 0; i < 8; i++) this.tri(V(i, 0), V(i, 1), V(i, 2));
+    }
+    return this;
+  }
+  /** Box centred on all axes (for rotated parts). */
+  cbox(w: number, h: number, d: number, c = 0.012) { return this.box(0, -h / 2, 0, w, h, d, c); }
+
+  /** Vertical (tapered) cylinder from y up. */
+  cyl(x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 12, caps = true): this {
+    const k = this.k(), ny = (r0 - r1) / (h || 1), r = Math.max(r0, r1);
+    let pa = -1, pb = -1;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), u = (i / seg) * r * 6.283 * k;
+      const q = this.v(x + c * r0, y, z + s * r0, c, ny, s, u, 0), t = this.v(x + c * r1, y + h, z + s * r1, c, ny, s, u, h * k);
+      if (i) this.quadIdx(pa, q, t, pb);
+      pa = q; pb = t;
+    }
+    if (caps) { if (r1 > 0.001) this.disc(x, y + h, z, r1, 1, seg); if (r0 > 0.001) this.disc(x, y, z, r0, -1, seg); }
+    return this;
+  }
+  disc(x: number, y: number, z: number, r: number, up: 1 | -1 = 1, seg = 12): this {
+    const k = this.k(), c0 = this.v(x, y, z, 0, up, 0, 0.5, 0.5);
+    let p = -1;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, q = this.v(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, up, 0, 0.5 + Math.cos(a) * r * k, 0.5 + Math.sin(a) * r * k);
+      if (i) this.tri(c0, p, q); p = q;
+    }
+    return this;
+  }
+  /** Ellipsoid centred at x,y,z. `f` displaces radially: f(nx,ny,nz) -> radius multiplier. */
+  ball(x: number, y: number, z: number, rx: number, ry = rx, rz = rx, su = 12, sv = 8, f?: (x: number, y: number, z: number) => number): this {
+    const k = this.k(), rows: number[][] = [];
+    const P = (th: number, ph: number): V3 => {
+      const n: V3 = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)], m = f ? f(...n) : 1;
+      return [n[0] * rx * m, n[1] * ry * m, n[2] * rz * m];
+    };
+    for (let j = 0; j <= sv; j++) {
+      const row: number[] = [], ph = (j / sv) * Math.PI;
+      for (let i = 0; i <= su; i++) {
+        const th = (i / su) * Math.PI * 2, p = P(th, ph);
+        let n: V3 = norm([p[0] / (rx * rx), p[1] / (ry * ry), p[2] / (rz * rz)]);
+        if (f && j > 0 && j < sv) {
+          const e = 0.05, a = P(th + e, ph), b = P(th - e, ph), c = P(th, ph + e), d = P(th, ph - e);
+          const g = norm(cross([a[0] - b[0], a[1] - b[1], a[2] - b[2]], [c[0] - d[0], c[1] - d[1], c[2] - d[2]]));
+          const s = Math.sign(g[0] * p[0] + g[1] * p[1] + g[2] * p[2]) || 1; n = [g[0] * s, g[1] * s, g[2] * s];
+        }
+        row.push(this.v(x + p[0], y + p[1], z + p[2], n[0], n[1], n[2], (i / su) * rx * 6.283 * k, (j / sv) * ry * 3.14 * k));
+      }
+      rows.push(row);
+    }
+    for (let j = 0; j < sv; j++) for (let i = 0; i < su; i++) {
+      const a = rows[j]![i]!, b = rows[j]![i + 1]!, c = rows[j + 1]![i + 1]!, d = rows[j + 1]![i]!;
+      if (j > 0) this.tri(a, b, c); if (j < sv - 1) this.tri(a, c, d);
+    }
+    return this;
+  }
+  /** Limb / cable: swept circle through points with per-point radius. */
+  tube(pts: V3[], r: number | number[], seg = 6): this {
+    const k = this.k(), rad = (i: number) => (typeof r === 'number' ? r : r[Math.min(i, r.length - 1)]!);
+    let prev: number[] = [], len = 0, up: V3 = [0.13, 0.98, 0.17];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]!, a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
+      const t = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      if (Math.abs(t[0] * up[0] + t[1] * up[1] + t[2] * up[2]) > 0.95) up = [0.98, 0.1, 0.17];
+      const s = norm(cross(t, up)), q = cross(s, t), ring: number[] = []; up = q;
+      if (i) len += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+      for (let j = 0; j <= seg; j++) {
+        const an = (j / seg) * Math.PI * 2, c = Math.cos(an), d = Math.sin(an), R = rad(i);
+        const n: V3 = [s[0] * c + q[0] * d, s[1] * c + q[1] * d, s[2] * c + q[2] * d];
+        ring.push(this.v(p[0] + n[0] * R, p[1] + n[1] * R, p[2] + n[2] * R, n[0], n[1], n[2], (j / seg) * rad(0) * 6.283 * k, len * k));
+      }
+      if (i) for (let j = 0; j < seg; j++) this.quadIdx(prev[j]!, prev[j + 1]!, ring[j + 1]!, ring[j]!);
+      prev = ring;
+    }
+    return this;
+  }
+  /** Tapered limb with rounded ends. */
+  limb(a: V3, b: V3, ra: number, rb: number, seg = 7): this {
+    const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, n: V3 = [d[0] / l, d[1] / l, d[2] / l];
+    const at = (t: number): V3 => [a[0] + n[0] * t, a[1] + n[1] * t, a[2] + n[2] * t];
+    return this.tube([at(-ra * 0.9), at(-ra * 0.55), at(0), at(l * 0.35), at(l), at(l + rb * 0.55), at(l + rb * 0.9)],
+      [ra * 0.15, ra * 0.8, ra, ra * 0.72 + rb * 0.4, rb, rb * 0.8, rb * 0.15], seg);
+  }
+  /** Free quad; corners counter-clockwise from bottom-left as seen from the front. uv rect defaults to the whole layer. */
+  quad(a: V3, b: V3, c: V3, d: V3, uv: [number, number, number, number] = [0, 0, 1, 1], two = false): this {
+    const n = norm(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]));
+    const put = (s: number) => {
+      const N: V3 = [n[0] * s, n[1] * s, n[2] * s];
+      this.quadIdx(this.v(...a, ...N, uv[0], uv[1]), this.v(...b, ...N, uv[2], uv[1]), this.v(...c, ...N, uv[2], uv[3]), this.v(...d, ...N, uv[0], uv[3]));
+    };
+    put(1); if (two) put(-1);
+    return this;
+  }
+  /** Upright card centred on x, standing on y, facing +Z. */
+  card(x: number, y: number, z: number, w: number, h: number, uv?: [number, number, number, number], two = false) {
+    return this.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], uv, two);
+  }
+  /** Flat card on the floor facing up. */
+  flat(x: number, y: number, z: number, w: number, d: number, uv?: [number, number, number, number]) {
+    return this.quad([x - w / 2, y, z + d / 2], [x + w / 2, y, z + d / 2], [x + w / 2, y, z - d / 2], [x - w / 2, y, z - d / 2], uv);
+  }
+  /** Solid of revolution: profile [radius, y][]. */
+  lathe(x: number, y: number, z: number, prof: [number, number][], seg = 12): this {
+    const k = this.k(); let prev: number[] = [];
+    for (let i = 0; i < prof.length; i++) {
+      const [r, h] = prof[i]!, a = prof[Math.max(0, i - 1)]!, b = prof[Math.min(prof.length - 1, i + 1)]!;
+      const nx = b[1] - a[1], ny = -(b[0] - a[0]), ring: number[] = [];
+      for (let j = 0; j <= seg; j++) {
+        const an = (j / seg) * Math.PI * 2, c = Math.cos(an), s = Math.sin(an);
+        ring.push(this.v(x + c * r, y + h, z + s * r, c * nx, ny, s * nx, (j / seg) * 0.5 * k * 4, h * k));
+      }
+      if (i) for (let j = 0; j < seg; j++) this.quadIdx(prev[j]!, prev[j + 1]!, ring[j + 1]!, ring[j]!);
+      prev = ring;
+    }
+    return this;
+  }
+  cell(i: number, sub: [number, number, number, number] = [0, 0, 1, 1]): [number, number, number, number] {
+    const cx = (i % 4) / 4, cy = 1 - (Math.floor(i / 4) + 1) / 4, e = 0.004;
+    return [cx + sub[0] / 4 + e, cy + sub[1] / 4 + e, cx + sub[2] / 4 - e, cy + sub[3] / 4 - e];
+  }
+}
+export { T };
