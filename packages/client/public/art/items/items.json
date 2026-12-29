@@ -363,10 +363,6 @@
   "file": "pole.glb",
   "grip": "up"
  },
- "item.weapon.chain": {
-  "file": "cable_coil.glb",
-  "grip": "up"
- },
  "item.weapon.baton": {
   "file": "baton.glb",
   "grip": "up"

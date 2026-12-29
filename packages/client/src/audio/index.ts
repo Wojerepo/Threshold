@@ -240,7 +240,7 @@ export class AudioEngine implements IAudio {
         if (at && ev.key.startsWith('e_')) for (const b of this.beasts.values()) if (b.room === at.room && Math.hypot(b.x - at.x, b.z - at.z) < 2) b.nextVocal = this.ctx.currentTime + rnd(3, 7);
         this.play(ev.key, at, clamp(ev.vol ?? 1, 0, 1.5)); break;
       }
-      case 'transit': this.play('transit', null, 0.7); break;
+      case 'transit': break; // walking through a doorway is just walking
       case 'shift': this.play('shift', null, 0.55); break;
       case 'hurt': this.play('hurt', null, clamp(0.45 + ev.amount / 60, 0.45, 1)); break;
       case 'died': this.play('die'); break;

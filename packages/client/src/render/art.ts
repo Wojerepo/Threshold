@@ -82,7 +82,7 @@ export function glb(path: string, prio = 0): Glb | null {
   const e = { v: null as Glb | null, state: 0 as 0 | 1 | 2, at: performance.now() }; glbs.set(path, e);
   enqueue(async () => {
     try {
-      const gltf = await loader.loadAsync(abs(path)); gltf.scene.traverse(o => { if ((o as THREE.Bone).isBone) o.name = o.name.replace(/_\d+$/, ''); }); /* mesh and joint may share a name; the loader renumbers one of them */ await shrink(gltf.scene); gltf.scene.updateMatrixWorld(true); const parts: Part[] = []; let tris = 0; const box = new THREE.Box3();
+      const gltf = await loader.loadAsync(abs(path)).catch(async e => { if (/404/.test(String(e))) throw e; await new Promise(r => setTimeout(r, 1200)); return loader.loadAsync(abs(path)); }); gltf.scene.traverse(o => { if ((o as THREE.Bone).isBone) o.name = o.name.replace(/_\d+$/, ''); }); /* mesh and joint may share a name; the loader renumbers one of them */ await shrink(gltf.scene); gltf.scene.updateMatrixWorld(true); const parts: Part[] = []; let tris = 0; const box = new THREE.Box3();
       gltf.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return; const mat = (Array.isArray(m.material) ? m.material[0]! : m.material) as THREE.MeshStandardMaterial; parts.push({ geo: m.geometry, mat, matrix: m.matrixWorld.clone(), name: m.name }); tris += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3; });
       box.setFromObject(gltf.scene); e.v = { gltf, parts, box, tris }; e.state = 1; tell(path);
     } catch (err) { e.state = 2; if (!/404|Failed to fetch|Unexpected token/.test(String(err))) console.warn('art:', path, err); }

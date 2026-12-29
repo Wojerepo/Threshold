@@ -19,7 +19,7 @@
 - No controller or touch support. No custom app icon.
 - Rooms take 30 to 170 ms to build (315 ms worst, in software) and can cause a hitch when a new one appears.
 - Dug-out ground cannot be filled in again; build a wall instead.
-- First-person drink, eat, reload and work motions are posed in code. The recorded first-person clips in `anims.glb` are not used yet.
+- First-person swings, eating, treating, pouring and work motions are posed in code, with one motion per kind of item. The recorded first-person clips in `anims.glb` are not used yet.
 - Water is still the older, simpler shader. Windows (the creature) and false puddles are drawn by code, not modelled.
 - Clothes can still clip slightly at the hip and knee in extreme poses.
 - Unlit rooms on Levels 6, 8 and 9 are very dark by design. The brightness setting helps.

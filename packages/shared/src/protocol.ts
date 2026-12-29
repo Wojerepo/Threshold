@@ -22,7 +22,7 @@ export type Command =
   | { t: 'equip'; uid: string } | { t: 'unequip' }          // hands (weapon/tool) or rig/backpack swap, decided by item category
   | { t: 'use'; uid: string }                                // eat, drink, heal, deploy, read
   | { t: 'drop'; uid: string; count?: number }
-  | { t: 'hotbar'; slot: number; uid: string | null } | { t: 'slot'; slot: number } // assign / activate 0..5
+  | { t: 'hotbar'; slot: number; uid: string | null } | { t: 'slot'; slot: number; hold?: boolean } // assign / activate 0..5; hold only brings it to hand, never uses it
   | { t: 'attack' } | { t: 'reload' }
   | { t: 'light'; on: boolean }                              // toggle carried flashlight
   | { t: 'camera'; raised: boolean } | { t: 'capture'; on: boolean } // photo/scan fires on on:true; video records while on
@@ -92,7 +92,7 @@ export interface SelfView {
   corruption: Corruption;
   /** compass: bearing (yaw in room space) of the next door toward the threshold; strength 0..1; jitter 0..1. null in the hub. */
   signal: { yaw: number; strength: number; jitter: number; rope?: boolean } | null;
-  action: { label: string; start: number; dur: number } | null;
+  action: { label: string; start: number; dur: number; /** what is being eaten, drunk, applied or worked with */ item?: string } | null;
   /** holding the plug of a machine: which one, on which cable, and how long that is */
   cord: { uid: string; cable: string; length: number } | null;
   hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;

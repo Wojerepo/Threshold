@@ -4,7 +4,7 @@ import type {
 import type { Rooms } from './worldgen.ts';
 import type { Field } from './nav.ts';
 
-export interface Action { label: string; kind: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string }
+export interface Action { label: string; kind: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string; item?: string }
 export interface Player {
   id: string; key: string; name: string; hue: number; isHost: boolean; online: boolean;
   m: MoveState; ack: number; queue: InputCmd[]; budget: number;

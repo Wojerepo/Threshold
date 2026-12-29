@@ -34,7 +34,7 @@ export class SelectorPanel implements Panel {
     this.knob.addEventListener('click', () => this.turn(this.idx + 1));
     this.bSel = btn('Lock channel', () => this.ctx.send({ t: 'select', floorId: floors()[this.idx]!.id }), { class: 'con' });
     this.bOpen = btn('Open threshold', () => this.ctx.send({ t: 'open' }), { class: 'con go' });
-    this.bSeal = btn('Seal', () => this.ctx.send({ t: 'seal' }), { class: 'con stop' });
+    this.bSeal = btn('Close', () => this.ctx.send({ t: 'seal' }), { class: 'con stop' });
     this.el = h('div', { class: 'console' }, h('div', { class: 'con-plate' }, h('span', null, 'Turn the dial, lock a channel, then open the door'), this.lamp),
       h('div', { class: 'con-main' }, h('div', { class: 'con-left' }, h('div', { class: 'crt' }, this.cv, this.osd), h('div', { class: 'con-btns' }, this.bSel, this.bOpen, this.bSeal), this.why), h('div', { class: 'con-right' }, this.dial, this.card)));
   }
@@ -63,7 +63,7 @@ export class SelectorPanel implements Panel {
           pending ? null : h('ul', { class: 'costs' }, h('li', { class: hasKey ? 'ok' : 'no' }, glyph(hasKey ? 'check' : 'cross'), keyId ? itemName(keyId) : 'No key needed'), h('li', { class: docs >= f.unlock.docs ? 'ok' : 'no' }, glyph(docs >= f.unlock.docs ? 'check' : 'cross'), `${Math.min(docs, f.unlock.docs)}/${f.unlock.docs} subjects documented`), h('li', { class: b.rp >= unlockCost(f) ? 'ok' : 'no' }, glyph(b.rp >= unlockCost(f) ? 'check' : 'cross'), `${Math.min(b.rp, unlockCost(f))}/${unlockCost(f)} RP`))));
       const run = view.run, sel = b.selected ? floorOf(b.selected) : undefined;
       this.bSel.disabled = !!run || !open || b.selected === f.id; this.bOpen.disabled = !!run || !sel || b.power.stored < sel.powerCost; this.bSeal.disabled = !run || (!view.self.isHost && run.inside.length > 0);
-      txt(this.why, run ? (run.inside.length ? `Open to ${floorName(run.floorId)}. ${run.inside.length} still inside. Sealing now abandons them.` : `Open to ${floorName(run.floorId)}. Nobody inside.`) : !sel ? 'No channel locked.' : b.power.stored < sel.powerCost ? `${floorName(sel.id)} needs ${sel.powerCost} power. Fuel the generator or wait for the bank to charge.` : `Locked to ${floorName(sel.id)}. Ready to open.`);
+      txt(this.why, run ? (run.inside.length ? `Open to ${floorName(run.floorId)}. ${run.inside.length} still inside. Closing it now abandons them.` : `Open to ${floorName(run.floorId)}. Nobody inside. It stays open until you close it.`) : !sel ? 'No channel locked.' : b.power.stored < sel.powerCost ? `${floorName(sel.id)} needs ${sel.powerCost} power. Fuel the generator or wait for the bank to charge.` : `Locked to ${floorName(sel.id)}. Ready to open.`);
       cls(this.lamp, 'on', !!run); txt(this.lamp.lastElementChild!, run ? 'Door open' : 'Door sealed');
     }
     txt(this.osd, this.tuned < 0.45 ? 'Tuning' : open ? `CH ${String(f.number).padStart(2, '0')}` : 'No signal');

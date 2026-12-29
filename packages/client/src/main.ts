@@ -129,7 +129,7 @@ input.onAction = (a, down) => {
   switch (a) {
     case 'interact': if (S.hiding) send({ t: 'interact', target: { kind: 'prop', id: '' } }); else if (S.carrying && !lastPick) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target }); break;
     case 'alt': if (S.carrying) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target, alt: true }); break;
-    case 'primary': if (S.cord) { send({ t: 'cord', target: lastPick?.target ?? null }); break; } if (S.carrying) { place(); break; } if (S.camera) { recording = recorder() === 'video'; send({ t: 'capture', on: true }); } else send({ t: 'attack' }); break;
+    case 'primary': if (S.cord) { send({ t: 'cord', target: lastPick?.target ?? null }); break; } if (S.carrying) { place(); break; } if (S.camera) { recording = recorder() === 'video'; send({ t: 'capture', on: true }); } else if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: true }); else send({ t: 'attack' }); break;
     case 'secondary': case 'camera': if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: !S.camera }); else if (a === 'camera') { const all = [v.inv?.pockets, v.inv?.rig, v.inv?.backpack].flatMap(c => c?.items ?? []), cam = all.find(i => itemDef(i.itemId)?.device?.kind === 'video') ?? all.find(i => itemDef(i.itemId)?.device?.kind === 'camera'); if (cam) { send({ t: 'equip', uid: cam.uid }); send({ t: 'camera', raised: true }); } } break;
     case 'light': send({ t: 'light', on: !S.light }); break;
     case 'cord': if (v.pose.room === 'hub') send({ t: 'cord', target: lastPick?.target ?? null }); break;
@@ -142,7 +142,13 @@ input.onAction = (a, down) => {
 };
 input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
-addEventListener('wheel', e => { if (building || state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (building && itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12); }, { passive: true });
+let wheelAt = 0;
+/** Without furniture in hand the wheel walks through the hotbar, skipping empty slots. */
+function cycle(dir: number) {
+  const v = state.view, inv = v?.inv; if (!v || !inv || ui.open || v.self.state !== 'alive' || performance.now() - wheelAt < 90) return; wheelAt = performance.now();
+  const bar = inv.hotbar, now = bar.findIndex(u => !!u && u === v.self.hands?.uid), n = bar.length; for (let i = 1; i <= n; i++) { const k = (((now < 0 ? (dir > 0 ? -1 : 0) : now) + dir * i) % n + n) % n; if (bar[k] && k !== now) { send({ t: 'slot', slot: k, hold: true }); return; } }
+}
+addEventListener('wheel', e => { if (!building && !state.view?.self.carrying) { if (e.deltaY) cycle(Math.sign(e.deltaY)); return; } ghostRot += Math.sign(e.deltaY) * (building && itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12); }, { passive: true });
 
 // Some hosts sandbox the page without form submission. Raise the submit event ourselves so buttons and Enter always work.
 const submit = (e: Event, f: HTMLFormElement | null | undefined) => { if (!f) return; e.preventDefault(); if (f.checkValidity()) f.dispatchEvent(new Event('submit', { cancelable: true })); else f.reportValidity(); };

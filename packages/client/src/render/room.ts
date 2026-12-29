@@ -51,7 +51,7 @@ const CT: Record<FloorPalette['ceilTex'], number> = { droptile: tex('ceil.dropti
 /** [dampness, decay, dust] by finish: how hard a place has been neglected. */
 const NEGLECT: Partial<Record<FloorPalette['wallTex'], [number, number, number]>> = { wallpaper: [0.3, 0.45, 0.35], concrete: [0.45, 0.45, 0.6], metal: [0.5, 0.5, 0.4], panel: [0.1, 0.3, 0.25], tile: [0.5, 0.35, 0.1], rock: [0.7, 0.5, 0.2], brick: [0.45, 0.5, 0.6], hotel: [0.12, 0.35, 0.45], siding: [0.3, 0.5, 0.3] };
 
-export interface RLight { x: number; y: number; z: number; r: number; g: number; b: number; range: number; flicker: number; broken: boolean; lv: number; phase: number; halo: number; static?: boolean; ex: number; ez: number; kind: number }
+export interface RLight { /** its own shade is part of the lamp, not something that blocks it */ shade?: boolean; x: number; y: number; z: number; r: number; g: number; b: number; range: number; flicker: number; broken: boolean; lv: number; phase: number; halo: number; static?: boolean; ex: number; ez: number; kind: number }
 export const LV_THRESH = 15, LV_STEADY = 16, MAX_IDX = 14;
 /** Local frame of a wall: X along (mirrored on s/w), +Z into the room. */
 export const wallYaw: Record<Wall, number> = { n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 };
@@ -166,7 +166,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   // ---- fixtures and lights
   const addLight = (l: Omit<RLight, 'lv' | 'phase' | 'r' | 'g' | 'b' | 'ex' | 'ez' | 'kind'> & Partial<Pick<RLight, 'ex' | 'ez' | 'kind'>> & { color: number; intensity: number }): number => {
     const c = lampLin(l.color), lv = lights.length < MAX_IDX ? lights.length + 1 : LV_STEADY;
-    lights.push({ x: l.x, y: l.y, z: l.z, r: c[0] * l.intensity, g: c[1] * l.intensity, b: c[2] * l.intensity, range: l.range, flicker: l.flicker, broken: l.broken, halo: l.halo, lv, phase: rng.next() * 50, static: l.static, ex: l.ex ?? 0.06, ez: l.ez ?? 0, kind: l.kind ?? 1 });
+    lights.push({ x: l.x, y: l.y, z: l.z, r: c[0] * l.intensity, g: c[1] * l.intensity, b: c[2] * l.intensity, range: l.range, flicker: l.flicker, broken: l.broken, halo: l.halo, lv, phase: rng.next() * 50, static: l.static, ex: l.ex ?? 0.06, ez: l.ez ?? 0, kind: l.kind ?? 1, ...(l.shade ? { shade: true } : {}) });
     return lv;
   };
   const panels: RoomBuild['panels'] = [];
@@ -208,7 +208,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
     const iy = hangY(it.kind, h); g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.pop();
     const L = fd?.light ?? (/lamp/.test(it.kind) ? { color: 0xffc27a, intensity: 1, range: 6.5 } : it.kind === 'tv' ? { color: 0x9ab8e0, intensity: 0.45, range: 4 } : it.kind === 'hydroponics' ? { color: 0xff9ae0, intensity: 0.45, range: 3.5 } : it.kind === 'fridge' ? { color: 0xbfe4ff, intensity: 0.12, range: 2.2 } : null);
-    if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
+    if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: /lamp|tv|stove|hydro/.test(it.kind), halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
     if (it.cable) { cable(g, it, r); if (it.cable.damaged) { const t = 0.5; sparks.push({ x: lerp(it.x, it.cable.x, t), y: 0.05, z: lerp(it.z, it.cable.z, t) }); } }
   }
   if (hub) for (const o of base?.outlets ?? []) outlet(g, inst, o, base!);
@@ -366,7 +366,7 @@ function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, shape: Shape, floo
   g.pop();
 }
 function cable(g: Geo, it: HubItem, r: Rng) {
-  const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(4, Math.round(L * 3)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, 0.32, az], [ax, 0.12, az]];
+  const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(10, Math.round(L * 9)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, 0.32, az], [ax, 0.12, az]];
   for (let i = 1; i < n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * (0.16 * Math.sin(t * 7 + p) + 0.1 * Math.sin(t * 15 + p * 2)); pts.push([lerp(ax, o.x, t) + nx * s, 0.014, lerp(az, o.z, t) + nz * s]); }
   pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : r.pick([0xc4622a, 0x2a2a2a, 0xd8cfb0]), { gloss: 0.35 }).tube(pts, 0.011, 6);
   if (o.damaged) { const m = pts[Math.floor(pts.length / 2)]!; g.paint(T.flat, 0xc87a4a, { gloss: 0.9 }); for (let i = 0; i < 4; i++) g.tube([[m[0], 0.02, m[2]], [m[0] + r.range(-0.06, 0.06), 0.05, m[2] + r.range(-0.06, 0.06)]], 0.003, 3); }

@@ -7,8 +7,8 @@ The original design document is the specification. This page maps each of its se
 | 2.1 Platform | `packages/desktop`, `client`, `server` | Electron shell, Three.js (WebGL 2) client, Node server on Colyseus, SQLite through `node:sqlite`, IndexedDB for solo |
 | 2.2 Lobbies | `packages/server/src/lobby.ts`, `client/src/net` | Up to 6, five-letter codes, host-authoritative at 20 Hz, 60 s reconnect, WebRTC voice, radios |
 | 2.3 Saves | `packages/shared/src/save.ts`, `saves/`, `tests/saves.test.ts` | Schema 5. Ids only, unknown ids quarantined and restored, migrations tested on fixtures, backup before migrating |
-| 3, 7 Threshold | `packages/sim/src/world.ts` | One door, hard seal after a random 15 to 30 minutes (`HOLDS`), 90 s of warning by light, sound and compass. A new layout every time it opens, which then holds still until the door seals. Caches turn up again somewhere in the new layout. Relay |
-| Trails | `packages/sim/src/trail.ts` | The door's signal reaches 3 rooms, each extender 4 more, an anchor beacon 6. Past that the compass and radios are dead. 60 m guide rope that leads home and holds doors two-way, glowsticks, chalk arrows |
+| 3, 7 Threshold | `packages/sim/src/world.ts` | One door, open to come and go until closed at the console. Optional limit, a random 15 to 30 minutes (`HOLDS`), with 90 s of warning by light, sound and compass. A new layout every time it opens, which then holds still until the door seals. Caches turn up again somewhere in the new layout. Relay |
+| Trails | `packages/sim/src/trail.ts` | The door's signal reaches 3 rooms, each extender 4 more, an anchor beacon 6. Past that the compass and radios are dead. 60 m guide rope that leads home, glowsticks, chalk arrows |
 | 4 Survival | `world.ts` `tickPlayer`, `sanity` | Food empties in 28 min, water in 18 min, separate killers. Sanity is never sent to the client as a number |
 | 5 Inventory | `shared/src/grid.ts`, `client/src/ui/inventory.ts` | Pockets, rig, backpack, secure pouch, hands, stash. 30 kg hard cap. Seven worn slots around the character; see `GEAR.md` |
 | 6 Weapons | `content/src/items.ts` | Improvised first. Pistol and Kalthoff ammo is loot only |

@@ -6,7 +6,7 @@ import { inHub, keyLabel, type Ctx } from './lib.ts';
 
 const KEY_LABELS: [string, [string, string][]][] = [
   ['Movement', [['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['sprint', 'Sprint'], ['crouch', 'Crouch']]],
-  ['Hands', [['interact', 'Interact'], ['alt', 'Haul or pick up'], ['drop', 'Drop or put down'], ['reload', 'Reload'], ['rotate', 'Rotate item or furniture'], ['light', 'Flashlight'], ['camera', 'Raise camera'], ['slot1', 'Hotbar 1'], ['slot2', 'Hotbar 2'], ['slot3', 'Hotbar 3'], ['slot4', 'Hotbar 4'], ['slot5', 'Hotbar 5'], ['slot6', 'Hotbar 6']]],
+  ['Hands', [['interact', 'Interact'], ['alt', 'Haul or pick up'], ['drop', 'Drop or put down'], ['reload', 'Reload'], ['rotate', 'Rotate item or furniture'], ['light', 'Flashlight'], ['camera', 'Raise camera'], ['slot1', 'Hotbar 1 (or scroll)'], ['slot2', 'Hotbar 2'], ['slot3', 'Hotbar 3'], ['slot4', 'Hotbar 4'], ['slot5', 'Hotbar 5'], ['slot6', 'Hotbar 6']]],
   ['Team and screens', [['inventory', 'Inventory'], ['archive', 'Archive'], ['build', 'Build menu'], ['cord', 'Plug in, unplug'], ['chat', 'Chat'], ['talk', 'Push to talk'], ['ping', 'Ping'], ['showId', 'Show ID']]],
 ];
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
@@ -80,6 +80,6 @@ export class SettingsPanel {
   private difficulty() {
     const v = this.host()!, d: Difficulty = { ...v.base!.difficulty }, off = !!v.run || !inHub(v), send = (k: keyof Difficulty) => (n: number) => { d[k] = n; this.ctx.send({ t: 'difficulty', d: { ...d } }); }, x = (n: number) => `${n.toFixed(2)}x`;
     if (off) return h('p', { class: 'mut' }, 'Difficulty can only change in the base while the threshold is sealed.');
-    return [h('p', { class: 'mut' }, 'Applies to everyone in this base. 1.00x is how the game is meant to feel.'), slider('Time before the seal', d.sealTimer, 0.5, 3, 0.25, x, send('sealTimer'), 'Higher gives longer runs', false), slider('Entity aggression', d.aggression, 0, 2, 0.25, x, send('aggression'), undefined, false), slider('Food spoilage', d.spoilage, 0, 2, 0.25, x, send('spoilage'), undefined, false), slider('Hunger and thirst', d.drain, 0.25, 2, 0.25, x, send('drain'), undefined, false)];
+    return [h('p', { class: 'mut' }, 'Applies to everyone in this base. 1.00x is how the game is meant to feel.'), choice('Threshold time limit', d.sealTimer === 0 ? 'off' : 'on', [['on', '15 to 30 minutes'], ['off', 'None']], v => send('sealTimer')(v === 'off' ? 0 : 1), 'With none, it stays open until you close it at the console'), ...(d.sealTimer ? [slider('Time limit length', d.sealTimer, 0.5, 3, 0.25, x, send('sealTimer'), 'Higher gives longer runs', false)] : []), slider('Entity aggression', d.aggression, 0, 2, 0.25, x, send('aggression'), undefined, false), slider('Food spoilage', d.spoilage, 0, 2, 0.25, x, send('spoilage'), undefined, false), slider('Hunger and thirst', d.drain, 0.25, 2, 0.25, x, send('drain'), undefined, false)];
   }
 }

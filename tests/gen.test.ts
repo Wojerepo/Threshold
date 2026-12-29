@@ -12,7 +12,8 @@ describe('level generation', () => {
       depth += Math.max(...reachable(l.rooms, l.start).values());
       for (const r of l.rooms.values()) for (const d of r.doors) if (d.to && d.kind === 'open') { edges++; const b = l.rooms.get(d.to.room)!.doors[d.to.door]!; if (b.to?.room !== r.id || b.to.door !== d.i) oneway++; }
     }
-    expect(oneway / edges).toBeGreaterThan(0.1); expect(oneway / edges).toBeLessThan(0.75); expect(depth / 60).toBeGreaterThan(5);
+    expect(edges).toBeGreaterThan(100); expect(oneway).toBe(0); // a doorway is the same doorway from both sides
+    expect(depth / 60).toBeGreaterThan(5);
   });
   it('is deterministic', () => { const a = generate(floors[0]!, 77), b = generate(floors[0]!, 77); expect([...a.rooms.values()]).toEqual([...b.rooms.values()]); });
   it('rearranging never strands anyone and never blocks a door', () => {

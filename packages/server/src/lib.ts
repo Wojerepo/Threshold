@@ -79,7 +79,8 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
         inner.emit('request', req, res);
       });
       s.on('upgrade', (req, socket, head) => { inner.emit('upgrade', req, socket, head); });
-      s.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
+      s.on('clientError', (e: NodeJS.ErrnoException, socket) => { // browsers open spare connections; one that idles out is closed quietly, or its next request would read this as the answer
+        if (e.code === 'ERR_HTTP_REQUEST_TIMEOUT' || e.code === 'ECONNRESET') { socket.destroy(); return; } if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
       s.once('error', bad);
       s.listen(port, host, () => { s.off('error', bad); s.on('error', e => console.error('[http]', e)); fronts.push(s); ok((s.address() as AddressInfo).port); });
     });

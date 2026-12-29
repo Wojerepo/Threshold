@@ -57,7 +57,7 @@ float fixSh(int i, vec3 P, vec2 sp, float hy, bool top){
   if(int(uDynL+.5)==i&&uDynL>=0.){ vec3 q=P-uLP[i].xyz; float dn=-q.y; if(dn>.08){ vec2 uv=q.xz/dn/3.7; uv=vec2(uv.x,-uv.y)*.5+.5; float in_=smoothstep(.0,.05,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))); if(in_>0.){ float z=(20.*(dn-.05))/(dn*19.95)-.0006*dn; float an=h21(gl_FragCoord.xy)*6.283,ca=cos(an),sa=sin(an),t=0.; float rd=.0045+.004*uLA[i].x; for(int k=0;k<6;k++){ vec2 o=PD[k]; o=vec2(o.x*ca-o.y*sa,o.x*sa+o.y*ca)*rd; t+=texture(uDynS,vec3(uv+o,z)); } s=mix(s,t/6.,in_); } } }
 #endif
   return s; }
-float spotCone(float c0,float w){ float a=acos(clamp(c0,-1.,1.))/w; return a>1.6?0.:smoothstep(1.,.5,a)*.8+smoothstep(.4,0.,a)*1.0+smoothstep(.99,.9,a)*smoothstep(.8,.9,a)*.1+smoothstep(1.6,.9,a)*.05; }
+float spotCone(float c0,float w){ float a=acos(clamp(c0,-1.,1.))/w; return a>1.6?0.:smoothstep(1.,.3,a)*.85+smoothstep(.45,0.,a)*.9+smoothstep(1.6,.5,a)*.06; }
 float spotSh(vec3 P, float bias){ if(uSpotK<.5) return 1.; vec4 q=uSpotM*vec4(P,1.); if(q.w<=.0) return 1.; q.xyz/=q.w; q.z-=bias; if(any(lessThan(q.xyz,vec3(0.)))||any(greaterThan(q.xyz,vec3(1.)))) return 1.;
 #if QUAL>1
   float a=h21(gl_FragCoord.xy)*6.283, s=0.; for(int i=0;i<6;i++){ float r=sqrt((float(i)+.5)/6.)*.0032, t=a+float(i)*2.4; s+=texture(uSpot,vec3(q.xy+vec2(cos(t),sin(t))*r,q.z)); } return s/6.;

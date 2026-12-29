@@ -16,9 +16,10 @@ import * as Gear from './gear.ts';
 const defs = (id: string) => itemDef(id);
 const FOOD_MIN = 28, WATER_MIN = 18;     // minutes to empty at rest on an expedition
 const SEALING_AT = 90;                   // seconds before the seal when the threshold starts to fail
-const REENTRY_GRACE = 60;
 /** How long a threshold holds, in seconds. Drawn afresh each time it opens; nobody is told. */
 export const HOLDS = [15 * 60, 30 * 60] as const;
+/** With the time limit switched off. Finite, so it survives being sent as JSON. */
+const FOREVER = 1e9;
 let uidN = 0;
 /** Animation key for a timed action, from its label. */
 const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear|dig/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
@@ -179,8 +180,7 @@ export class World {
   canPass(p: Player, r: RoomInst, d: DoorInst): boolean {
     if (!doorPassable(d)) return false;
     if (d.kind !== 'threshold' || r.id !== 'hub' || !this.run) return true;
-    if (p.inRun || this.run.phase === 'sealed') return false;
-    return p.enteredAt < 0 || this.run.reopened || this.run.t - p.enteredAt < REENTRY_GRACE;
+    return this.run.phase !== 'sealed'; // in and out as often as you like, for as long as it stands open
   }
   signalOf(p: Player): boolean {
     if (p.light || p.recording || p.camera) return true;
@@ -224,7 +224,7 @@ export class World {
       case 'unequip': this.unequip(p); return;
       case 'takeoff': Gear.takeOff(this, p, c.slot); return;
       case 'drop': this.drop(p, c.uid, c.count); return;
-      case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device) this.equip(p, u); else this.use(p, u); return; }
+      case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device || c.hold) this.equip(p, u, c.hold === true); else this.use(p, u); return; }
       case 'attack': this.attack(p); return;
       case 'reload': this.reload(p); return;
       case 'light': this.toggleLight(p, c.on); return;
@@ -233,14 +233,14 @@ export class World {
       case 'showid': p.idShown = this.time + 5; return;
       case 'sort': { const box = this.container(p, c.ref); if (box) { this.sort(box); this.touchInv(p); this.touchBase(); } return; }
       case 'putdown': this.putdown(p, c.x, c.z, c.rot); return;
-      case 'seal': if (this.run && inHub && (p.isHost || !this.anyInside())) this.endRun('The host sealed the threshold.'); else if (this.run) this.toast(p, 'Someone is still in there.', 'warn'); return;
+      case 'seal': if (this.run && inHub && (p.isHost || !this.anyInside())) this.endRun('The threshold was closed.'); else if (this.run) this.toast(p, 'Someone is still in there.', 'warn'); return;
     }
     if (!inHub) return;
     switch (c.t) {
       case 'select': { const f = FLOORS.get(c.floorId); if (!f || this.run) return; if (!this.save.research.unlocked.includes(f.id)) { this.toast(p, 'That channel is only static.', 'warn'); return; } this.selected = f.id; this.touchBase(); this.sound('click', 'hub', p.m.x, p.m.z); return; }
       case 'open': this.openThreshold(p); return;
       case 'look': { const l = c.look; if (l) { p.g.look = { body: l.body === 'b' ? 'b' : 'a', skin: clamp(+l.skin || 0), height: clamp(+l.height || 0) }; this.touchInv(p); } return; }
-      case 'difficulty': if (p.isHost && !this.run) { const d = c.d; this.save.difficulty = { sealTimer: clamp(+d.sealTimer || 1, 0.5, 3), aggression: clamp(+d.aggression || 0, 0, 2), spoilage: clamp(+d.spoilage || 0, 0, 2), drain: clamp(+d.drain || 0, 0.25, 2) }; this.touchBase(); } return;
+      case 'difficulty': if (p.isHost && !this.run) { const d = c.d; this.save.difficulty = { sealTimer: d.sealTimer === 0 ? 0 : clamp(+d.sealTimer || 1, 0.5, 3), aggression: clamp(+d.aggression || 0, 0, 2), spoilage: clamp(+d.spoilage || 0, 0, 2), drain: clamp(+d.drain || 0, 0.25, 2) }; this.touchBase(); } return;
       default: Hub.command(this, p, c);
     }
   }
@@ -295,10 +295,11 @@ export class World {
     const before = c.items.map(i => ({ ...i })); c.items = [];
     for (const it of items) if (!insert(c, defs, it, this.time, () => this.uid())) { c.items = before; return; }
   }
-  equip(p: Player, uid: string) {
+  equip(p: Player, uid: string, hold = false) {
     const f = this.findAny(p, uid);
     if (!f) return;
     const d = defs(f.it.itemId);
+    if (hold && (d?.wear || d?.pack)) return;
     if (d?.wear) { Gear.put(this, p, uid); return; }
     if (d?.pack) {
       const slot = d.pack.slot, old = p.g[slot], oldItem = slot === 'rig' ? p.g.rigItem : p.g.packItem;
@@ -308,7 +309,7 @@ export class World {
       if (f.c !== old) this.consume(f.c, f.it);
       p.g[slot] = next; if (slot === 'rig') p.g.rigItem = d.id; else p.g.packItem = d.id;
       if (oldItem) this.give(p, this.make(oldItem));
-    } else if (d?.weapon || d?.device || d?.use?.special === 'repair') {
+    } else if (d?.weapon || d?.device || d?.use?.special === 'repair' || hold) {
       if (p.carrying) { this.toast(p, 'Your hands are full of furniture.', 'warn'); return; }
       const prev = p.g.hands; this.remove(f.c, f.it); p.g.hands = f.it; p.camera = false; this.stopRecording(p);
       if (prev) { const at = { x: f.it.x, y: f.it.y }; if (canPlace(f.c, defs, prev.itemId, at.x, at.y, prev.rot)) { Object.assign(prev, at); f.c.items.push(prev); } else this.give(p, prev); }
@@ -340,18 +341,18 @@ export class World {
 
   use(p: Player, uid: string) {
     const f = this.findAny(p, uid) ?? (p.g.hands?.uid === uid ? { c: { w: 1, h: 1, items: [p.g.hands] } as Container, it: p.g.hands, ref: 'pockets' as ContainerRef } : null);
-    if (!f) return;
+    if (!f) return; const inHand = p.g.hands === f.it;
     const d = defs(f.it.itemId), u = d?.use;
     if (!d) return;
     if (d.device?.kind === 'radio') { f.it.on = !f.it.on; this.toast(p, f.it.on ? 'Radio on.' : 'Radio off.'); this.touchInv(p); return; }
     if (d.device?.kind === 'flashlight' || d.device?.kind === 'lantern') { this.toggleLight(p, !p.light); return; }
     if (d.wear) { Gear.put(this, p, uid); return; }
     if (d.key) { this.toast(p, `Keyed to ${FLOORS.get(d.key.floorId)?.name ?? 'somewhere'}. Use it at the Archive in the base.`); return; }
-    if (d.weapon?.kind === 'thrown' || u?.special && ['firesalt', 'greekfire', 'chlorine', 'noise', 'cake', 'spray'].includes(u.special)) { if (p.state === 'alive') this.throwItem(p, f.c, f.it); return; }
+    if (d.weapon?.kind === 'thrown' || u?.special && ['firesalt', 'greekfire', 'chlorine', 'noise', 'cake', 'spray'].includes(u.special)) { if (p.state === 'alive') { const held = p.g.hands === f.it; this.throwItem(p, f.c, f.it); if (held && !f.c.items.includes(f.it)) { p.g.hands = null; this.touchInv(p); } } return; }
     if (!u) return;
     if (u.special && ['glow', 'chalk', 'extender', 'rope'].includes(u.special)) { if (p.state !== 'alive') return; const go = () => { const n = Trail.lay(this, p, f.it, u.special!); if (n) this.useUp(p, f.it); this.touchInv(p); }; if (u.time <= 0.5) go(); else this.act(p, 'Working', u.time, go); return; }
     if (p.state === 'downed' && !(u.health && u.health >= 30)) return;
-    const still = () => f.c.items.includes(f.it) && f.it.count > 0;
+    const still = () => f.c.items.includes(f.it) && f.it.count > 0 && (!inHand || p.g.hands === f.it);
     this.act(p, u.special === 'read' ? 'Reading' : u.special ? 'Working' : d.category === 'water' ? 'Drinking' : d.category === 'medical' ? 'Treating' : 'Eating', u.time, () => {
       if (!still()) return;
       if (u.special) { if (!this.special(p, f.c, f.it, u.special)) return; if (!u.keep) this.consume(f.c, f.it); else if (f.it.dur !== undefined && --f.it.dur <= 0) this.consume(f.c, f.it); }
@@ -365,8 +366,9 @@ export class World {
         if (p.state === 'downed' && (u.health ?? 0) >= 30) { p.state = 'alive'; g.health = Math.min(g.health, 35); this.toast(p, 'You get back up.', 'good'); }
         this.consume(f.c, f.it); if (u.returns) this.give(p, this.make(u.returns));
       }
-      this.touchInv(p); this.touchBase();
+      if (p.g.hands && p.g.hands.count <= 0) p.g.hands = null; this.touchInv(p); this.touchBase();
     });
+    if (p.action) p.action.item = d.id;
   }
   private special(p: Player, c: Container, it: ItemStack, s: string): boolean {
     const run = this.run, r = this.roomOf(p.m.room)!;
@@ -434,6 +436,7 @@ export class World {
     if (p.cooldown > 0 || p.camera || p.carrying || p.helping) return;
     if (p.g.hands && ['glow', 'chalk', 'extender', 'rope'].includes(defs(p.g.hands.itemId)?.use?.special ?? '')) { p.cooldown = 0.35; if (!p.action) this.use(p, p.g.hands.uid); return; }
     const h = p.g.hands, w = h && defs(h.itemId)?.weapon;
+    if (h && !w) { p.cooldown = 0.4; if (!p.action && !['camera', 'video', 'scanner'].includes(defs(h.itemId)?.device?.kind ?? '')) this.use(p, h.uid); return; } // things that are not weapons are used, not shoved
     const kind = w ?? { kind: 'melee' as const, damage: 6, reach: 1.3, cooldown: 0.7, stamina: 6, noise: 4, durability: 0 };
     if (w?.kind === 'thrown') { const hold = { w: 1, h: 1, items: [h!] }; this.throwItem(p, hold, h!); if (!hold.items.length) p.g.hands = null; this.touchInv(p); return; }
     this.endAction(p); p.cooldown = kind.cooldown; p.swing = this.time;
@@ -727,7 +730,7 @@ export class World {
     mem.visits++;
     const lv = generate(f, mem.seed, `n${++this.runN}`), at = (d: number) => [...lv.rooms.values()].filter(r => r.depth >= d - 1 && r.id !== lv.start);
     const run: Run = {
-      floor: f, seed: mem.seed, rooms: lv.rooms, start: lv.start, phase: 'open', t: 0, total: Math.round(this.rng.range(HOLDS[0], HOLDS[1]) * this.save.difficulty.sealTimer), blackoutUntil: 0, nextBlackout: this.rng.range(140, 320), nextSpawn: 70,
+      floor: f, seed: mem.seed, rooms: lv.rooms, start: lv.start, phase: 'open', t: 0, total: this.save.difficulty.sealTimer > 0 ? Math.round(this.rng.range(HOLDS[0], HOLDS[1]) * this.save.difficulty.sealTimer) : FOREVER, blackoutUntil: 0, nextBlackout: this.rng.range(140, 320), nextSpawn: 70,
       nextShift: 0, cover: null, visits: mem.visits, sealedFor: 0, entities: [], ground: [], boxes: new Map(), patches: [], lastSeen: new Map(), shifted: new Map(), visited: new Set(), extracted: new Set(), lost: new Set(), docs: 0, anyEntered: false, reopened: false,
     };
     this.run = run;
@@ -900,7 +903,7 @@ export class World {
     void dyaw; void rest;
     this.emit(p, { e: 'transit' }); const run = this.run; if (!run) return;
     this.closeBox(p); p.station = null; run.visited.add(`${p.id}:${to}`); Trail.throughDoor(this, p, from, to);
-    if (from === 'hub') { p.inRun = true; if (p.enteredAt < 0) p.enteredAt = run.t; run.anyEntered = true; run.lost.delete(p.name); p.checkpoint = structuredClone(p.g); this.touchInv(p); this.hint(p, 'inside', 'You leave by this same door, and only this one. The compass points back to it. When its light starts to race, it is about to seal for good.'); }
+    if (from === 'hub') { p.inRun = true; if (p.enteredAt < 0) p.enteredAt = run.t; run.anyEntered = true; run.lost.delete(p.name); p.checkpoint = structuredClone(p.g); this.touchInv(p); this.hint(p, 'inside', 'You leave by this same door, and only this one. The compass points back to it. It stays open until you close it at the console at home, or until its light starts to race and it fails by itself.'); }
     if (to === 'hub') { p.inRun = false; p.checkpoint = null; run.extracted.add(p.name); run.visited.delete(`${p.id}:hub`); this.touchInv(p); this.toast(p, run.phase === 'sealing' ? 'Out. Barely.' : 'Back in the warm.', 'good'); this.hint(p, 'home', 'Stash what you found. Develop footage at the Archive, sell what you do not want at the terminal, and keep the generator fuelled.'); this.dirty = true; }
   }
   private tickRun(run: Run, dt: number) {
@@ -929,8 +932,6 @@ export class World {
     const inside = this.anyInside();
     if (!inside && run.anyEntered) {
       if (run.phase === 'sealed') { this.endRun('The threshold sealed.'); return; }
-      const canStill = [...this.players.values()].some(p => p.state === 'alive' && this.canPass(p, this.hub, this.hub.doors[0]!));
-      if (!canStill) this.endRun(run.extracted.size ? 'Everyone who could come back came back.' : 'Nobody came back.');
     }
   }
 
@@ -956,11 +957,11 @@ export class World {
         id, ack: p.ack, room: m.room, x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, vx: m.vx, vz: m.vz, crouch: m.crouch, state: p.state, bleedout: p.bleedout,
         health: g.health, food: g.food, water: g.water, stamina: p.stamina, weight: w, cap: WEIGHT_CAP, speed: this.speed(p), canSprint: this.canSprint(p), sick: g.sick > 0, breath: p.breath,
         corruption: { sanity: clamp((62 - g.sanity) / 62), stability, proximity: clamp(p.prox), health: clamp((45 - g.health) / 45), base: hubSide && this.power.state !== 'ok' ? (this.power.state === 'blackout' ? 0.35 : 0.12) : 0 },
-        signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur } : null, cord: p.cord, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
+        signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur, ...(p.action.item ? { item: p.action.item } : {}) } : null, cord: p.cord, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
         wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, hiding: !!p.hiding, isHost: p.isHost,
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
-        id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, state: o.state, hands: o.g.hands?.itemId ?? null, light: o.light,
+        id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, state: o.state, hands: o.action?.item ?? o.g.hands?.itemId ?? null, light: o.light,
         radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],

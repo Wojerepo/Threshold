@@ -93,24 +93,21 @@ export function generate(floor: FloorDef, seed: number, prefix = ''): Level {
     const entry = rng.int(0, room.doors.length - 1);
     parent.set(id, { room: from.id, door: slot.door, entry });
     Object.assign(from.doors[slot.door]!, { to: { room: id, door: entry }, kind: 'open' });
-    // the way you came in usually still leads back; deeper in, less so
-    if (!rng.chance(Math.min(0.5, depth * 0.07))) Object.assign(room.doors[entry]!, { to: { room: from.id, door: slot.door }, kind: 'open' });
+    // every doorway is the same doorway from both sides
+    Object.assign(room.doors[entry]!, { to: { room: from.id, door: slot.door }, kind: 'open' });
     for (const d of rng.shuffle([...room.doors])) if (d.i !== entry) open.push({ room: id, door: d.i });
   }
-  // Leftover doors: pairs, loops, one-way drops, and doors that open onto a wall.
+  // Leftover doors: two-way shortcuts and loops, and doors that open onto a wall.
   const all = [...rooms.values()];
   const loose = rng.shuffle(all.flatMap(r => r.doors.filter(d => !d.to && !(r.id === start && d.i === 0)).map(d => ({ r, d }))));
   while (loose.length) {
     const a = loose.pop()!;
     const roll = rng.next();
-    if (roll < 0.34 && loose.length) {
+    if (roll < 0.6 && loose.length) {
       const b = loose.pop()!;
       const kind: DoorInst['kind'] = rng.chance(0.18) ? 'locked' : rng.chance(0.15) ? 'barricade' : 'open';
       Object.assign(a.d, { to: { room: b.r.id, door: b.d.i }, kind });
       Object.assign(b.d, { to: { room: a.r.id, door: a.d.i }, kind });
-    } else if (roll < 0.7) {
-      const dest = rng.pick(all), door = rng.int(dest.id === start ? 1 : 0, dest.doors.length - 1);
-      Object.assign(a.d, { to: { room: dest.id, door }, kind: 'open' });
     } else a.d.kind = 'false';
   }
   // Repair: a room with no way home gets its entrance back. Its parent chain ends at the start, so this always terminates.

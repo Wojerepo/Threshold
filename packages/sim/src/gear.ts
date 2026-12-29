@@ -7,7 +7,7 @@ import type { World } from './world.ts';
 export const wearDef = (it: ItemStack | null | undefined): WearDef | undefined => (it ? itemDef(it.itemId)?.wear : undefined);
 export const stats = (p: Player) => wearStats(p.g.wear, itemDef);
 export const worn = (p: Player): string[] => WEAR_SLOTS.flatMap(s => (p.g.wear[s] ? [p.g.wear[s]!.itemId] : [])).concat([p.g.rigItem, p.g.packItem].filter((x): x is string => !!x));
-export const filterLeft = (p: Player) => { const h = p.g.wear.head, f = wearDef(h)?.filter; return f ? clamp((h!.dur ?? 0) / f) : 1; };
+export const filterLeft = (p: Player) => { const h = p.g.wear.head, f = wearDef(h)?.filter; return f ? clamp((h!.dur ?? f) / f) : 1; };
 export function badAir(run: Run | null, r: RoomInst, p: Player): number {
   if (!run) return 0;
   let a = r.features.steam ? 0.45 : 0;
@@ -20,7 +20,8 @@ export function badAir(run: Run | null, r: RoomInst, p: Player): number {
 export function breathe(w: World, p: Player, bad: number, gas: number, dt: number) {
   const h = p.g.wear.head, d = wearDef(h);
   if (h && d?.filter) {
-    const was = h.dur ?? 0; h.dur = Math.max(0, was - dt * (bad > 0 ? 1.5 + bad : w.run && p.inRun ? 0.18 : 0));
+    h.dur ??= d.filter; const was = h.dur, home = !w.run || !p.inRun; if (home && was < d.filter * 0.5) { h.dur = Math.min(d.filter * 0.5, was + (d.filter * 0.5 * dt) / 90); if (Math.floor(was) !== Math.floor(h.dur)) w.touchInv(p); return; } // clean air at home brings a filter half way back
+    h.dur = Math.max(0, was - dt * (bad > 0 ? 1.5 + bad : w.run && p.inRun ? 0.18 : 0));
     if (was > 0 && h.dur === 0) { w.toast(p, 'Your filter is spent. You can taste the air.', 'bad'); w.touchInv(p); }
     else if (was > d.filter * 0.15 && h.dur <= d.filter * 0.15) w.toast(p, 'It is getting hard to draw breath through this filter.', 'warn');
   }
