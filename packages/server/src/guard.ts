@@ -22,7 +22,7 @@ export const cleanText = (s: unknown, max: number) => typeof s === 'string'
 export const cleanName = (s: unknown) => cleanText(s, 20) || 'Wanderer';
 export const validKey = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{8,64}$/.test(s);
 
-const input = (v: unknown): v is InputCmd => isObj(v) && num(v.seq, 1e12) && num(v.dt, 10) && num(v.mx, 10) && num(v.mz, 10) && num(v.yaw, 1e4) && num(v.pitch, 1e2) && bool(v.sprint) && bool(v.crouch);
+const input = (v: unknown): v is InputCmd => isObj(v) && num(v.seq, 1e12) && num(v.dt, 10) && num(v.mx, 10) && num(v.mz, 10) && num(v.yaw, 1e4) && num(v.pitch, 1e2) && bool(v.sprint) && bool(v.crouch) && (v.jump === undefined || bool(v.jump));
 const uids = (v: unknown) => Array.isArray(v) && v.length <= 200 && v.every(u => id(u));
 
 const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
@@ -42,7 +42,7 @@ const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
   plug: c => id(c.uid) && id(c.outlet) && id(c.cable),
   terminal: c => c.op === 'submit' ? uids(c.uids) : c.op === 'buy' ? slot(c.slot) : c.op === 'refresh',
   craft: c => id(c.recipe), reinforce: () => true, develop: () => true,
-  unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, seal: () => true,
+  unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, power: c => id(c['id']) && bool(c['on']), seal: () => true,
   showid: () => true, ping: c => c.target === undefined || target(c.target),
   chat: c => typeof c.text === 'string',
   sort: c => ref(c.ref),

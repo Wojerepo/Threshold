@@ -8,7 +8,7 @@ export interface GameView {
   t: number;                           // host world time, advanced smoothly every frame
   dt: number;                          // seconds since last frame
   self: SelfView;
-  pose: { room: string; x: number; z: number; yaw: number; pitch: number; eye: number; speed: number; crouch: boolean; sprinting: boolean };
+  pose: { room: string; x: number; z: number; yaw: number; pitch: number; eye: number; /** feet above the floor, and whether they are on anything */ y: number; air: boolean; speed: number; crouch: boolean; sprinting: boolean };
   players: PlayerView[];               // everyone else, already interpolated
   entities: EntityView[];              // interpolated
   ground: GroundView[]; patches: PatchView[];

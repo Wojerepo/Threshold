@@ -41,7 +41,7 @@ export type Command =
   | { t: 'develop' }                                         // analyse all footage carried or stashed
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
-  | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'seal' } // threshold console
+  | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'seal' } // threshold console
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
@@ -53,7 +53,7 @@ export type Command =
 
 export interface PlayerView {
   id: string; name: string; hue: number;
-  room: string; x: number; z: number; yaw: number; pitch: number; crouch: boolean;
+  room: string; x: number; z: number; yaw: number; pitch: number; crouch: boolean; /** feet above the floor, when not on it */ y?: number;
   state: 'alive' | 'downed' | 'dead';
   hands: string | null; light: boolean; radio: boolean; camera: boolean;
   carrying: string | null;             // furniture item id
@@ -92,7 +92,7 @@ export interface RouteView {
 export interface SelfView {
   route?: RouteView;
   id: string; ack: number;
-  room: string; x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; crouch: boolean;
+  room: string; x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; crouch: boolean; y: number; vy: number; canJump: boolean;
   state: 'alive' | 'downed' | 'dead'; bleedout: number; // seconds left when downed
   health: number; food: number; water: number; stamina: number; // 0..100
   weight: number; cap: number; speed: number; canSprint: boolean;
@@ -135,7 +135,8 @@ export interface BaseView {
   furniture: (FurnitureSave & { powered: boolean; volt: number })[]; // volt 0..1 after voltage drop
   outlets: OutletSave[];
   containers: Record<string, Container>; // 'stash' and furniture uids
-  power: { stored: number; capacity: number; generation: number; draw: number; state: 'ok' | 'brownout' | 'blackout' };
+  power: { stored: number; capacity: number; generation: number; draw: number; state: 'ok' | 'brownout' | 'blackout'; /** fuel burned a minute right now */ burn: number; /** the auto-start relay is resting the generators; the load shedder has cut the comforts */ held: boolean; shed: boolean };
+  breakers: string[];
   rc: number; catalog: CatalogSlot[]; refreshIn: number;
   rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[];
   undeveloped: number;

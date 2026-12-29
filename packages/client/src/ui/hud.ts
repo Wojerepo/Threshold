@@ -7,7 +7,7 @@ import { itemArt } from './art.ts';
 import { glyph } from './icons.ts';
 import { carried, defs, flickers, have, hueColor, inHub, itemName, keyLabel, noise, wear, type Ctx } from './lib.ts';
 
-const PROP_NAMES: Record<string, string> = { fix_selector: 'threshold console', fix_terminal: 'requisition terminal', fix_stash: 'stash', fix_archive: 'archive', battery_bank: 'battery bank', meg_crate: 'M.E.G. crate', meg_table: 'M.E.G. table', tv: 'television', medkit_wall: 'wall medkit', backpack_abandoned: 'abandoned backpack', corpse: 'body', pool_bin: 'pool bin' };
+const PROP_NAMES: Record<string, string> = { fix_selector: 'threshold console', fix_terminal: 'requisition terminal', fix_stash: 'stash', fix_archive: 'archive', fix_breakers: 'breaker box', battery_bank: 'battery bank', meg_crate: 'M.E.G. crate', meg_table: 'M.E.G. table', tv: 'television', medkit_wall: 'wall medkit', backpack_abandoned: 'abandoned backpack', corpse: 'body', pool_bin: 'pool bin' };
 const propName = (k: string) => PROP_NAMES[k] ?? k.replace(/_/g, ' ');
 export interface Prompt { title?: string; lines: { key?: string; text: string }[] }
 
@@ -40,7 +40,7 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       const p = findProp(view, t.id);
       if (!p) return null;
       const d = propDef(p.kind), name = propName(p.kind), lines: Prompt['lines'] = [];
-      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' ? `Open ${name}` : `Use ${name}` }] };
+      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }] };
       if (p.kind === 'battery_bank' && view.base) return { title: `Battery bank, ${Math.round(view.base.power.stored)} of ${Math.round(view.base.power.capacity)} stored`, lines: [] };
       if (p.locked) lines.push({ key: E, text: can('pry') ? `Pry open ${name}` : `Force ${name} open (slow and loud)` });
       else if (p.loot && !(p.looted && d.hide)) lines.push({ key: E, text: p.looted ? `Look in ${name} again` : `Search ${name}` });
@@ -61,13 +61,17 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (st === 'seat') lines.push({ key: E, text: 'Sit down' });
       else if (st === 'watercooler' || st === 'vending' || st === 'hydroponics') lines.push({ key: E, text: (f.stock ?? 0) >= 1 ? 'Take one' : 'Check' });
       else if (st === 'shower') lines.push({ key: E, text: 'Wash' });
+      else if (st === 'switch') lines.push({ key: E, text: 'Flip the lights' });
+      else if (st === 'sensor' || st === 'starter' || st === 'shedder') lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
+      else if (st === 'crank') lines.push({ key: E, text: 'Pedal' });
       else if (st === 'map') lines.push({ key: E, text: 'Study the map' });
       else if (st === 'purifier') lines.push({ key: E, text: 'Filter dirty water' });
       else if (d?.draw || d?.light) lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
       if (view.self.cord) return { title: itemName(f.itemId), lines: [{ key: X, text: view.self.cord.uid === f.uid ? 'Let go of the plug' : 'Drop the plug' }] };
       if (d?.draw || d?.generation || d?.capacity) lines.push({ key: X, text: f.cable?.damaged ? 'Splice the burnt cord (1 wiring)' : f.cable ? 'Pull out the plug' : 'Take the plug' });
       lines.push({ key: F, text: `Pick up${d?.twoPlayer ? ' (two carriers)' : ''}` });
-      const state = d?.draw ? (!f.on ? 'off' : !f.cable ? 'not plugged in' : f.powered ? '' : 'no power') : '';
+      const fuel = d?.fuelCap && view.base ? (view.base.power.held && f.on ? 'resting, ' : '') + `fuel ${Math.round(f.fuel ?? 0)} of ${d.fuelCap}` : '';
+      const state = fuel ? fuel : d?.draw ? (!f.on ? 'off' : !f.cable ? 'not plugged in' : f.powered ? '' : 'no power') : '';
       return { title: itemName(f.itemId) + (f.condition <= 0 ? ', broken' : state ? `, ${state}` : ''), lines };
     }
     case 'outlet': {

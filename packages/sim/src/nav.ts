@@ -159,4 +159,4 @@ export function travel(rooms: Rooms, m: Mover, tr: string, tx: number, tz: numbe
   }
   return left;
 }
-export const inWater = (rooms: Rooms, room: string, x: number, z: number) => { const r = rooms.get(room); return r ? waterDepthAt(r, x, z) : 0; };
+export const inWater = (rooms: Rooms, room: string, x: number, z: number, y = 0) => { const r = rooms.get(room); return r ? waterDepthAt(r, x, z, y) : 0; };

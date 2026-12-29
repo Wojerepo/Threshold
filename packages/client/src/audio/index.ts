@@ -216,7 +216,7 @@ export class AudioEngine implements IAudio {
   private surfaceAt(v: GameView, at: Spot): Surface {
     const r = v.rooms.get(at.room);
     if (r?.floorId === 'hub') for (const d of this.decks) { const l = rotY(at.x - d.o.x, at.z - d.o.z, -d.o.rot); if (Math.abs(l.x) <= d.o.hw && Math.abs(l.z) <= d.o.hd) return d.s; }
-    return !r ? 'concrete' : waterDepthAt(r, at.x, at.z) > 0.04 ? 'water' : this.ambienceOf(r).footstep;
+    return !r ? 'concrete' : waterDepthAt(r, at.x, at.z, (at as { y?: number }).y ?? 0) > 0.04 ? 'water' : this.ambienceOf(r).footstep;
   }
   private ambienceOf(r: RoomInst | undefined): AmbienceDef { return !r || r.floorId === 'hub' ? HUB : lib.FLOORS?.get(r.floorId)?.ambience ?? UNKNOWN; }
 
@@ -312,12 +312,19 @@ export class AudioEngine implements IAudio {
       if (o) { const h = this.shot(b => o.play(b, a.footstep), at, 0.75 * hush, { to: this.bus.amb, cut: 1700 }); if (h !== false) this.caption(o.caption, h, 10); }
     }
   }
+  private aloft = 0;
   private selfSteps(view: GameView, room: RoomInst | undefined, dt: number) {
     const p = view.pose;
+    if (p.air !== this.aloft > 0 && room && view.self.state === 'alive') { // off the ground, and back on it
+      const s = this.surfaceAt(view, p), hard = clamp(this.aloft / 0.7); if (p.air) { this.shot(b => boot(b, s, this.kit.feet, 1, false), null, 0.3); this.foley(this.kit, 0.8, null); }
+      else if (this.aloft > 0.12) { this.shot(b => boot(b, s, this.kit.feet, 1, true), null, 0.5 + hard * 0.5); this.shot(b => boot(b, s, this.kit.feet, 1, true), null, 0.35 + hard * 0.3); this.foley(this.kit, 1, null); if (this.kit.pack) this.shot(b => packCreak(b, 1), null, 0.8); }
+      this.stride = 0;
+    }
+    this.aloft = p.air ? this.aloft + dt + 1e-6 : 0;
     // turning on the spot moves the suit too; walking through a door also turns the coordinates, so skip that frame
     if (p.room === this.lastRoom) this.turned += Math.abs(wrapAngle(p.yaw - this.lastYaw)); this.lastYaw = p.yaw; this.lastRoom = p.room;
     if (this.turned > 1.6) { this.turned = 0; if (p.speed < 0.25 && !view.self.hiding) this.foley(this.kit, 0.4, null); }
-    if (view.self.state !== 'alive' || !room || p.speed < 0.25) { this.stride = Math.min(this.stride, 0.45); return; }
+    if (view.self.state !== 'alive' || !room || p.air || p.speed < 0.25) { this.stride = Math.min(this.stride, 0.45); return; }
     this.stride += p.speed * dt;
     if (this.stride < (p.sprinting ? 1.25 : p.crouch ? 0.6 : 0.82)) return;
     this.stride = 0;

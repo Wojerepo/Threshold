@@ -63,7 +63,7 @@ export const level_0: FloorDef = {
       .light(5, -4, { flicker: 0.9, intensity: 0.4 }), { role: 'deep', minDepth: 6, features: { dark: true } }),
   ],
   loot: {
-    desk: loot(BASE.desk, [['food.granola_bar', 1.5], ['food.candy_bar', 1.5], ['junk.paperclips', 20], ['key.level_1', 1.5, 3], ['blueprint.extension_cord', 0.8, 3]]),
+    desk: loot(BASE.desk, [['food.granola_bar', 1.5], ['food.candy_bar', 1.5], ['junk.paperclips', 20], ['key.level_1', 1.5, 3], ['key.level_37', 1.2, 2], ['blueprint.extension_cord', 0.8, 3]]),
     cabinet: loot(BASE.cabinet, [['junk.vhs_tape', 7], ['key.level_1', 1.5, 3]]),
     locker: loot(BASE.locker, [['food.chips', 1], ['tool.video_camera', 1.5, 4], ['key.level_2', 1, 5]]),
     crate: loot(BASE.crate, [['food.canned_beans', 2], ['food.crackers', 1.5], ['water.clean_bottle', 1], ['component.cloth', 9, 0, 1, 2], ['junk.old_newspaper', 9], ['junk.vhs_tape', 5]]),

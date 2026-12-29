@@ -30,7 +30,9 @@ export class World {
   players = new Map<string, Player>();
   hub: RoomInst; hubGround: Ground[] = [];
   run: Run | null = null; lastRun: Run | null = null; runN = 0;
-  power: BaseView['power'] = { stored: 0, capacity: BASE_CAPACITY, generation: 0, draw: 0, state: 'ok' };
+  power: BaseView['power'] = { stored: 0, capacity: BASE_CAPACITY, generation: 0, draw: 0, state: 'ok', burn: 0, held: false, shed: false };
+  /** when each motion sensor last saw somebody */
+  sensed = new Map<string, number>();
   powered = new Map<string, { powered: boolean; volt: number }>();
   baseRev = 1; dirty = false; selected: string | null = null;
   private slow = 0; hubObbs: Obb[] = []; breachAt = 0;
@@ -178,8 +180,9 @@ export class World {
     return s;
   }
   canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
+  canJump(p: Player) { return p.state === 'alive' && p.stamina > 12 && !p.carrying && !p.helping && !p.hiding && !p.action && this.weight(p) <= WEIGHT_CAP; }
   env(p: Player): MoveEnv {
-    return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []) };
+    return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canJump: this.canJump(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []) };
   }
   canPass(p: Player, r: RoomInst, d: DoorInst): boolean {
     if (!doorPassable(d)) return false;
@@ -241,6 +244,7 @@ export class World {
     }
     if (!inHub) return;
     switch (c.t) {
+      case 'power': Hub.breaker(this, p, c.id, c.on); return;
       case 'route': Route.command(this, p, c); return;
       case 'open': this.openThreshold(p); return;
       case 'look': { const l = c.look; if (l) { p.g.look = { body: l.body === 'b' ? 'b' : 'a', skin: clamp(+l.skin || 0), height: clamp(+l.height || 0) }; this.touchInv(p); } return; }
@@ -821,6 +825,8 @@ export class World {
       const i: InputCmd = p.queue.shift()!; p.budget -= i.dt; p.ack = i.seq;
       if (p.state === 'downed') { i.sprint = false; i.crouch = true; }
       const res = stepMovement(p.m, i, this.env(p)); moved += res.moved;
+      if (res.jumped) p.stamina = Math.max(0, p.stamina - 9);
+      if (res.landed > 1.5) this.noise(p, (4 + res.landed) * Gear.stats(p).noise + this.weight(p) * 0.1);
       if (res.crossed) this.crossed(p, res.crossed.from, res.crossed.to, res.crossed.dyaw, p.queue);
     }
     p.moving = moved > dt * 0.25 ? (p.m.sprinting ? 2 : 1) : 0;
@@ -850,7 +856,7 @@ export class World {
     if (p.moving === 2) p.stamina = Math.max(0, p.stamina - (7 + load * 7) * dt); else p.stamina = Math.min(100, p.stamina + (p.moving ? 7 : 13) * cap * (1 - load * 0.4) * dt);
     if (p.carrying) p.stamina = Math.max(0, p.stamina - (p.moving ? 2.5 : 0) * dt);
     // water
-    const depth = waterDepthAt(r, p.m.x, p.m.z), under = depth > 1.3 && (p.m.crouch || depth > 1.75);
+    const depth = waterDepthAt(r, p.m.x, p.m.z, p.m.y), under = depth > 1.3 && (p.m.crouch || depth > 1.75);
     if (under && p.stamina < 12 || depth > 1.3 && p.m.crouch || depth > 1.75 && r.features.water?.dark) p.breath = Math.max(0, p.breath - dt / (16 + wear.air)); else p.breath = Math.min(1, p.breath + dt / 3);
     if (depth > 1.3) p.stamina = Math.max(0, p.stamina - 9 * dt);
     if (p.breath <= 0) this.hurt(p, 12 * dt, 'drowning', true);
@@ -859,7 +865,7 @@ export class World {
     for (const pt of run?.patches ?? []) if (pt.room === r.id && dist(pt.x, pt.z, p.m.x, p.m.z) < pt.r) { if (pt.kind === 'fire') this.hurt(p, 10 * (1 - wear.heat) * dt, 'fire', true); }
     p.bad = Gear.badAir(run, r, p); Gear.breathe(this, p, p.bad, wear.gas, dt);
     // standing in contaminated water without a sealed suit is a slow lottery
-    if (depth > 0.2 && q.includes('contaminated_water') && g.sick <= 0 && this.rng.chance((dt / 70) * (1 - wear.sealed))) { g.sick = 180; this.toast(p, 'The water has got into something. You feel ill.', 'bad'); }
+    if (depth > 0.2 && q.includes('contaminated_water') && g.sick <= 0 && this.rng.chance((dt / (r.floorId === 'floor.level_37' ? 260 : 70)) * (1 - wear.sealed))) { g.sick = 180; this.toast(p, 'The water has got into something. You feel ill.', 'bad'); }
     // light and electronics
     if (p.light) { const lampOn = Gear.lamp(p), l = lampOn ?? this.lightItem(p); if (!l || this.dead(run?.floor)) { p.light = false; this.toast(p, l ? 'Your light goes out. So does everything else.' : 'The flashlight dies.', 'eerie'); this.touchInv(p); } else if (!lampOn) { l.dur = Math.max(0, (l.dur ?? 0) - dt); } }
     for (const c of this.packs(p)) for (const it of c.items) if (it.on && it.itemId === 'item.tech.radio') { it.dur = Math.max(0, (it.dur ?? 0) - dt); if (!it.dur) { it.on = false; this.touchInv(p); } }
@@ -957,14 +963,14 @@ export class World {
     const snap: Snapshot = {
       t: this.time,
       self: {
-        id, ack: p.ack, room: m.room, x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, vx: m.vx, vz: m.vz, crouch: m.crouch, state: p.state, bleedout: p.bleedout,
+        id, ack: p.ack, room: m.room, x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, vx: m.vx, vz: m.vz, crouch: m.crouch, y: m.y ?? 0, vy: m.vy ?? 0, canJump: this.canJump(p), state: p.state, bleedout: p.bleedout,
         health: g.health, food: g.food, water: g.water, stamina: p.stamina, weight: w, cap: WEIGHT_CAP, speed: this.speed(p), canSprint: this.canSprint(p), sick: g.sick > 0, breath: p.breath,
         corruption: { sanity: clamp((62 - g.sanity) / 62), stability, proximity: clamp(p.prox), health: clamp((45 - g.health) / 45), base: hubSide && this.power.state !== 'ok' ? (this.power.state === 'blackout' ? 0.35 : 0.12) : 0 },
         signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur, ...(p.action.item ? { item: p.action.item } : {}) } : null, cord: p.cord, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
         wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, ...(p.station === 'selector' ? { route: Route.view(this) } : {}), hiding: !!p.hiding, isHost: p.isHost,
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
-        id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, state: o.state, hands: o.action?.item ?? o.g.hands?.itemId ?? null, light: o.light,
+        id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, ...((o.m.y ?? 0) > 0.01 ? { y: o.m.y! } : {}), state: o.state, hands: o.action?.item ?? o.g.hands?.itemId ?? null, light: o.light,
         radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],

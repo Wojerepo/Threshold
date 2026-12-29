@@ -35,6 +35,7 @@ function saveSettings(s: Settings) { settings = s; input.settings = s; try { loc
 
 async function start(s: Session) {
   session = s; state = new ClientState(); lastPick = null; ghostRot = 0;
+  state.onHop = () => input.hopped();
   s.onSnapshot = (snap: Snapshot) => {
     const first = !state.view; state.apply(snap, performance.now()); const v = state.view!;
     if (first) { ui.loading(null); ui.enterGame({ roomCode: s.roomCode, ...(s.address ? { address: s.address } : {}) }); input.enabled = true; input.lock(); }

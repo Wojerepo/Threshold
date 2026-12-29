@@ -10,7 +10,7 @@ import { carried, defs, itemName, keyLabel, stashOf, type Ctx } from './lib.ts';
 
 type Furn = BaseView['furniture'][number];
 interface Drag { kind: 'move' | 'plug'; f: Furn; el: Element; ox: number; oz: number; x: number; z: number; rot: number; moved: boolean; line?: SVGElement }
-const FIX: Record<string, string> = { fix_selector: 'Selector', fix_terminal: 'Terminal', fix_stash: 'Stash', fix_archive: 'Archive', battery_bank: 'Battery' };
+const FIX: Record<string, string> = { fix_selector: 'Selector', fix_terminal: 'Terminal', fix_stash: 'Stash', fix_archive: 'Archive', fix_breakers: 'Breakers', battery_bank: 'Battery' };
 const deg = (r: number) => ((-r * 180) / Math.PI).toFixed(1);
 const part = <T extends SVGElement>(m: string) => svg(m, '0 0 1 1').firstElementChild as T;
 const wires = (q: { draw?: number; generation?: number; capacity?: number } | undefined) => !!(q?.draw || q?.generation || q?.capacity);

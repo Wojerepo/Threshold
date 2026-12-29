@@ -30,9 +30,10 @@ Then open http://localhost:2567. That one process serves the game, hosts lobbies
 4. Go back the way the compass points. It only works near the door: plant signal extenders to carry it further, or leave rope, chalk and glowsticks. Hold one and click to use it. You can go in and out as often as you like. The door stays open until you press **Close** at the console, or until its time limit runs out (15 to 30 minutes; the host can switch the limit off under Settings, Difficulty). When the door's light races, it is about to seal.
 5. At home: stash your loot, develop footage at the **Archive**, sell junk at the **terminal**, keep the generator fuelled.
 
-6. Press B at home to build, or pick **Dig out** and face an outer wall to open up more room.
+6. The **breaker box** beside the door shows fuel, stored power and how long the lights will last. Switch off what you do not need. Wall switches, motion sensors and an auto-start relay are under Power in the build menu.
+7. Press B at home to build, or pick **Dig out** and face an outer wall to open up more room.
 
-Default keys: WASD, Shift sprint, Ctrl crouch, Tab inventory, E use, F haul or place, L light, C camera, R reload or rotate, G drop, I show ID, Q ping, T chat, V talk, J archive, B build, X plug in or unplug, 1 to 6 hotbar. All rebindable. F11 or Alt+Enter for full screen.
+Default keys: WASD, Shift sprint, Ctrl crouch, Space jump, Tab inventory, E use, F haul or place, L light, C camera, R reload or rotate, G drop, I show ID, Q ping, T chat, V talk, J archive, B build, X plug in or unplug, 1 to 6 hotbar. All rebindable. F11 or Alt+Enter for full screen.
 
 ## Playing together
 

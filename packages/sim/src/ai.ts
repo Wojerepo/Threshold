@@ -264,9 +264,9 @@ const BEHAVIOR: Record<EntityDef['behavior'], Fn> = {
     e.known = null; e.target = null; e.state = 'idle'; patrol(w, run, e, dt, true);
   },
   the_thing(w, run, e, seen, dt) {
-    const wet = seen.find(s => inWater(run.rooms, s.p.m.room, s.p.m.x, s.p.m.z) > 0.3) ?? (e.hyper ? seen[0] : undefined);
+    const wet = seen.find(s => inWater(run.rooms, s.p.m.room, s.p.m.x, s.p.m.z, s.p.m.y) > 0.3) ?? (e.hyper ? seen[0] : undefined);
     if (!wet) { e.mem.hunt = Math.max(0, (e.mem.hunt ?? 0) - dt * 2); e.state = 'idle'; return; }
-    e.mem.hunt = (e.mem.hunt ?? 0) + dt * (inWater(run.rooms, wet.p.m.room, wet.p.m.x, wet.p.m.z) < 0.9 ? 0.35 : 1); e.target = wet.p.id; // wading is a risk, swimming is an invitation
+    e.mem.hunt = (e.mem.hunt ?? 0) + dt * (inWater(run.rooms, wet.p.m.room, wet.p.m.x, wet.p.m.z, wet.p.m.y) < 0.9 ? 0.35 : 1); e.target = wet.p.id; // wading is a risk, swimming is an invitation
     if (e.mem.hunt < 3.5 && !e.hyper) return;
     if (e.room !== wet.p.m.room) { const r = run.rooms.get(wet.p.m.room)!, a = w.rng.range(0, 6.28); e.room = r.id; e.x = clamp(wet.p.m.x + Math.cos(a) * 10, -r.w / 2, r.w / 2); e.z = clamp(wet.p.m.z + Math.sin(a) * 10, -r.d / 2, r.d / 2); e.state = 'alerted'; w.sound('e_boom', e.room, e.x, e.z, 1); w.emit(wet.p, { e: 'caption', text: '[a dim light under the water]' }); }
     // the lure: slow approach first, then the lunge

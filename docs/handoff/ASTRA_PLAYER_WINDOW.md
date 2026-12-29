@@ -20,7 +20,7 @@ The last four come from the test harness, which uses a drawn figure and drawn it
 
 In the order it would help most.
 
-1. **215 of 329 items have no picture**, only a line icon. All 41 pieces of gear and 5 packs are rendered from their models. All keys, blueprints, cables, ammo, tech, research and hand-carried furniture are icons, and so is almost all junk. Side by side, the two styles clash.
+1. **222 of 336 items have no picture**, only a line icon. All 41 pieces of gear and 5 packs are rendered from their models. All keys, blueprints, cables, ammo, tech, research and hand-carried furniture are icons, and so is almost all junk. Side by side, the two styles clash.
 2. **The figure is too small and too dark**, worst with the stash open, when its column narrows. It should be the first thing you look at.
 3. **The leader lines miss.** They end at fixed percentages of the box (`BODY` in `inventory.ts`), not on the body, so they point at air whenever the shape of the box changes.
 4. **Everything is the same green.** The panel, slots, wells and stash share one hue and one texture, so nothing leads.

@@ -83,7 +83,7 @@ export interface WearDef {
   blocks?: ('headwear')[];
 }
 export interface StorageDef { w: number; h: number; kind: 'general' | 'shelf' | 'fridge' | 'freezer' }
-export type Station = 'bench' | 'stove' | 'research' | 'bed' | 'watercooler' | 'vending' | 'hydroponics' | 'tv' | 'purifier' | 'compost' | 'radio' | 'seat' | 'shower' | 'gearstand' | 'map';
+export type Station = 'bench' | 'stove' | 'research' | 'bed' | 'watercooler' | 'vending' | 'hydroponics' | 'tv' | 'purifier' | 'compost' | 'radio' | 'seat' | 'shower' | 'gearstand' | 'map' | 'switch' | 'sensor' | 'starter' | 'shedder' | 'crank';
 export interface FurnitureDef {
   footprint: { w: number; d: number; h: number };
   prop: PropKind;
@@ -219,6 +219,8 @@ export interface FloorPalette {
   wallTex: 'wallpaper' | 'concrete' | 'metal' | 'panel' | 'tile' | 'rock' | 'brick' | 'hotel' | 'siding' | 'void' | 'field';
   floorTex: 'carpet' | 'concrete' | 'tile' | 'wood' | 'rock' | 'asphalt' | 'hotelcarpet' | 'grate' | 'snow' | 'water';
   ceilTex: 'droptile' | 'concrete' | 'metal' | 'plaster' | 'rock' | 'sky' | 'tile';
+  /** Spotless: no stains, sockets, notices or hanging wires, and light that comes out of the ceiling. */
+  pristine?: boolean;
   /** Daylight for open country. `az` and `el` are the sun's bearing and height in degrees; without a sun the light comes from everywhere. */
   sky?: { top: number; low: number; stars?: number; far: 'plain' | 'mountains' | 'dunes' | 'pillars'; sun?: { az: number; el: number; color: number; k: number } };
 }

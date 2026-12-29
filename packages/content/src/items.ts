@@ -276,7 +276,7 @@ const KEYS: ItemDef[] = [
   key(8, 'Chalk Key', 'ᚹ', 73.4, '2 5 7', 'Limestone, cut by something patient. Do not drop it.'),
   key(9, 'Front Door Key', 'ᚺ', 164.8, '8 11', 'An ordinary house key on a ring shaped like a house. It fits every house on the street.'),
   key(11, 'Transit Key', 'ᚾ', 130.8, '4 5 9', 'Municipal brass. PROPERTY OF THE CITY OF, and then nothing.'),
-  key(37, 'Tiled Key', 'ᛁ', 220, '7 9 11', 'White ceramic, blue edge, smelling faintly of a school trip.'),
+  key(37, 'Tiled Key', 'ᛁ', 220, '0 7 9 11 46', 'White ceramic, blue edge, smelling faintly of a school trip.'),
   key(10, 'Gate Key', 'ᛃ', 48.9, '4 9', 'A five-barred gate key with chaff in the teeth. It smells of rain that has not started.'),
   key(40, 'Membership Card', 'ᚨ', 155.6, '4 0', 'Laminated. The photograph is of the back of somebody\'s head, and the coat is yours.'),
   key(52, 'Caretaker\'s Ring', 'ᚺ', 116.5, '4 1', 'A ring for forty keys. One is left, and it is warm from a pocket.'),

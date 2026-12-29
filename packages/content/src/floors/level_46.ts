@@ -25,7 +25,7 @@ export const level_46: FloorDef = {
     room('sandstorm', 'Inside the Storm', [90, 110, 6], 'n0 s0', b => dunes(b).put('dune', -16, -20, 1).put('dune', 18, -4).put('dune', -10, 24).put('ruin_wall', 4, -28).put('ruin_wall', 0, 10, 1).put('corpse', 2, -10).put('corpse', -5, 0).put('corpse', 6, 30).put('nest', 1, -26).put('crate', 5, -26), { role: 'deep', minDepth: 5, doc: true, features: { ...OUT, fog: 0.75 } }),
   ],
   loot: stock(['crate', 'cabinet', 'barrel', 'suitcase', 'dresser', 'car', 'nest', 'medkit', 'locker'], {
-    crate: [['water.clean_bottle', 11, 0, 1, 2], ['component.cloth', 10, 0, 1, 3], ['tool.rope', 6]], barrel: [['water.dirty_bottle', 12, 0, 1, 2]], cabinet: [['research.document_page', 20, 0, 1, 3], ['junk.gold_watch', 4], ['tech.fire_salt', 3, 2]], suitcase: [['junk.gold_watch', 4], ['medical.bandage', 6]],
+    crate: [['key.level_37', 1.2, 1], ['water.clean_bottle', 11, 0, 1, 2], ['component.cloth', 10, 0, 1, 3], ['tool.rope', 6]], barrel: [['water.dirty_bottle', 12, 0, 1, 2]], cabinet: [['key.level_37', 3], ['research.document_page', 20, 0, 1, 3], ['junk.gold_watch', 4], ['tech.fire_salt', 3, 2]], suitcase: [['junk.gold_watch', 4], ['medical.bandage', 6]],
   }),
   spawns: [
     { entity: 'entity.faceling_hostile', weight: 2, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.hound', weight: 2.4, minDepth: 2, max: 3, when: 'always' },

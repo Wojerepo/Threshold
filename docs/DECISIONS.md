@@ -28,3 +28,7 @@
 26. **Creatures live where levels say they do.** Habitats are read from each level's spawn list, so a new level needs one edit, not two.
 27. **The game opens the router itself.** UPnP, then NAT-PMP, only while a lobby is open. The invite holds the internet address, the home address and the room code, and the guest tries both, so one code works from the next room or another country.
 28. **Open country is one very large room.** It keeps every rule about doors, sound and sight. The ground and sky continue past the edge, and grass exists only on screen, so it costs the simulation nothing.
+29. **Jumping is part of shared movement.** Host and guest run the same code, so it predicts as well as walking does. Feet have a height; anything lower than 1.5 m can be stood on, and water only counts when your feet are in it.
+30. **Escape does one thing per press.** It closes the menu in front of you, or opens the pause menu if there is none. The mouse is only taken back once the key is up, because browsers release it on that same press.
+31. **A generator eases off when the bank is full.** A tank used to burn dry in twenty minutes whatever the base was using, which punished long runs. Breakers live with the sockets, so a circuit is simply what is plugged into it.
+32. **The Poolrooms are spotless.** Every other level is grimy, so being clean is what makes this one wrong. It is also easier to reach than it was.

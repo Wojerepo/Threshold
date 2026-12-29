@@ -19,5 +19,13 @@ let fails = 0; const ok = (c, m, x = '') => { console.log(c ? 'ok  ' : 'FAIL', m
   await p.keyboard.press('Tab'); await p.waitForTimeout(400); await p.keyboard.press('Tab'); ok(await until(s => s.locked), 'five refusals in a row and it still comes back', await st());
   await p.keyboard.press('Alt+Enter'); await p.waitForTimeout(700); ok(await p.evaluate(() => !!document.fullscreenElement), 'Alt+Enter fills the screen'); await p.keyboard.press('Alt+Enter'); await p.waitForTimeout(700); ok(await p.evaluate(() => !document.fullscreenElement), 'and leaves it');
   await p.keyboard.press('Tab'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.evaluate(() => document.exitPointerLock()); await p.waitForTimeout(400); if (!(await st()).ui) await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Full screen' }).click(); await p.waitForTimeout(700); ok(await p.evaluate(() => !!document.fullscreenElement), 'the menu button fills the screen');
+  // Escape in a menu closes that menu and nothing else, even when the browser spends the same press on letting the mouse go
+  await p.evaluate(() => { addEventListener('keydown', e => { if (e.code === 'Escape') setTimeout(() => document.exitPointerLock(), 30); }); });
+  if ((await st()).ui) { await p.keyboard.press('Escape'); await p.waitForTimeout(900); }
+  for (const key of ['Tab', 'KeyB', 'KeyJ', 'KeyT']) {
+    ok(await until(s => s.locked && !s.ui), `${key}: ready`, await st()); await p.keyboard.press(key); await p.waitForTimeout(500); ok((await st()).ui, `${key}: open`);
+    await p.keyboard.press('Escape', { delay: 120 }); await p.waitForTimeout(1200); ok(!(await st()).ui, `${key}: Escape closes it and opens nothing`, await st()); ok(await p.evaluate(() => document.querySelector('.modal').hidden), `${key}: no pause menu`); ok(await until(s => s.locked), `${key}: mouse back`, await st());
+  }
+  await p.evaluate(() => document.exitPointerLock()); await p.waitForTimeout(400); ok(await p.evaluate(() => !document.querySelector('.modal').hidden), 'with nothing open, Escape brings up the pause menu');
   await b.close(); srv.kill(); console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });

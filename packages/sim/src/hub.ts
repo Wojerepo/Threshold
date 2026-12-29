@@ -54,7 +54,7 @@ export function buildHub(save: SaveGame): RoomInst {
     id: 'hub', rev: 1, moduleId: 'hub', floorId: 'hub', name: T.name, depth: 0, w: P.w, d: P.d, h: HUB_H[clamp(save.base.lift ?? 0, 0, HUB_H.length - 1)]!, doors: [{ i: 0, wall: 'n', at: 0, to: null, kind: 'threshold' }], walls: P.walls,
     props: [
       fx('fix_selector', 2.4, n + 0.45, 0), fx('fix_terminal', c.x0 + 0.45, n + 1.6, Math.PI / 2), fx('fix_stash', -2.7, n + 0.45, 0),
-      fx('fix_archive', c.x1 - 0.4, n + 2, -Math.PI / 2),
+      fx('fix_archive', c.x1 - 0.4, n + 2, -Math.PI / 2), { ...fx('fix_breakers', -1.4, n + 0.09, 0), y: 1.05 },
     ],
     lights: [{ x: 0, z: hubMid(save.base.tier), y: HUB_H[clamp(save.base.lift ?? 0, 0, HUB_H.length - 1)]! - 0.3, kind: 'bulb', color: 0xffd6a0, intensity: 1.05 + 0.12 * (save.base.lift ?? 0), range: 10 + (save.base.lift ?? 0), flicker: 0.12 }], features: {}, seed: save.seed, role: 'hub',
   };
@@ -70,29 +70,44 @@ export function refresh(w: World) { w.hubObbs = w.save.base.furniture.flatMap(f 
 export const containerTitle = (w: World, k: string) => (k === 'stash' ? 'Stash' : itemDef(w.save.base.furniture.find(f => f.uid === k)?.itemId ?? '')?.name ?? 'Storage');
 
 // ------------------------------------------------------------------ power
-const working = (w: World, f: FurnitureSave) => { const d = fdef(f); if (!d?.draw) return { powered: true, volt: 1 }; const c = f.cable, o = c && w.save.base.outlets.find(o => o.id === c.outlet); if (!f.on || !c || c.damaged || !o || w.power.state === 'blackout') return { powered: false, volt: 0 };
+const cutOff = (w: World, f: FurnitureSave) => { const b = w.save.base.breakers ?? []; return b.includes('main') || (!!f.cable && b.includes(f.cable.outlet)); };
+const isLamp = (d: ReturnType<typeof fdef>) => !!d?.light && !!d.draw && !d.station && !d.storage;
+const COMFORT = new Set(['tv', 'radio', 'vending', 'hydroponics']);
+/** Reach of a wall switch or a motion sensor. */
+export const REACH = 7;
+/** Switched on, but held back by a motion sensor or the load shedder. */
+function resting(w: World, f: FurnitureSave): boolean {
+  const d = fdef(f); if (w.power.shed && COMFORT.has(d?.station ?? '')) return true; if (!isLamp(d)) return false;
+  const near = w.save.base.furniture.filter(s => s.on && fdef(s)?.station === 'sensor' && dist(s.x, s.z, f.x, f.z) <= REACH); return near.length > 0 && !near.some(s => (w.sensed.get(s.uid) ?? -1e9) > w.time - 6);
+}
+const working = (w: World, f: FurnitureSave) => { const d = fdef(f); if (!d?.draw) return { powered: true, volt: 1 }; const c = f.cable, o = c && w.save.base.outlets.find(o => o.id === c.outlet); if (!f.on || !c || c.damaged || !o || w.power.state === 'blackout' || cutOff(w, f) || resting(w, f)) return { powered: false, volt: 0 };
   const sag = w.power.state === 'brownout' ? 0.55 + 0.45 * clamp(w.power.stored / w.power.capacity) : 1, volt = voltage(dist(f.x, f.z, o.x, o.z)) * sag * (0.6 + 0.4 * f.condition); return { powered: volt > 0.3, volt }; };
 export function tickPower(w: World, dt: number) {
-  const B = w.save.base, P = w.power, min = dt / 60, before = P.state;
-  let cap = BASE_CAPACITY, gen = 0, draw = FIXED_DRAW;
+  const B = w.save.base, P = w.power, min = dt / 60, before = P.state, was = [P.held, P.shed].join(), main = !(B.breakers ?? []).includes('main');
+  let cap = BASE_CAPACITY, free = 0, draw = main ? FIXED_DRAW : 0.2, able = 0;
   if (P.stored === 0 && w.powered.size === 0) P.stored = B.power;
+  for (const s of B.furniture) if (fdef(s)?.station === 'sensor' && [...w.players.values()].some(p => p.state !== 'dead' && p.m.room === 'hub' && dist(p.m.x, p.m.z, s.x, s.z) <= REACH)) w.sensed.set(s.uid, w.time);
+  const gens: { f: FurnitureSave; out: number; burn: number }[] = [];
   for (const f of B.furniture) {
     const d = fdef(f); if (!d) continue;
-    const wired = !!f.cable && !f.cable.damaged && B.outlets.some(o => o.id === f.cable!.outlet);
-    if (d.capacity) cap += d.capacity * (0.5 + 0.5 * f.condition) * (wired ? 1 : 0);
-    if (d.generation && f.on && wired) {
-      const o = B.outlets.find(o => o.id === f.cable!.outlet)!, v = voltage(dist(f.x, f.z, o.x, o.z));
-      if (!d.fuelPerMin) gen += d.generation * v; else if ((f.fuel ?? 0) > 0) { gen += d.generation * (0.5 + 0.5 * f.condition) * v; f.fuel = Math.max(0, f.fuel! - d.fuelPerMin * min); if (f.fuel === 0) { w.all({ e: 'toast', text: 'The generator coughs and stops. No fuel.', tone: 'bad' }); w.touchBase(); } }
-    }
-    if (d.draw && f.on && wired) draw += d.draw;
+    const o = f.cable && !f.cable.damaged && !cutOff(w, f) ? B.outlets.find(o => o.id === f.cable!.outlet) : undefined;
+    if (d.capacity) cap += d.capacity * (0.5 + 0.5 * f.condition) * (o ? 1 : 0);
+    if (d.generation && f.on && o) { const v = voltage(dist(f.x, f.z, o.x, o.z)); if (!d.fuelPerMin) free += d.generation * v; else if ((f.fuel ?? 0) > 0) { const out = d.generation * (0.5 + 0.5 * f.condition) * v; gens.push({ f, out, burn: d.fuelPerMin }); able += out; } }
+    if (d.draw && f.on && o && !resting(w, f)) draw += d.draw;
   }
+  // the relay rests the engines on a full bank and pulls the cord again when it runs low
+  if (!B.furniture.some(f => f.on && fdef(f)?.station === 'starter')) P.held = false; else if (P.stored >= cap * 0.97) P.held = true; else if (P.stored <= cap * 0.35) P.held = false;
+  if (!B.furniture.some(f => f.on && fdef(f)?.station === 'shedder')) P.shed = false; else if (P.stored <= cap * 0.25) P.shed = true; else if (P.stored >= cap * 0.5) P.shed = false;
+  // nobody needs more than the base is using once the bank is full: the engines idle down, but never below a quarter
+  const load = !able || P.held ? 0 : P.stored < cap * 0.985 ? 1 : clamp((draw - free) / able, 0.25, 1), gen = free + able * load; P.burn = 0;
+  for (const g of gens) { if (!load) break; P.burn += g.burn * load; g.f.fuel = Math.max(0, g.f.fuel! - g.burn * load * min); if (g.f.fuel === 0) { w.all({ e: 'toast', text: 'The generator coughs and stops. No fuel.', tone: 'bad' }); w.touchBase(); } }
   P.capacity = cap; P.generation = gen; P.draw = draw; P.stored = clamp(P.stored + (gen - draw) * min, 0, cap);
-  P.state = P.stored <= 0 && draw > gen ? 'blackout' : draw > gen + 0.01 ? 'brownout' : 'ok';
+  P.state = P.stored <= 0 && draw > gen ? 'blackout' : !main ? 'ok' : draw > gen + 0.01 && !P.held ? 'brownout' : 'ok';
   if (P.state !== before && dt > 0) {
     if (P.state === 'blackout') { w.all({ e: 'sound', key: 'power_down' }); w.all({ e: 'toast', text: 'Blackout. The fridge goes quiet.', tone: 'bad' }); w.breachAt = w.time + w.rng.range(50, 160); }
     else if (before === 'blackout') { w.all({ e: 'sound', key: 'power_up' }); w.all({ e: 'toast', text: 'Power is back.', tone: 'good' }); }
   }
-  let changed = P.state !== before;
+  let changed = P.state !== before || was !== [P.held, P.shed].join(); if (changed && dt > 0 && gens.length && was.split(',')[0] !== String(P.held)) w.sound('generator', 'hub', gens[0]!.f.x, gens[0]!.f.z);
   for (const f of B.furniture) {
     const s = working(w, f), old = w.powered.get(f.uid);
     if (!old || old.powered !== s.powered || Math.abs(old.volt - s.volt) > 0.04) changed = true; w.powered.set(f.uid, s);
@@ -160,9 +175,15 @@ export function addOutlet(w: World, p: Player): boolean {
   const o: OutletSave = { id: `outlet-${w.uid()}`, x: Math.round(p.m.x * 10) / 10, z: Math.round(p.m.z * 10) / 10, kind: 'strip' }; w.save.base.outlets.push(o); w.touchBase(); w.sound('plug', 'hub', o.x, o.z); w.toast(p, 'Outlet strip installed.', 'good'); return true;
 }
 export function fixture(w: World, p: Player, kind: string) {
-  const s = { fix_selector: 'selector', fix_terminal: 'terminal', fix_archive: 'archive', fix_stash: 'stash' }[kind]; if (!s) return;
-  if (s === 'terminal' && w.power.state === 'blackout') { w.toast(p, 'The terminal is dead.', 'warn'); return; }
+  const s = { fix_selector: 'selector', fix_terminal: 'terminal', fix_archive: 'archive', fix_stash: 'stash', fix_breakers: 'breakers' }[kind]; if (!s) return;
+  if (s === 'terminal' && (w.power.state === 'blackout' || w.save.base.breakers?.includes('main'))) { w.toast(p, 'The terminal is dead.', 'warn'); return; }
   p.station = s; if (s === 'stash') { p.open = 'c:stash'; w.touchInv(p); } w.emit(p, { e: 'sound', key: s === 'terminal' ? 'terminal' : s === 'archive' ? 'page' : 'click' });
+}
+/** Flip something at the breaker box. */
+export function breaker(w: World, p: Player, id: string, on: boolean) {
+  if (p.station !== 'breakers' || p.m.room !== 'hub') return; const B = w.save.base, f = B.furniture.find(f => f.uid === id);
+  if (f) { if (!wired(fdef(f))) return; f.on = on; } else if (id === 'main' || B.outlets.some(o => o.id === id)) { const s = new Set(B.breakers ?? []); if (on) s.delete(id); else s.add(id); B.breakers = [...s].filter(x => x === 'main' || B.outlets.some(o => o.id === x)); } else return;
+  w.sound(id === 'main' ? (on ? 'power_up' : 'power_down') : 'click', 'hub', p.m.x, p.m.z); tickPower(w, 0); w.touchBase();
 }
 const at = (p: Player, x: number, z: number, m = 2.9) => dist(p.m.x, p.m.z, x, z) < m;
 const wired = (d: ReturnType<typeof fdef>) => !!(d?.draw || d?.generation || d?.capacity);
@@ -213,6 +234,9 @@ export function interact(w: World, p: Player, t: Target, alt: boolean) {
     case 'compost': return;
     case 'shower': if (need()) w.act(p, 'Showering', 9, () => { G.sick = 0; G.sanity = Math.min(100, G.sanity + 18); w.toast(p, 'Clean, or close to it.', 'good'); }); return;
     case 'map': w.toast(p, 'You move one pin and feel better.', 'info'); G.sanity = Math.min(100, G.sanity + 2); return;
+    case 'switch': { const l = w.save.base.furniture.filter(q => isLamp(fdef(q)) && dist(q.x, q.z, f.x, f.z) <= REACH), on = !l.some(q => q.on); for (const q of l) q.on = on; w.sound('click', 'hub', f.x, f.z); tickPower(w, 0); w.touchBase(); if (!l.length) w.toast(p, 'No lamps within reach of this switch.', 'info'); return; }
+    case 'sensor': case 'starter': case 'shedder': f.on = !f.on; w.sound('click', 'hub', f.x, f.z); tickPower(w, 0); w.touchBase(); w.toast(p, `${itemDef(f.itemId)!.name} ${f.on ? 'on' : 'off'}.`); return;
+    case 'crank': if (p.stamina < 25) { w.toast(p, 'Your legs are done. Catch your breath.', 'warn'); return; } w.act(p, 'Pedalling', 9, () => { w.power.stored = Math.min(w.power.capacity, w.power.stored + 9); p.stamina = Math.max(0, p.stamina - 45); G.food = Math.max(0, G.food - 1.5); G.water = Math.max(0, G.water - 2); w.sound('generator', 'hub', f.x, f.z, 0.4); w.touchBase(); }); return;
     default: if (d.draw || d.light) { f.on = !f.on; w.touchBase(); w.sound('click', 'hub', f.x, f.z); tickPower(w, 0); }
       else if (d.station === 'seat') w.act(p, 'Sitting for a minute', 5, () => { G.sanity = Math.min(100, G.sanity + 6); p.stamina = 100; });
   }
@@ -348,7 +372,7 @@ export function command(w: World, p: Player, c: Command) {
 export function view(w: World): BaseView {
   const S = w.save, T = HUB_TIERS[S.base.tier + 1];
   return structuredClone({
-    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: S.base.outlets, containers: { stash: S.stash, ...S.containers }, power: w.power,
+    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: S.base.outlets, containers: { stash: S.stash, ...S.containers }, power: w.power, breakers: w.save.base.breakers ?? [],
     rc: S.economy.rc, catalog: S.economy.catalog, refreshIn: Math.max(0, S.economy.refreshAt - w.time), rp: S.research.rp, archive: S.research.archive, blueprints: S.research.blueprints, unlocked: S.research.unlocked, milestones: S.research.milestones,
     undeveloped: [...w.players.values()].reduce((a, p) => a + [p.g.hands, ...w.packs(p).flatMap(c => c.items)].reduce((b, i) => b + (i?.shots?.length ?? 0), 0), 0) + S.stash.items.reduce((a, i) => a + (i.shots?.length ?? 0), 0),
     selected: w.selected, caches: S.caches.map(c => ({ floorId: c.floorId, owner: c.owner, count: c.items.length })), legacy: S.legacy, difficulty: S.difficulty, stats: S.stats, submitted: S.economy.submitted, reinforce: T ? { cost: T.cost, label: T.name } : null,

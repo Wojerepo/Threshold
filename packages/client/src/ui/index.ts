@@ -13,12 +13,13 @@ import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
 import { SettingsPanel } from './settings.ts';
 import { SelectorPanel } from './console.ts';
+import { BreakerPanel } from './breakers.ts';
 import { CraftPanel, TerminalPanel, type Panel } from './stations.ts';
 import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
 
 type Tab = 'inventory' | 'craft' | 'build' | 'base' | 'archive';
-type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove';
+type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove' | 'breakers';
 const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold console', terminal: 'Requisition terminal', desk: 'Archive', bench: 'Workbench', stove: 'Stove' };
 
 /** How friends can get in, said so a host can act on it. */
@@ -41,7 +42,7 @@ export function createUI(deps: UIDeps): IUI {
   const hud = new Hud(ctx, () => { if (!isOpen()) deps.resume(); });
   const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), build = new BuildPanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
   hand.station = 'hand';
-  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench };
+  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench, breakers: new BreakerPanel(ctx) };
 
   // --- layers
   const tabs = h('div', { class: 'shell-tabs', role: 'tablist' }), title = h('h2'), body = h('div', { class: 'shell-body' });
@@ -68,7 +69,7 @@ export function createUI(deps: UIDeps): IUI {
     const k = stationKey(v); if (!k) { suppressed = null; peek = false; }
     if (k && k !== suppressed && !peek) {
       const s = v.self.station;
-      if (s === 'selector' || s === 'terminal' || s === 'bench' || s === 'stove') return s;
+      if (s === 'selector' || s === 'terminal' || s === 'bench' || s === 'stove' || s === 'breakers') return s;
       return s === 'archive' ? 'desk' : 'inventory';
     }
     if ((tab === 'base' || tab === 'build') && !inHub(v)) tab = null;

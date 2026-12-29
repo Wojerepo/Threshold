@@ -21,6 +21,8 @@
 - No controller or touch support. No custom app icon.
 - A new room can cause a short hitch when it first appears. Building its models is now about twice as fast (36 ms at worst for the models alone, in software).
 - Players behind a shared provider address (CGNAT) cannot host for friends elsewhere. That needs a relay server, which costs money to run.
+- Jumping has no recorded animation: other players tuck their legs, and the first-person view dips on landing.
+- Nobody can climb onto anything taller than 1.5 m, on purpose: creatures would lose sight of them.
 - Open levels are flat, and the edge of a map is a row of dunes, banks or field walls.
 - The doors between open fields are visible frames standing in the landscape, on purpose.
 - Dug-out ground cannot be filled in again; build a wall instead.
