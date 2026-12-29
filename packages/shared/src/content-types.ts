@@ -275,7 +275,7 @@ export interface EntityDef {
   /** documentation */
   doc: { archive: string; needsVideo: boolean; alertsOnFlash: boolean; minQuality: number };
   /** rendering + audio hints */
-  look: { shape: 'humanoid' | 'tall' | 'grin' | 'moth' | 'swarm' | 'spider' | 'limbs' | 'wraith' | 'quadruped' | 'eye' | 'leviathan' | 'window' | 'puddle'; tint: number; scale: number; glow?: number };
+  look: { shape: 'humanoid' | 'tall' | 'grin' | 'moth' | 'swarm' | 'spider' | 'limbs' | 'wraith' | 'quadruped' | 'eye' | 'leviathan' | 'window' | 'puddle'; tint: number; scale: number; glow?: number; /** borrow the animated model of another creature, coloured by `tint` and sized by `scale` */ like?: string };
   voice: 'growl' | 'chitter' | 'wind' | 'laugh' | 'mimic' | 'flutter' | 'wet' | 'silence' | 'boom' | 'click';
   habitat: string[];
 }

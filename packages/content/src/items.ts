@@ -1,4 +1,8 @@
 import type { DeviceDef, ItemDef, LootContainerKind, Rarity, RequisitionDef, UseDef, WeaponDef } from '@threshold/shared';
+import { KEYS_A } from './sets/keys_a.ts';
+import { KEYS_B } from './sets/keys_b.ts';
+import { KEYS_C } from './sets/keys_c.ts';
+import { KEYS_D } from './sets/keys_d.ts';
 
 /**
  * Where an item turns up when no floor table names it. `weight` is relative to the average entry of the table it joins.
@@ -7,7 +11,8 @@ import type { DeviceDef, ItemDef, LootContainerKind, Rarity, RequisitionDef, Use
 export interface LootHint { in: LootContainerKind[]; weight: number; minDepth?: number; max?: number }
 export const LOOT_HINTS: Record<string, LootHint> = {};
 
-const ALL = '0 1 2 3 4 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128';
+const SETS = [...KEYS_A, ...KEYS_B, ...KEYS_C, ...KEYS_D];
+const ALL = ['0 1 2 3 4 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128', ...SETS.map(k => k[0])].join(' ');
 export const floorIds = (s: string) => s.split(' ').filter(Boolean).map(n => `floor.level_${n}`);
 
 type Extra = Partial<Omit<ItemDef, 'requisition' | 'sourceFloors' | 'gridSize'>> & {
@@ -266,6 +271,7 @@ const TECH: ItemDef[] = [
 const key = (n: number, name: string, rune: string, frequency: number, floors: string, description: string) =>
   item(`item.key.level_${n}`, name, 'key', 0.1, 0, 'rare', description, { unique: true, secure: true, floors, key: { floorId: `floor.level_${n}`, rune, frequency }, loot: ['corpse meg desk cabinet locker suitcase nest poolbin', 0.4, 2] });
 const KEYS: ItemDef[] = [
+  ...SETS.map(k => key(...k)),
   key(0, 'Yellowed Key', 'ᚠ', 60, '4', 'The paper tag says "lobby". It buzzes at the same pitch as the lights.'),
   key(1, 'Bay Door Key', 'ᚢ', 82.4, '0 4', 'Greased, industrial, and never entirely dry.'),
   key(2, 'Hot Brass Key', 'ᚦ', 98, '0 1 4', 'Warm in the pocket. Warmer the longer you stand still.'),

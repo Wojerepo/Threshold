@@ -3,6 +3,10 @@ import { PROPS, propDef, Rng, type PropKind } from '@threshold/shared';
 import type { Geo } from './geo.ts';
 import { D, S, T } from './textures.ts';
 import { PLACES } from './places.ts';
+import { GLOW_A, HANG_A, PLACES_A } from './places_a.ts';
+import { GLOW_B, HANG_B, PLACES_B } from './places_b.ts';
+import { GLOW_C, HANG_C, PLACES_C } from './places_c.ts';
+import { GLOW_D, HANG_D, PLACES_D } from './places_d.ts';
 import { SHELTER } from './shelter.ts';
 
 export interface PropCtx {
@@ -16,6 +20,7 @@ export interface PropCtx {
 }
 /** Things that belong on a wall/ceiling but were placed at y=0. */
 const HANG: Partial<Record<PropKind, number>> = {
+  ...HANG_A, ...HANG_B, ...HANG_C, ...HANG_D,
   whiteboard: 0.9, corkboard: 1.1, exit_sign: 2.32, painting: 1.3, vent: 0.25, electrical_panel: 0.8, extinguisher: 0.7, valve: 0.8, porthole: 1.1,
   fix_breakers: 1.05, wall_switch: 1.2, motion_sensor: 2.2, auto_starter: 1.2, load_shedder: 1.2,
   neon_sign: 1.9, map_board: 0.9, wall_lamp: 1.7, string_lights: 2.15, medkit_wall: 1.25, meg_banner: 1.3, graffiti: 0.9, anomaly_clock: 1.6,
@@ -47,7 +52,7 @@ const drawers = (g: Geo, x: number, y: number, z: number, w: number, h: number, 
 
 const M: Record<PropKind, F> = {
   ...SHELTER,
-  ...PLACES,
+  ...PLACES, ...PLACES_A, ...PLACES_B, ...PLACES_C, ...PLACES_D,
   // ---------------------------------------------------------------- office
   desk(g, c) {
     wood(g, 0xa88457).box(0, 0.71, 0, 1.5, 0.035, 0.75); metal(g, 0x8d8a7c); g.box(-0.52, 0.06, 0.02, 0.4, 0.65, 0.66); g.box(0.71, 0, 0, 0.03, 0.71, 0.66); g.box(0.1, 0.3, -0.33, 1.25, 0.4, 0.02);
@@ -245,5 +250,6 @@ export function buildProp(g: Geo, kind: string, c: PropCtx) {
 export const PROP_KINDS = Object.keys(PROPS) as PropKind[];
 /** Light a prop gives off by itself: [height, colour, intensity, range]. */
 export const PROP_GLOW: Partial<Record<PropKind, [number, number, number, number]>> = {
+  ...GLOW_A, ...GLOW_B, ...GLOW_C, ...GLOW_D,
   arcade_cabinet: [1.2, 0x7ab0ff, 0.45, 3.5], departures_board: [0.5, 0xffc060, 0.35, 4], mirror_ball: [0.4, 0xff9ad0, 0.6, 7], ship_console: [1.0, 0x8dffb0, 0.3, 3], mushroom_glow: [0.4, 0x58d8b8, 0.5, 3.5], campfire: [0.5, 0xff8a3a, 1.3, 7], crystal: [0.6, 0x8ab4ff, 0.3, 3], street_lamp: [4.2, 0xffc98a, 1.6, 12], neon_sign: [0.3, 0xff5a86, 0.7, 5], anomaly_tear: [1.1, 0xb8d4ff, 0.7, 5], anomaly_orb: [1.05, 0x7a9cff, 0.4, 4], exit_sign: [0.1, 0x7dffb0, 0.1, 2.2], traffic_light: [3.2, 0xffb060, 0.3, 4], boiler: [0.6, 0xff7a28, 0.5, 3.5], phone_booth: [1.9, 0xfff0c8, 0.5, 3.5], party_table: [1.1, 0xffc060, 0.5, 3.5], buoy: [1.1, 0xff6a3a, 0.4, 4],
 };

@@ -1,0 +1,47 @@
+# Making a set of levels
+
+Four people can add levels at once. Each works on one set (`a`, `b`, `c` or `d`) and touches only these files:
+
+| File | Holds |
+|---|---|
+| `packages/content/src/sets/floors_<set>.ts` | The levels. Split into `sets/<set>/level_N.ts` if long, and import them here |
+| `packages/content/src/sets/keys_<set>.ts` | One key per level |
+| `packages/content/src/sets/creatures_<set>.ts` | New creatures and their archive entries |
+| `packages/shared/src/props_<set>.ts` | New landmarks: size, solidity, loot, `hide: true` if a player can hide in it |
+| `packages/client/src/render/places_<set>.ts` | The model for each of those landmarks, how high it hangs, the light it gives |
+
+**Read first:** `packages/content/src/floors/helpers.ts` (the room builder), `floors/level_33.ts` and `level_36.ts` (indoor), `level_80.ts` and `level_46.ts` (open country), `level_37.ts` (water, `pristine`), `render/places.ts` (models), `packages/shared/src/content-types.ts` (every field), `content/src/entities.ts` and the start of `content/src/archive.ts` (creatures and how entries are written).
+
+## What a finished level has
+
+- 10 to 14 rooms: one with `role: 'threshold'` whose first door is `n0`, several ordinary ones, at least one `role: 'anomaly'` (props marked with `anomaly('orb')`, `'stairs_nowhere'`, `'wrong_clock'` or another existing slug), one `role: 'deep'` with `minDepth: 5`. Usually an `outpost` with M.E.G. things in it. 2 to 4 doors a room.
+- 3 to 5 rooms marked `doc: true`.
+- A look of its own: palette, light, fog, ambience, footsteps, and 2 to 4 landmarks made for it. Two levels must never be mistaken for each other in a screenshot.
+- Creatures that belong there (`spawns`), at sensible depths. Prefer the existing 19. Add a new one only when the level is known for it.
+- `loot: stock([...], {...})` listing every container kind its props use, plus finds that suit the place.
+- `unlock`: a key, how many documented subjects it needs, a hint that says where the key is.
+- `killEvent`, `radio`, `megCache`, `outpost`, `scarcity`, `danger`, `quirks`, `runSeconds`, `canonNote` in your own words, `wikiUrl`.
+
+## Rules
+
+- Rooms are flat and their floor is y = 0. Anything up to 1.5 m tall can be jumped onto; taller things block.
+- Keep the way between doors walkable. `along`, `row`, `grid` and `scatter` skip doorways by themselves; `put` and `wall` do not.
+- Keep one room under about 60,000 vertices. No model over about 6,000 unless there is only one of it.
+- `rooms` is multiplied by 1.6. Use 18 to 28 for ordinary rooms and 8 to 12 for rooms 80 m long.
+- Text is plain, dry and slightly wrong. No jokes that explain themselves, no em dashes, no real brands, films, games, songs or living people. Never copy wiki prose.
+- Never name another video game anywhere.
+- New creature: borrow an animated model with `look: { like: 'entity.hound', ... }`, a `tint` and a `scale`, and pick the `behavior` closest to it. It needs an `archive.entity.<slug>` entry.
+
+## Check it
+
+```
+pnpm typecheck
+pnpm validate
+npx vitest run tests/content.test.ts
+```
+
+Then look at every room. The viewer:
+
+```
+cd packages/client/src/render/harness && npx vite build --outDir <your scratch folder>/hv --emptyOutDir --base ./
+```

@@ -26,4 +26,8 @@ import { level_128 } from './level_128.ts';
 import { level_52 } from './level_52.ts';
 
 /** Every floor, in numeric order. Level 4 is open from the start. */
-export const FLOORS: FloorDef[] = [level_0, level_1, level_2, level_3, level_4, level_5, level_6, level_7, level_8, level_9, level_10, level_11, level_16, level_17, level_20, level_31, level_33, level_34, level_36, level_37, level_40, level_46, level_52, level_80, level_128];
+import { FLOORS_A } from '../sets/floors_a.ts';
+import { FLOORS_B } from '../sets/floors_b.ts';
+import { FLOORS_C } from '../sets/floors_c.ts';
+import { FLOORS_D } from '../sets/floors_d.ts';
+export const FLOORS: FloorDef[] = [level_0, level_1, level_2, level_3, level_4, level_5, level_6, level_7, level_8, level_9, level_10, level_11, level_16, level_17, level_20, level_31, level_33, level_34, level_36, level_37, level_40, level_46, level_52, level_80, level_128, ...FLOORS_A, ...FLOORS_B, ...FLOORS_C, ...FLOORS_D];

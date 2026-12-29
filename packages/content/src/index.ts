@@ -2,6 +2,7 @@
 import type { ArchiveDef, ContentPack, EntityDef, FloorDef, ItemDef, LootContainerKind, LootEntry, MilestoneDef, RecipeDef } from '@threshold/shared';
 import { buildArchive, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive } from './archive.ts';
 import { BASE_ENTITIES } from './entities.ts';
+import { SET_ENTITIES } from './sets/index.ts';
 import { FLOORS as RAW_FLOORS } from './floors/index.ts';
 import { FURNITURE } from './furniture.ts';
 import { GEAR } from './gear.ts';
@@ -58,7 +59,7 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
 }
 
 /** A creature lives wherever a level puts it, so habitats never fall behind the levels. */
-const entities = BASE_ENTITIES.map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
+const entities = [...BASE_ENTITIES, ...SET_ENTITIES].map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
 const items = [...BASE_ITEMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */

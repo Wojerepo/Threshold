@@ -1,3 +1,4 @@
+import { SET_ARCHIVE } from './sets/index.ts';
 import type { ArchiveDef, EntityDef, FloorDef, ItemDef, PropKind, RoomModuleDef } from '@threshold/shared';
 import { PROPS } from '@threshold/shared';
 
@@ -213,4 +214,4 @@ export function locateEntities(entries: ArchiveDef[], entities: EntityDef[], flo
   });
 }
 export const buildArchive = (items: ItemDef[], floors: FloorDef[], entities: EntityDef[]): ArchiveDef[] =>
-  [...locateEntities(ENTITY_ARCHIVE, entities, floors), ...ANOMALY_ARCHIVE, ...resourceArchive(items), ...roomArchive(floors)];
+  [...locateEntities([...ENTITY_ARCHIVE, ...SET_ARCHIVE], entities, floors), ...ANOMALY_ARCHIVE, ...resourceArchive(items), ...roomArchive(floors)];
