@@ -32,4 +32,8 @@
 - Unlit rooms on Levels 6, 8 and 9 are very dark by design. The brightness setting helps.
 - Content packs can be registered in code (`registerPack`), but there is no in-game mod loader.
 - Wiki pages for Levels 9 and 11 did not load; those floors rest on the spec's own table. Levels 16, 20, 40 and 52 were designed from their titles alone, because their pages did not load either.
-- Levels 80 and 128 follow the Wikidot versions, not Fandom's.
+- Levels 80 and 128 follow the Wikidot versions, not Fandom's. So do the twenty wiki levels added after them. Those pages were read as summaries, and each level's `canonNote` lists what was changed or added.
+- The 16 newest creatures borrow the models of older ones with a new colour and size. Three do not match their descriptions well: the Trenchcleaner has no visible gun, the Collagen Leviathan looks like an anglerfish, and the Blue Knight is a shrouded figure without plate armour.
+- The Kitchen Moth can clip low ceilings, and the Mouse can clip door frames.
+- About ten of the newest rooms are slightly over the 60,000-vertex guide.
+- Danger, loot and creature numbers on the thirty newest levels are estimates.

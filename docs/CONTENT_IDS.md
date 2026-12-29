@@ -14,7 +14,7 @@ Starter / systems: `item.food.canned_beans` `item.food.crackers` `item.water.cle
 `item.cable.short` `item.cable.extension` `item.cable.outlet_strip`
 `item.pack.rig_basic` `item.pack.rig_meg` `item.pack.backpack_school` `item.pack.backpack_hiker` `item.pack.backpack_meg`
 `item.research.document_page` `item.research.entity_sample` `item.research.water_sample`
-Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128 (Level 4 needs none).
+Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 10 11 12 15 16 17 18 19 20 24 28 31 33 34 36 37 40 41 43 46 48 49 52 56 57 78 80 84 94 97 98 118 128 144 151 211 214 217 240 261 304 318 333 361 377 (Level 4 needs none).
 Blueprints: `item.blueprint.<slug>`.
 
 ## Furniture (carry items)
@@ -27,7 +27,7 @@ Anomalous: `furniture.fridge.anomalous` `furniture.lamp.anomalous` `furniture.lo
 `floor.level_0 _1 _2 _3 _4 _5 _6 _7 _8 _9 _10 _11 _16 _17 _20 _31 _33 _34 _36 _37 _40 _46 _52 _80 _128`. Module ids: `room.level_<n>.<slug>`; the entry module of each floor is `room.level_<n>.threshold` with role `threshold`.
 
 ## Entities
-`entity.smiler` `entity.deathmoth_male` `entity.deathmoth_female` `entity.mortisdoptera` `entity.troglosidae` `entity.clump` `entity.duller` `entity.hound` `entity.faceling` `entity.faceling_hostile` `entity.skin_stealer` `entity.partygoer` `entity.neighborhood_watch` `entity.the_thing_on_level_7` `entity.mangled` `entity.observer` `entity.window` `entity.false_puddle` `entity.stalker`
+`entity.smiler` `entity.deathmoth_male` `entity.deathmoth_female` `entity.mortisdoptera` `entity.troglosidae` `entity.clump` `entity.duller` `entity.hound` `entity.faceling` `entity.faceling_hostile` `entity.skin_stealer` `entity.partygoer` `entity.neighborhood_watch` `entity.the_thing_on_level_7` `entity.mangled` `entity.observer` `entity.window` `entity.false_puddle` `entity.stalker` `entity.moon_mite` `entity.blue_knight` `entity.collagen_leviathan` `entity.trenchcleaner` `entity.ghoul` `entity.animation` `entity.doll` `entity.effulgentine` `entity.toy_hound` `entity.guest_of_honour` `entity.show_host` `entity.attendant` `entity.shop_assistant` `entity.kitchen_moth` `entity.mouse` `entity.other_gnome`
 
 ## Archive
 Entities `archive.entity.<slug>` (deathmoth sexes share `archive.entity.deathmoth`, facelings share `archive.entity.faceling`), rooms `archive.room.level_<n>.<slug>` (3 to 5 per floor),

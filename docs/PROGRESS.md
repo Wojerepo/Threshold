@@ -11,7 +11,7 @@
 | 4 Hub systems | Done, with building, upgrades, digging, finishes and hands-on wiring |
 | 5 Research and Archive | Done |
 | 6 Non-Euclidean and glitch | Done |
-| 7 Content | Done: 25 floors, 325 rooms, 19 entities, 336 items, 41 wearables, 36 buildable pieces |
+| 7 Content | Done: 55 floors, 703 rooms, 35 entities, 366 items, 41 wearables, 36 buildable pieces |
 | 8 Terminal | Done |
 | 9 Audio and polish | Built; needs human ears |
 | 10 Hardening | Save tests, soak test, input fuzzing and dedicated server done. Cross-platform launch, signing and real-GPU performance open |
@@ -24,7 +24,9 @@
 
 **Movement:** jumping, including onto low things and across stepping stones.
 
-**Open country:** Levels 46, 80 and 128 are daylight levels with rooms up to 130 m long, a sun, grass and a horizon.
+**Open country:** Levels 24, 28, 41, 46, 48, 49, 80, 84, 94, 97, 98, 118, 128, 144, 217, 361 and 377 are wholly or partly outdoors, by day or night, with rooms up to 130 m long.
+
+**The second thirty:** 20 more levels from the wiki (12, 15, 18, 19, 24, 28, 41, 43, 48, 49, 56, 57, 78, 84, 94, 97, 98, 118, 144, 151) and ten silly ones (211, 214, 217, 240, 261, 304, 318, 333, 361, 377), with 16 more creatures. Built from `docs/LEVEL_KIT.md`. Tested by automated players, not yet by people.
 
 **With Astra:** new graphics for the player window, see `docs/handoff/ASTRA_PLAYER_WINDOW.md`.
 

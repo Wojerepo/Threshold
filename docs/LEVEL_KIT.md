@@ -16,7 +16,7 @@ Four people can add levels at once. Each works on one set (`a`, `b`, `c` or `d`)
 
 - 10 to 14 rooms: one with `role: 'threshold'` whose first door is `n0`, several ordinary ones, at least one `role: 'anomaly'` (props marked with `anomaly('orb')`, `'stairs_nowhere'`, `'wrong_clock'` or another existing slug), one `role: 'deep'` with `minDepth: 5`. Usually an `outpost` with M.E.G. things in it. 2 to 4 doors a room.
 - 3 to 5 rooms marked `doc: true`.
-- A look of its own: palette, light, fog, ambience, footsteps, and 2 to 4 landmarks made for it. Two levels must never be mistaken for each other in a screenshot.
+- A look of its own: palette, light, fog, ambience, footsteps, and 2 to 4 landmarks made for it. Two levels must never be mistaken for each other in a screenshot. Only surfaces flagged `tint` take the palette colour strongly; wallpaper, brick, rock and wood keep most of their own.
 - Creatures that belong there (`spawns`), at sensible depths. Prefer the existing 19. Add a new one only when the level is known for it.
 - `loot: stock([...], {...})` listing every container kind its props use, plus finds that suit the place.
 - `unlock`: a key, how many documented subjects it needs, a hint that says where the key is.
