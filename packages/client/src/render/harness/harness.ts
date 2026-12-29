@@ -60,7 +60,7 @@ scenes.stage = () => [room('st', 'office', 9, 9, 3.2, [['n', 3]], [], grid(9, 9,
 
 const canvas = document.querySelector('canvas')!, R = createRenderer(canvas); let set: Settings = defaultSettings();
 const mkView = (rooms: RoomInst[], o: Record<string, any>): GameView => {
-  const pose = { room: rooms[0]!.id, x: 0, z: 2, yaw: 0, pitch: 0, eye: 1.62, speed: 0, crouch: false, sprinting: false, ...o.pose };
+  const pose = { room: rooms[0]!.id, x: 0, z: 2, yaw: 0, pitch: 0, eye: 1.62, y: 0, air: false, zoom: 1, speed: 0, crouch: false, sprinting: false, ...o.pose };
   return { t: o.t ?? 100, dt: 0.016, pose, players: o.players ?? [], entities: o.entities ?? [], ground: o.ground ?? [], patches: o.patches ?? [], rooms: new Map(rooms.map(r => [r.id, r])), run: o.run === undefined ? { floorId: 'x', phase: 'open', t: 100, total: 1200, blackout: false, inside: [] } : o.run, inv: null, base: o.base ?? null, uiOpen: false,
     self: { id: 'me', ack: 0, room: pose.room, x: pose.x, z: pose.z, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, state: 'alive', bleedout: 0, health: 100, food: 90, water: 90, stamina: 100, weight: 10, cap: 40, speed: 1, canSprint: true, sick: false, breath: 1, corruption: { sanity: 0, stability: 0, proximity: 0, health: 0, base: 0 }, wear: ['item.gear.mask_half', 'item.gear.jacket_field', 'item.gear.gloves_work', 'item.gear.boots_work'], look: { body: 'a', skin: 0.4, height: 0.5 }, filter: 1, badAir: false, signal: null, action: null, hands: null, carrying: null, light: false, camera: false, recording: 0, frame: null, open: null, station: null, hiding: false, isHost: true, ...o.self } } as GameView;
 };

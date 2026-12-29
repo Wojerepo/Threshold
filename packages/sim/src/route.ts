@@ -54,7 +54,7 @@ export function blind(w: World): FloorDef {
   const all = [...FLOORS.values()].filter(f => f.status === 'active'), R = w.save.research; if (!w.save.stats.runs) { const first = all.find(f => R.unlocked.includes(f.id)); if (first) return first; }
   const docs = Object.values(R.archive).filter(a => a.level === 2).length, last = w.route.last;
   const can = all.filter(f => R.unlocked.includes(f.id) || f.unlock.docs <= docs + 5);
-  return w.rng.weighted(can.length ? can : all, f => (R.unlocked.includes(f.id) ? 1 : 0.8 / f.danger) * (f.id === last ? 0.15 : 1)) ?? all[0]!;
+  return w.rng.weighted(can.length ? can : all, f => (R.unlocked.includes(f.id) ? 1 : 0.8 / Math.max(1, f.danger)) * (f.id === last ? 0.15 : 1)) ?? all[0]!;
 }
 export function view(w: World): RouteView {
   const r = w.route, f = r.on ? tuned(w) : null, right = !!f && routeOf(f).rune === r.jack;
