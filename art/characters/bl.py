@@ -39,14 +39,16 @@ def arrays(o, evaluated=False):
     return b2g(a.reshape(-1, 3)), lv, st, uv
 
 def active(o, sel=()):
-    for x in bpy.context.view_layer.objects: x.select_set(False)
+    bpy.context.view_layer.update()
+    for x in list(bpy.context.view_layer.objects):
+        if x: x.select_set(False)
     for x in sel: x.select_set(True)
     o.select_set(True); bpy.context.view_layer.objects.active = o
 
 def image(path, srgb):
     im = bpy.data.images.load(path, check_existing=True); im.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'; return im
 
-def material(name, col=(0.5, 0.5, 0.5), rough=0.6, metal=0.0, col_tex=None, nrm_tex=None, orm_tex=None, alpha=False, tint=None, trans=0.0, opacity=None, emit=None, nrm_strength=1.0):
+def material(name, col=(0.5, 0.5, 0.5), rough=0.6, metal=0.0, col_tex=None, nrm_tex=None, orm_tex=None, alpha=False, tint=None, trans=0.0, opacity=None, emit=None, nrm_strength=1.0, emit_tex=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes.get('Principled BSDF')
     if b is None:
         nt.nodes.clear(); b = nt.nodes.new('ShaderNodeBsdfPrincipled'); ou = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(b.outputs[0], ou.inputs[0])
@@ -65,6 +67,7 @@ def material(name, col=(0.5, 0.5, 0.5), rough=0.6, metal=0.0, col_tex=None, nrm_
     if opacity is not None: b.inputs['Alpha'].default_value = opacity
     if trans: b.inputs['Transmission Weight'].default_value = trans
     if emit: b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = 3
+    if emit_tex: nt.links.new(tex(emit_tex, True).outputs[0], b.inputs['Emission Color'])
     return m
 
 def studio(res=(700, 900), samples=24, bg=0.22):

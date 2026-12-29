@@ -2,9 +2,9 @@
 import { DOOR_W, PROPS, Rng, defaultSettings, propDef, type DoorInst, type FloorDef, type FloorPalette, type LightPlacement, type PropInst, type RoomFeatures, type RoomInst, type Settings, type Wall } from '@threshold/shared';
 import * as Content from '@threshold/content';
 import type { GameView } from '../../contracts.ts';
-import { createRenderer } from '../index.ts';
+import { createPreview, createRenderer } from '../index.ts';
 import { FALLBACK, debugPalettes } from '../room.ts';
-import { loading } from '../art.ts';
+import { loading, manifests } from '../art.ts';
 import { bakeStats } from '../bake.ts';
 
 const P = (o: Partial<FloorPalette>): FloorPalette => ({ ...FALLBACK, ...o });
@@ -62,7 +62,7 @@ const canvas = document.querySelector('canvas')!, R = createRenderer(canvas); le
 const mkView = (rooms: RoomInst[], o: Record<string, any>): GameView => {
   const pose = { room: rooms[0]!.id, x: 0, z: 2, yaw: 0, pitch: 0, eye: 1.62, speed: 0, crouch: false, sprinting: false, ...o.pose };
   return { t: o.t ?? 100, dt: 0.016, pose, players: o.players ?? [], entities: o.entities ?? [], ground: o.ground ?? [], patches: o.patches ?? [], rooms: new Map(rooms.map(r => [r.id, r])), run: o.run === undefined ? { floorId: 'x', phase: 'open', t: 100, total: 1200, blackout: false, inside: [] } : o.run, inv: null, base: o.base ?? null, uiOpen: false,
-    self: { id: 'me', ack: 0, room: pose.room, x: pose.x, z: pose.z, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, state: 'alive', bleedout: 0, health: 100, food: 90, water: 90, stamina: 100, weight: 10, cap: 40, speed: 1, canSprint: true, sick: false, breath: 1, corruption: { sanity: 0, stability: 0, proximity: 0, health: 0, base: 0 }, signal: null, action: null, hands: null, carrying: null, light: false, camera: false, recording: 0, frame: null, open: null, station: null, hiding: false, isHost: true, ...o.self } } as GameView;
+    self: { id: 'me', ack: 0, room: pose.room, x: pose.x, z: pose.z, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, state: 'alive', bleedout: 0, health: 100, food: 90, water: 90, stamina: 100, weight: 10, cap: 40, speed: 1, canSprint: true, sick: false, breath: 1, corruption: { sanity: 0, stability: 0, proximity: 0, health: 0, base: 0 }, wear: ['item.gear.mask_half', 'item.gear.jacket_field', 'item.gear.gloves_work', 'item.gear.boots_work'], look: { body: 'a', skin: 0.4, height: 0.5 }, filter: 1, badAir: false, signal: null, action: null, hands: null, carrying: null, light: false, camera: false, recording: 0, frame: null, open: null, station: null, hiding: false, isHost: true, ...o.self } } as GameView;
 };
 const furn = (list: [string, number, number, number, boolean?][]) => list.map(([itemId, x, z, rot, powered], i) => ({ uid: `f${i}`, itemId, x, z, rot: (rot * Math.PI) / 2, condition: 1, on: true, powered: powered ?? false, volt: 1, cable: powered ? { itemId: 'item.cable.extension', outlet: x > 0 ? 'o1' : 'o0', length: 4, damaged: i === 4 } : null }));
 export const hubBase = { rev: 1, tier: 1, name: 'x', furniture: furn([['furniture.fridge.basic', -4, 1, 1, true], ['furniture.couch.threeseat', -1.6, 3.3, 2], ['furniture.tv.crt', 1.6, 1.6, 3, true], ['furniture.lamp.floor', -3.9, 3.4, 0, true], ['furniture.table.workbench', 3.9, 2.6, 3], ['furniture.rug.woven', -0.6, 0.8, 0], ['furniture.stove.electric', -1.6, -3.5, 0, true], ['furniture.plant.potted', 0.95, -3.5, 0], ['furniture.radio.tabletop', 3.4, -3.4, 0, true]]), outlets: [{ id: 'o0', x: -4.5, z: 2.4, kind: 'wall' }, { id: 'o1', x: 2.6, z: 2.6, kind: 'strip' }], containers: {}, power: { stored: 50, capacity: 100, generation: 5, draw: 3, state: 'ok' } } as unknown as GameView['base'];
@@ -73,6 +73,6 @@ W.shot = (name: string, o: Record<string, any> = {}) => {
   const t0 = performance.now(); const n = o.frames ?? 4; let v = mkView(cur, o); for (let i = 0; i < n; i++) { v = mkView(cur, { ...o, t: (o.t ?? 100) + i * (o.step ?? 0.1) }); v.dt = o.step ?? 0.1; if (o.ev && i === n - 1) for (const e of o.ev) R.onEvent(e, v); R.render(v); } W.view = v; return { ms: performance.now() - t0, pick: R.pick(v, 3.2), floor: R.floorPoint(v) };
 };
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
-W.R = R; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
+W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
 const q = new URLSearchParams(location.search).get('scene'); if (q) { let yaw = 0, pitch = 0; addEventListener('mousemove', e => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } }); const loop = (ms: number) => { W.shot(q, { frames: 1, step: 0.016, t: ms / 1000, pose: { yaw, pitch } }); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

@@ -49,9 +49,19 @@ export async function image(path: string, size?: number): Promise<ImageBitmap | 
   } catch { return null; }
 }
 
+// ---------------------------------------------------------------- decals
+const decals = new Map<string, THREE.MeshStandardMaterial | null>();
+/** Material for a wall/floor mark once its picture has arrived. */
+export function decal(name: string): THREE.MeshStandardMaterial | null {
+  const c = decals.get(name); if (c !== undefined) return c; decals.set(name, null); const e = manifests.decals?.[name]; if (!e) return null;
+  enqueue(async () => { const dir = 'materials/', im = await image(dir + e.col, 512); if (!im) return; const t = new THREE.Texture(im as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0, transparent: true }); decals.set(name, m); }, 0); return null;
+}
+
 // ---------------------------------------------------------------- glb
 export interface Part { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; matrix: THREE.Matrix4; name: string }
 export interface Glb { gltf: GLTF; parts: Part[]; box: THREE.Box3; tris: number }
+/** Largest texture edge to keep, by quality. */
+export const art = { cap: 1024 };
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const glbs = new Map<string, { v: Glb | null; state: 0 | 1 | 2; at: number }>(); // 0 loading 1 ready 2 failed
 /** Synchronous peek; starts the download the first time it is asked for. */
@@ -60,12 +70,16 @@ export function glb(path: string, prio = 0): Glb | null {
   const e = { v: null as Glb | null, state: 0 as 0 | 1 | 2, at: performance.now() }; glbs.set(path, e);
   enqueue(async () => {
     try {
-      const gltf = await loader.loadAsync(abs(path)); gltf.scene.updateMatrixWorld(true); const parts: Part[] = []; let tris = 0; const box = new THREE.Box3();
+      const gltf = await loader.loadAsync(abs(path)); gltf.scene.traverse(o => { if ((o as THREE.Bone).isBone) o.name = o.name.replace(/_\d+$/, ''); }); /* mesh and joint may share a name; the loader renumbers one of them */ await shrink(gltf.scene); gltf.scene.updateMatrixWorld(true); const parts: Part[] = []; let tris = 0; const box = new THREE.Box3();
       gltf.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return; const mat = (Array.isArray(m.material) ? m.material[0]! : m.material) as THREE.MeshStandardMaterial; parts.push({ geo: m.geometry, mat, matrix: m.matrixWorld.clone(), name: m.name }); tris += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3; });
       box.setFromObject(gltf.scene); e.v = { gltf, parts, box, tris }; e.state = 1; tell(path);
     } catch (err) { e.state = 2; if (!/404|Failed to fetch|Unexpected token/.test(String(err))) console.warn('art:', path, err); }
   }, prio);
   return null;
+}
+async function shrink(root: THREE.Object3D) {
+  const ts = new Set<THREE.Texture>(); root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !Array.isArray(m)) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap]) if (t) ts.add(t); });
+  const done = new Map<unknown, ImageBitmap>(); for (const t of ts) { const im = t.image as ImageBitmap; if (!im?.width || im.width <= art.cap) continue; let b = done.get(im); if (!b) { b = await createImageBitmap(im, { resizeWidth: art.cap, resizeHeight: Math.max(1, Math.round((im.height * art.cap) / im.width)), resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); done.set(im, b); } t.image = b; }
 }
 export const glbFailed = (path: string) => glbs.get(path)?.state === 2;
 /** Free the GPU side of models nobody has asked for in a while. */

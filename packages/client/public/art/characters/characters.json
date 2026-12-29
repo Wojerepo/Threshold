@@ -1,0 +1,572 @@
+{
+ "wear": {
+  "gloves_rubber": {
+   "file": "characters/gloves_rubber.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "gloves_work": {
+   "file": "characters/gloves_work.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "hardhat": {
+   "file": "characters/hardhat.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "hazmat_yellow": {
+   "file": "characters/hazmat_yellow.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "jacket_field": {
+   "file": "characters/jacket_field.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ],
+   "cuffs": true
+  },
+  "mask_canister": {
+   "file": "characters/mask_canister.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_dust": {
+   "file": "characters/mask_dust.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_fullface": {
+   "file": "characters/mask_fullface.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_half": {
+   "file": "characters/mask_half.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_improvised": {
+   "file": "characters/mask_improvised.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_meg": {
+   "file": "characters/mask_meg.glb",
+   "slot": "head",
+   "hides": []
+  },
+  "mask_rebreather": {
+   "file": "characters/mask_rebreather.glb",
+   "slot": "head",
+   "hides": [],
+   "chest": true
+  },
+  "mask_surplus": {
+   "file": "characters/mask_surplus.glb",
+   "slot": "head",
+   "hides": [
+    "hair"
+   ],
+   "hose": true
+  },
+  "boots_work": {
+   "file": "characters/boots_work.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "hazmat_light": {
+   "file": "characters/hazmat_light.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "hazmat_orange": {
+   "file": "characters/hazmat_orange.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "hazmat_sealed": {
+   "file": "characters/hazmat_sealed.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true,
+   "encapsulated": true
+  },
+  "boots_rubber": {
+   "file": "characters/boots_rubber.glb",
+   "slot": "feet",
+   "hides": [
+    "feet",
+    "shins"
+   ]
+  },
+  "kneepads": {
+   "file": "characters/kneepads.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "rig_basic": {
+   "file": "characters/rig_basic.glb",
+   "slot": "rig",
+   "hides": []
+  },
+  "suit_meg": {
+   "file": "characters/suit_meg.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "parka": {
+   "file": "characters/parka.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck",
+    "hair"
+   ],
+   "hood": true
+  },
+  "turnout": {
+   "file": "characters/turnout.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck"
+   ]
+  },
+  "coveralls": {
+   "file": "characters/coveralls.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
+  },
+  "drysuit": {
+   "file": "characters/drysuit.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck"
+   ]
+  },
+  "gloves_nitrile": {
+   "file": "characters/gloves_nitrile.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "gloves_meg": {
+   "file": "characters/gloves_meg.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "sneakers": {
+   "file": "characters/sneakers.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "boots_meg": {
+   "file": "characters/boots_meg.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "headlamp": {
+   "file": "characters/headlamp.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "beanie": {
+   "file": "characters/beanie.glb",
+   "slot": "headwear",
+   "hides": []
+  }
+ },
+ "bodies": {
+  "a": "characters/human_a.glb",
+  "b": "characters/human_b.glb"
+ },
+ "anims": "characters/anims.glb",
+ "regions": [
+  "head",
+  "hair",
+  "neck",
+  "torso",
+  "upperarms",
+  "forearms",
+  "hands",
+  "hips",
+  "thighs",
+  "shins",
+  "feet"
+ ],
+ "clips": {
+  "walk": {
+   "loop": true,
+   "speed": 1.278
+  },
+  "run": {
+   "loop": true,
+   "speed": 2.924
+  },
+  "idle": {
+   "loop": true
+  },
+  "walk_back": {
+   "loop": true,
+   "speed": 0.565
+  },
+  "crouch_walk": {
+   "loop": true,
+   "speed": 0.916
+  },
+  "downed_crawl": {
+   "loop": true,
+   "speed": 0.413
+  },
+  "strafe_l": {
+   "loop": true,
+   "speed": 0.744,
+   "dir": "x"
+  },
+  "strafe_r": {
+   "loop": true,
+   "speed": 0.744,
+   "dir": "x"
+  },
+  "carry_idle": {
+   "loop": true
+  },
+  "carry_walk": {
+   "loop": true,
+   "speed": 1.278
+  },
+  "idle_look": {
+   "loop": true
+  },
+  "crouch_idle": {
+   "loop": true
+  },
+  "hide_idle": {
+   "loop": true
+  },
+  "talk": {
+   "loop": true
+  },
+  "swing_1h": {
+   "loop": false
+  },
+  "swing_2h": {
+   "loop": false
+  },
+  "thrust": {
+   "loop": false
+  },
+  "throw": {
+   "loop": false
+  },
+  "aim_gun": {
+   "loop": true
+  },
+  "fire_gun": {
+   "loop": false
+  },
+  "reload": {
+   "loop": false
+  },
+  "drink": {
+   "loop": false
+  },
+  "use_item": {
+   "loop": true
+  },
+  "pick_up": {
+   "loop": false
+  },
+  "search": {
+   "loop": true
+  },
+  "camera_hold": {
+   "loop": true
+  },
+  "video_hold": {
+   "loop": true
+  },
+  "show_id": {
+   "loop": true
+  },
+  "revive": {
+   "loop": true
+  },
+  "flinch": {
+   "loop": false
+  },
+  "downed_idle": {
+   "loop": true
+  },
+  "get_up": {
+   "loop": false
+  },
+  "death": {
+   "loop": false
+  },
+  "fp_idle": {
+   "loop": true
+  },
+  "fp_walk": {
+   "loop": true,
+   "speed": 1.278
+  },
+  "fp_run": {
+   "loop": true,
+   "speed": 2.924
+  },
+  "fp_swing_1h": {
+   "loop": false
+  },
+  "fp_swing_2h": {
+   "loop": false
+  },
+  "fp_thrust": {
+   "loop": false
+  },
+  "fp_throw": {
+   "loop": false
+  },
+  "fp_aim": {
+   "loop": true
+  },
+  "fp_fire": {
+   "loop": false
+  },
+  "fp_reload": {
+   "loop": false
+  },
+  "fp_drink": {
+   "loop": false
+  },
+  "fp_eat": {
+   "loop": false
+  },
+  "fp_camera_raise": {
+   "loop": false
+  },
+  "fp_camera_hold": {
+   "loop": true
+  },
+  "fp_light": {
+   "loop": true
+  },
+  "fp_use": {
+   "loop": true
+  },
+  "fp_equip": {
+   "loop": false
+  },
+  "fp_carry": {
+   "loop": true
+  }
+ },
+ "height": 1.78,
+ "eye": [
+  0.0,
+  1.6695,
+  0.1649
+ ],
+ "joints": [
+  "root",
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "shoulder_l",
+  "upperarm_l",
+  "forearm_l",
+  "hand_l",
+  "thumb1_l",
+  "thumb2_l",
+  "index1_l",
+  "index2_l",
+  "fingers1_l",
+  "fingers2_l",
+  "shoulder_r",
+  "upperarm_r",
+  "forearm_r",
+  "hand_r",
+  "thumb1_r",
+  "thumb2_r",
+  "index1_r",
+  "index2_r",
+  "fingers1_r",
+  "fingers2_r",
+  "thigh_l",
+  "shin_l",
+  "foot_l",
+  "toe_l",
+  "thigh_r",
+  "shin_r",
+  "foot_r",
+  "toe_r",
+  "attach_hand_r",
+  "attach_hand_l",
+  "attach_back",
+  "attach_head",
+  "attach_chest",
+  "attach_hip_l",
+  "attach_hip_r"
+ ],
+ "morphs": {
+  "b": "wear geometry is fitted to body a; morph target 0 ('b') refits it to body b"
+ },
+ "portrait": {
+  "pose": "idle",
+  "yaw": 0.42,
+  "fov": 24,
+  "target": [
+   0,
+   0.93,
+   0
+  ],
+  "distance": 4.6,
+  "head": {
+   "target": [
+    0,
+    1.66,
+    0.06
+   ],
+   "distance": 1.35,
+   "yaw": 0.5
+  },
+  "torso": {
+   "target": [
+    0,
+    1.28,
+    0
+   ],
+   "distance": 2.3
+  },
+  "feet": {
+   "target": [
+    0,
+    0.18,
+    0.05
+   ],
+   "distance": 1.7
+  },
+  "key": {
+   "from": [
+    -1.8,
+    2.9,
+    2.4
+   ],
+   "color": "#ffe6c4",
+   "intensity": 1.0
+  },
+  "rim": {
+   "from": [
+    1.4,
+    2.6,
+    -2.4
+   ],
+   "color": "#c4d8e8",
+   "intensity": 0.7
+  },
+  "fill": {
+   "from": [
+    2.6,
+    1.6,
+    1.4
+   ],
+   "color": "#a8b4c0",
+   "intensity": 0.2
+  }
+ }
+}

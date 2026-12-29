@@ -11,5 +11,5 @@ PROPS = {
 }
 PARTS = ['barrel_stove', 'bench_vice_01', 'old_gas_mask']
 ITEMS = {'crowbar': 'crowbar_01', 'pipe_wrench': 'pipe_wrench', 'fire_axe': 'wooden_axe', 'extinguisher': 'korean_fire_extinguisher_01', 'flashlight': 'small_plastic_torch', 'jug': 'plastic_bottle_gallon', 'fuel_can': 'metal_jerrycan', 'bat': 'baseball_bat',
- 'hammer': 'cross_pein_hammer', 'knife': 'fish_knife', 'cleaver': 'machete', 'pan': 'brass_pan_01', 'welding_torch': 'propane_torch_02', 'lantern': 'Lantern_01', 'apple': 'food_apple_01', 'potato': 'sweet_potato', 'circuit': 'circuit_board', 'wall_clock': 'wall_clock', 'duck': 'rubber_duck_toy',
- 'tape': 'medical_tape', 'search_lamp': 'pastic_torch_6v', 'notebook': 'binder_notebook'}
+ 'hammer': 'cross_pein_hammer', 'knife': 'fish_knife', 'cleaver': 'machete', 'pan': 'brass_pan_01', 'lantern': 'Lantern_01', 'apple': 'food_apple_01', 'potato': 'sweet_potato', 'circuit': 'circuit_board', 'duck': 'rubber_duck_toy',
+ 'search_lamp': 'pastic_torch_6v', 'notebook': 'binder_notebook'}

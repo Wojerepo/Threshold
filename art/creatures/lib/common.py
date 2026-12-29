@@ -19,6 +19,18 @@ def segw(m, sk, bones, fall=0.05):
     D = np.stack(D, 1); w = np.exp(-(D-D.min(1, keepdims=True))/fall); w[w < .02] = 0; w /= w.sum(1, keepdims=True); W = np.zeros((len(m.v), sk.n))
     for i, (n, _, _) in enumerate(bones): W[:, sk.ix(n)] += w[:, i]
     m.a['w'] = W; return m
+def rests(*ms):
+    for m in ms: m.a['rest'] = m.v.copy()
+def follow(hi, lo, it=2):
+    """move the game mesh onto the sculpted form"""
+    s = M(hi.v.copy(), hi.f).smooth(it); _, i = cKDTree(hi.v).query(lo.v); lo.v = s.v[i]*.6+lo.v*.4; return lo
+def fine(m, n=2, lim=420000):
+    """subdivide up to n times while the result stays affordable"""
+    while n and ntris(m)*3 < lim: m = midpoint(m); n -= 1
+    return m.copy()
+def midpoint(m):
+    """1-to-4 triangle split with a light smooth; far cheaper than Catmull-Clark on marching-cubes output"""
+    t = m.tris(); nv = len(m.v); e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); u, i = np.unique(e[:, 0]*nv+e[:, 1], return_inverse=True); a, b = u//nv, u % nv; i = i.reshape(3, -1)+nv; f = np.concatenate([np.stack([t[:, 0], i[0], i[2]], 1), np.stack([i[0], t[:, 1], i[1]], 1), np.stack([i[2], i[1], t[:, 2]], 1), i.T]); h = lambda x: np.concatenate([x, (x[a]+x[b])/2]); return M(h(m.v), f, None, {k: h(x) for k, x in m.a.items()}).smooth(2)
 def paint(m, base, var=(), rough=0.6, rvar=0.08, seed=0, mottle=0.18):
     """base colour plus patches [(colour, freq, lo, hi, strength)] from noise, stored linear in Col / Rgh"""
     v = m.a.get('rest', m.v); c = np.tile(lin(base), (len(v), 1)); n = fbm(v, 9, 5, seed); c *= (1+mottle*2*n)[:, None]
@@ -72,7 +84,7 @@ def cards(roots, normals, flow, length, width, seg=3, rs=None, lift=.25, droop=.
         d = norm(flow[i]+normals[i]*lift+rs.normal(0, spread, 3)); sd = np.cross(normals[i], d); sd = sd/max(np.linalg.norm(sd), 1e-6); p = roots[i]-normals[i]*.004; L = length[i]*rs.uniform(.7, 1.15); c = rs.randint(0, 4); b = len(V)
         for k in range(seg+1):
             t = k/seg; V += [p-sd*width[i]*(.5-.12*t), p+sd*width[i]*(.5-.12*t)]; d = norm(d+np.array([0, -droop/seg, 0])-normals[i]*lift*.5/seg); p = p+d*L/seg
-        for k in range(seg): F.append([b+2*k, b+2*k+1, b+2*k+3, b+2*k+2]); u0, u1 = c/4, (c+1)/4; U.append([[u0, 1-k/seg], [u1, 1-k/seg], [u1, 1-(k+1)/seg], [u0, 1-(k+1)/seg]])
+        for k in range(seg): F.append([b+2*k, b+2*k+2, b+2*k+3, b+2*k+1]); u0, u1 = c/4, (c+1)/4; U.append([[u0, 1-k/seg], [u0, 1-(k+1)/seg], [u1, 1-(k+1)/seg], [u1, 1-k/seg]])
     return M(V, F, U)
 def scatter(m, w, n, seed=0):
     """n random surface samples with per-vertex density w -> points, normals"""
@@ -81,20 +93,23 @@ def scatter(m, w, n, seed=0):
 # ---------- humanoid clips
 def feet(sk): return {f'{a}_{s}': [(0, -sk.pos[sk.ix(f'{a}_{s}')][1], 0)] for a in ('foot', 'toe') for s in 'lr'}
 def mc(sk, name, a=0, b=None, **k): return retarget(sk, name, a, b, **k)
-def biped(sk, idle=('77_02', 0, 6), walk=('91_27',), run=('09_01',), pose=None, walk_sec=None, run_sec=None, holds=(), vmin=.3, attack='swipe', gains=None, lag=.05):
+def biped(sk, idle=('77_02', 0, 6), walk=('91_27',), run=('09_01',), pose=None, walk_sec=None, run_sec=None, holds=(), vmin=.3, attack='swipe', gains=None, lag=.05, pron=60, level=.85):
     """the six standard clips. pose: {joint: (x,y,z) degrees} posture applied everywhere"""
     FE = feet(sk); P = {}; pose = pose or {}
     def finish_(c, flight=False):
+        for s, g in (('l', -1), ('r', 1)): c.add(f'forearm_{s}', 0, g*pron*.5, 0); c.add(f'hand_{s}', 0, g*pron*.5, 0)
+        f = c.fk()[0][:, sk.ix('head'), :, 2].mean(0); up = -np.degrees(np.arctan2(-f[1], np.hypot(f[0], f[2])))*level; c.add('neck', up*.45); c.add('head', up*.55)  # mocap subjects watch the floor; these watch you
         for j, o in pose.items():
             if j in sk.names: c.add(j, *o)
         for j, g in (gains or {}).items(): c.gain(j, g)
         return c.ground(FE, flight=flight)
     i = loopify(mc(sk, *idle), 3, 5, 14, vmin=-1, still=0); i.p[:, [0, 2]] -= i.p[:, [0, 2]].mean(0); br = np.sin(2*np.pi*i.u*max(1, round(i.T/i.fps/2.4))); i.add('chest', -2.2*br); i.add('neck', 1.5*br); P['idle'] = finish_(i)
-    w = loopify(mc(sk, *walk), .9, 2.6, 6, vmin=vmin)
+    w = loopify(mc(sk, *walk), .95, 2.6, 6, vmin=vmin, still=.035)
     if walk_sec: w = w.retime(walk_sec)
     if holds: w = w.warp(holds)
     w.delay('head', lag); w.delay('neck', lag*.6); P['move'] = finish_(w); w.stride(FE)
-    r = loopify(mc(sk, *run), .5, 1.1, 4, vmin=1.0, sway=.4)
+    sprint = run[0][:2] in ('09', '35'); r = loopify(mc(sk, *run), *((.5, 1.1, 4) if sprint else (.9, 1.9, 6)), vmin=1.0 if sprint else vmin, still=.02 if sprint else .035, sway=.4)
+    if not sprint and not run_sec: r = r.retime(r.T/r.fps*.68)
     if run_sec: r = r.retime(run_sec)
     r.delay('head', lag*.7); P['hunt'] = finish_(r, True); r.stride(FE)
     b = P['idle']; a = Clip(sk, 1, False); a.l = np.repeat(b.l[:1], 30, 0); a.p = np.repeat(b.p[:1], 30, 0)
@@ -133,7 +148,10 @@ def clipinfo(clips): return {n: dict({'loop': bool(c.loop), 'sec': round((c.T-(0
 def finish(name, low, high, mats, sk, clips, entities, res=1024, hair=None, hair_tex=None, double=False, emit=False, estrength=1.0, q=(84, 86, 78), density=None, smart=None, cage=.012, ray=.035, uv=True, extra=None, hair_cut=.35, hair_rough=.75, alpha=None, blend=False, **info):
     """unwrap, bake, write, register. entities: {id: extra manifest fields}"""
     if uv: low = unwrap(low, smart, density=density)
-    T = bake(low, high, mats, res, cage, ray, emit=emit, name=name); np.savez_compressed(f'{WORK}/tmp/{name}_tex.npz', **{k: v.astype(np.float16) for k, v in T.items()})
+    tz = f'{WORK}/tmp/{name}_tex.npz'
+    if os.environ.get('REUSE') and os.path.exists(tz): T = {k: v.astype(np.float32) for k, v in np.load(tz).items()}  # animation-only rebuild
+    else: T = bake(low, high, mats, res, cage, ray, emit=emit, name=name)
+    np.savez_compressed(f'{WORK}/tmp/{name}_tex.npz', **{k: v.astype(np.float16) for k, v in T.items()})
     g = GLB(name); col = T['col']
     if alpha is not None: col = np.concatenate([col, alpha(low, res, T)[..., None]], -1)
     m = g.material(name, col, T['nrm']*.5+.5 if T['nrm'].min() < -.2 else T['nrm'], T['orm'], T.get('emit'), efac=(1, 1, 1), estrength=estrength if emit else None, double=double, cutoff=.4 if alpha is not None and not blend else None, blend=blend, q=q); g.skeleton(sk, clips); g.mesh(name, low, low.a['w'], m)

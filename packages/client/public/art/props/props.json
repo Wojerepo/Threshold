@@ -1,0 +1,198 @@
+{
+ "air_scrubber": [
+  "air_scrubber.glb"
+ ],
+ "ammo_crate": [
+  "ammo_crate.glb"
+ ],
+ "armchair": [
+  "armchair_a.glb",
+  "armchair_b.glb"
+ ],
+ "barrel": [
+  "barrel_a.glb",
+  "barrel_b.glb"
+ ],
+ "battery_bank": [
+  "battery_bank.glb"
+ ],
+ "bench": [
+  "bench.glb"
+ ],
+ "bookshelf": [
+  "bookshelf.glb"
+ ],
+ "boulder": [
+  "boulder.glb"
+ ],
+ "build_floor_metal": [
+  "build_floor_metal.glb"
+ ],
+ "build_floor_tile": [
+  "build_floor_tile.glb"
+ ],
+ "build_floor_wood": [
+  "build_floor_wood.glb"
+ ],
+ "build_pillar": [
+  "build_pillar.glb"
+ ],
+ "build_wall": [
+  "build_wall.glb"
+ ],
+ "build_wall_door": [
+  "build_wall_door.glb"
+ ],
+ "build_wall_mesh": [
+  "build_wall_mesh.glb"
+ ],
+ "build_wall_sandbag": [
+  "build_wall_sandbag.glb"
+ ],
+ "build_wall_window": [
+  "build_wall_window.glb"
+ ],
+ "bunk_bed": [
+  "bunk_bed.glb"
+ ],
+ "car": [
+  "car_b.glb"
+ ],
+ "cardboard_boxes": [
+  "cardboard_boxes.glb"
+ ],
+ "ceiling_lamp": [
+  "ceiling_lamp.glb"
+ ],
+ "chair": [
+  "chair_a.glb",
+  "chair_b.glb"
+ ],
+ "couch": [
+  "couch_a.glb",
+  "couch_b.glb"
+ ],
+ "dead_tree": [
+  "dead_tree.glb"
+ ],
+ "desk": [
+  "desk.glb"
+ ],
+ "desk_lamp": [
+  "desk_lamp.glb"
+ ],
+ "distillery": [
+  "distillery.glb"
+ ],
+ "dresser": [
+  "dresser_a.glb",
+  "dresser_b.glb"
+ ],
+ "electronics_bench": [
+  "electronics_bench.glb"
+ ],
+ "extinguisher": [
+  "extinguisher.glb"
+ ],
+ "fix_archive": [
+  "fix_archive.glb"
+ ],
+ "fix_selector": [
+  "fix_selector.glb"
+ ],
+ "fix_stash": [
+  "fix_stash.glb"
+ ],
+ "fix_terminal": [
+  "fix_terminal.glb"
+ ],
+ "float_ring": [
+  "float_ring.glb"
+ ],
+ "footlocker": [
+  "footlocker.glb"
+ ],
+ "gear_stand": [
+  "gear_stand.glb"
+ ],
+ "generator": [
+  "generator.glb"
+ ],
+ "generator_large": [
+  "generator_large.glb"
+ ],
+ "gun_rack": [
+  "gun_rack.glb"
+ ],
+ "kitchen_unit": [
+  "kitchen_unit.glb"
+ ],
+ "map_board": [
+  "map_board.glb"
+ ],
+ "medical_cabinet": [
+  "medical_cabinet.glb"
+ ],
+ "nightstand": [
+  "nightstand.glb"
+ ],
+ "plant": [
+  "plant.glb"
+ ],
+ "radio_set": [
+  "radio_set.glb"
+ ],
+ "radio_station": [
+  "radio_station.glb"
+ ],
+ "rock": [
+  "rock_a.glb",
+  "rock_b.glb"
+ ],
+ "round_table": [
+  "round_table.glb"
+ ],
+ "shelf": [
+  "shelf_a.glb",
+  "shelf_b.glb"
+ ],
+ "shower": [
+  "shower.glb"
+ ],
+ "stove": [
+  "stove.glb"
+ ],
+ "street_lamp": [
+  "street_lamp.glb"
+ ],
+ "string_lights": [
+  "string_lights.glb"
+ ],
+ "suitcase": [
+  "suitcase.glb"
+ ],
+ "tarp_partition": [
+  "tarp_partition.glb"
+ ],
+ "toolbox": [
+  "toolbox.glb"
+ ],
+ "trash_can": [
+  "trash_can.glb"
+ ],
+ "tv": [
+  "tv.glb"
+ ],
+ "wall_lamp": [
+  "wall_lamp.glb"
+ ],
+ "water_tank": [
+  "water_tank.glb"
+ ],
+ "wood_stove": [
+  "wood_stove.glb"
+ ],
+ "workbench_heavy": [
+  "workbench_heavy.glb"
+ ]
+}

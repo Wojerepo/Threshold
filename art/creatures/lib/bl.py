@@ -73,12 +73,12 @@ def unwrap(m, smart=None, margin=0.004, density=None, angle=66):
         u = o.data.uv_layers[0].uv; a = np.empty(len(u)*2, np.float32); u.foreach_get('vector', a); a = a.reshape(-1, 2); ct = np.empty(len(o.data.polygons), np.int32); o.data.polygons.foreach_get('loop_total', ct); a *= np.repeat(density, ct)[:, None]; u.foreach_set('vector', a.ravel())
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=margin, shape_method='CONCAVE' if len(m.f) < 1 else 'AABB'); bpy.ops.object.mode_set(mode='OBJECT')
     r = from_obj(o, False); drop(o); r.mat = m.mat.copy(); return r
-def drape(cloth, body, frames=60, mass=0.3, pin=None, stiff=15, bend=0.5, thick=0.006, gravity=1.0, shrink=0.0, self_col=True, quality=6, wind=None, press=0.0):
+def drape(cloth, body, frames=60, mass=0.3, pin=None, stiff=15, bend=0.5, thick=0.006, gravity=1.0, shrink=0.0, self_col=False, quality=5, wind=None, press=0.0):
     """Cloth simulation of `cloth` over static `body`. pin: per-vertex 0..1"""
     s = bpy.context.scene; b = to_obj(body, 'b'); c = b.modifiers.new('c', 'COLLISION'); b.collision.thickness_outer = thick; b.collision.cloth_friction = 12
     o = to_obj(cloth, 'c'); x = o.modifiers.new('cl', 'CLOTH'); t = x.settings; t.quality = quality; t.mass = mass; t.tension_stiffness = t.compression_stiffness = stiff; t.shear_stiffness = stiff*.4; t.bending_stiffness = bend; t.air_damping = 1.5; t.shrink_min = shrink; t.tension_damping = t.compression_damping = 8
     if press: t.use_pressure = True; t.uniform_pressure_force = press
-    x.collision_settings.distance_min = thick; x.collision_settings.use_self_collision = self_col; x.collision_settings.self_distance_min = thick*.7; x.collision_settings.collision_quality = 3; t.effector_weights.gravity = gravity
+    x.collision_settings.distance_min = thick; x.collision_settings.use_self_collision = self_col; x.collision_settings.self_distance_min = thick*.7; x.collision_settings.collision_quality = 2; t.effector_weights.gravity = gravity
     if pin is not None:
         g = o.vertex_groups.new(name='p'); q = np.round(np.clip(pin, 0, 1)*20).astype(int)
         for k in range(1, 21):

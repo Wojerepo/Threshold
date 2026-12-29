@@ -1,0 +1,32 @@
+"""props.json, items.json, SOURCES.md from what is on disk."""
+import os, re, json, glob, subprocess
+import ph_models as P
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(HERE + '/../..'); ART = ROOT + '/packages/client/public/art'
+have = lambda d: sorted(os.path.basename(f) for f in glob.glob(f'{ART}/{d}/*.glb'))
+props = {}
+for f in have('props'):
+    k = f[:-4]; base = re.sub(r'_[abc]$', '', k); props.setdefault(base, []).append(f)
+def put(p, o): open(p + '.tmp', 'w').write(json.dumps(o, indent=1)); os.replace(p + '.tmp', p)
+MAP = [  # first match wins: regex on the item id -> model
+ (r'canned_(tuna|meat)|royal_ration', 'tin_low'), (r'canned_|peanut_butter', 'tin_can'), (r'soda|energy', 'drink_can'), (r'food\.(crackers|cereal|rice$|frozen_dinner|milk)|juice', 'carton_food'), (r'chips|candy|trail|granola|jerky|instant|\.mre|seeds|silk|salt$|bread|sandwich|cheese', 'pouch_food'),
+ (r'food\.(apple|anomalous_fruit)', 'apple'), (r'potato|eggs|mushroom$|raw_|greens|spider_leg|thing_flesh', 'potato'), (r'item\.food', 'meal'), (r'water\.jug', 'jug'), (r'coffee|mug', 'drink_can'), (r'minibar|almond|cashew', 'glass_bottle'), (r'tabs', 'carton_small'), (r'item\.water|empty_bottle', 'water_bottle'), (r'fuel_bottle', 'glass_bottle'),
+ (r'first_aid$', 'first_aid'), (r'bandage|tourniquet|splint|component\.(cloth|tape)', 'cloth_roll'), (r'adrenaline', 'battery'), (r'salve|jelly|glass$|sample|lens', 'jar'), (r'item\.medical', 'carton_small'), (r'power\.battery', 'battery'), (r'fuel_can', 'fuel_can'), (r'fuel_cell|motor|filter|generator_part', 'fuel_cell'),
+ (r'tool\.flashlight', 'flashlight'), (r'lantern', 'lantern'), (r'meg_lamp', 'search_lamp'), (r'crowbar', 'crowbar'), (r'tool\.camera', 'stills_camera'), (r'video_camera', 'camcorder'), (r'tool\.scanner', 'scanner'), (r'tool\.film', 'film_roll'), (r'tool\.beacon|tech\.relay|noisemaker', 'anchor_beacon'), (r'repair_kit', 'first_aid'), (r'portable_stove', 'welding_torch'), (r'portable_purifier', 'fuel_cell'),
+ (r'box_cutter', 'box_cutter'), (r'letter_opener|kitchen_knife|null_blade|cutlery|hotel_silver', 'knife'), (r'cleaver', 'cleaver'), (r'frying_pan', 'pan'), (r'pipe_wrench|stapler', 'pipe_wrench'), (r'weapon\.extinguisher|spray$', 'extinguisher'), (r'fire_axe', 'fire_axe'), (r'pool_|net_pole|spear', 'pole'), (r'chain', 'cable_coil'), (r'baton', 'baton'), (r'welding_torch', 'welding_torch'), (r'hammer|ice_axe', 'hammer'), (r'weapon\.bat', 'bat'), (r'nail_gun$', 'nail_gun'), (r'weapon\.pistol', 'pistol'), (r'weapon\.kalthoff', 'long_gun'), (r'chlorine', 'fuel_cell'), (r'glitched_pipe', 'crowbar'),
+ (r'item\.ammo', 'carton_ammo'), (r'scrap|fasteners|wood$|minerals|shard|trophy|jewelry|license', 'scrap'), (r'wiring|item\.cable', 'cable_coil'), (r'electronics|circuit', 'circuit'), (r'tech\.radio', 'handheld_radio'), (r'fire_salt|greek_fire|snow_globe', 'jar'), (r'party_cake', 'meal'), (r'wall_clock', 'wall_clock'), (r'pool_toy|junk\.toy|desk_toy', 'duck'), (r'field_notes|wallet', 'notebook'), (r'vhs', 'vhs_tape'), (r'paperclips|keycard', 'carton_small'), (r'gold_watch|item\.key', 'key'), (r'research|blueprint|newspaper', 'document')]
+FWD = {'flashlight', 'search_lamp', 'stills_camera', 'camcorder', 'pistol', 'long_gun', 'nail_gun'}
+ids = json.loads(subprocess.run(['npx', 'tsx', '-e', "import('./packages/content/src/index.ts').then((c:any)=>{const p=c.CONTENT??c.content??Object.values(c).find((v:any)=>v&&v.items);console.log(JSON.stringify(p.items.filter((i:any)=>i.category!=='furniture'&&i.category!=='gear').map((i:any)=>[i.id,i.category])))})"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+I = set(have('items')); items = {}; miss = []; nofile = set()
+for i, cat in ids:
+    m = next((v for r, v in MAP if re.search(r, i)), None)
+    if not m: miss.append(i); continue
+    if m + '.glb' not in I: nofile.add(m); continue
+    items[i] = {'file': f'{m}.glb', 'grip': 'forward' if m in FWD else 'up'}
+if __name__ == '__main__':
+    put(ART + '/props/props.json', props); put(ART + '/items/items.json', items); print(len(props), 'prop kinds,', sum(map(len, props.values())), 'files;', len(items), 'items ->', len({v['file'] for v in items.values()}), 'files; unmapped', miss, 'missing', nofile)
+    mats = json.load(open(HERE + '/material_sources.json')); L = ['# Asset sources', '', 'Everything downloaded is CC0 1.0 (public domain dedication): Poly Haven (https://polyhaven.com/license) and ambientCG (https://docs.ambientcg.com/license/). Everything not listed is our own work, made by the scripts in `art/`.', '', '## Environment materials', '', 'Graded, layered and re-weathered from the scans below by `art/env/materials.py`.', '', '| material | scans |', '|---|---|']
+    url = lambda s: f'[{s[3:]}](https://polyhaven.com/a/{s[3:]})' if s.startswith('ph:') else f'[{s[4:]}](https://ambientcg.com/view?id={s[4:]})'
+    L += [f'| {k} | {", ".join(map(url, dict.fromkeys(v)))} |' for k, v in mats.items()]; L += ['', 'Decals: all drawn by `art/env/decals.py` (own wording and artwork).', '', '## HDRIs (Poly Haven, CC0)', ''] + [f'- {n}: https://polyhaven.com/a/{s}' for n, s in (('office', 'unfinished_office'), ('industrial', 'abandoned_workshop'), ('night', 'cobblestone_street_night'))]
+    L += ['', '## Models from Poly Haven (CC0): simplified, regraded, resized', '', '| file | source |', '|---|---|'] + [f'| props/{k}.glb | https://polyhaven.com/a/{v[0]} |' for k, v in P.PROPS.items() if k + '.glb' in have('props')] + [f'| items/{k}.glb | https://polyhaven.com/a/{v} |' for k, v in P.ITEMS.items() if k + '.glb' in I]
+    L += ['', 'Parts of our own models (`art/env/props_shelter.py`): ' + ', '.join(f'https://polyhaven.com/a/{s}' for s in ('barrel_stove', 'bench_vice_01', 'old_gas_mask', 'cross_pein_hammer', 'pipe_wrench', 'adjustable_wrench', 'rusted_hacksaw', 'circuit_board', 'retro_multimeter')) + '.', '', '## Modelled by us', '', 'All other files in `props/` and `items/` (`art/env/props_hub.py`, `props_shelter.py`, `items_model.py`), textured with the materials above.', '']
+    p = ROOT + '/art/SOURCES.md'; old = open(p).read() if os.path.exists(p) else ''; keep = old.split('<!-- env:end -->', 1)[1] if '<!-- env:end -->' in old else ('\n' + old if old else ''); open(p, 'w').write('<!-- env:begin (generated by art/env/manifests.py) -->\n' + '\n'.join(L) + '<!-- env:end -->\n' + keep.lstrip('\n') if keep.strip() else '<!-- env:begin (generated by art/env/manifests.py) -->\n' + '\n'.join(L) + '<!-- env:end -->\n')

@@ -1,4 +1,340 @@
 {
+ "entity.clump": {
+  "file": "clump.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 4.4
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.4,
+    "speed": 0.8
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6,
+    "speed": 2.2
+   },
+   "attack": {
+    "loop": false,
+    "sec": 1.07,
+    "hit": 0.42
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.5
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.57
+   },
+   "reach": {
+    "loop": false,
+    "sec": 2.17,
+    "hit": 0.9
+   }
+  },
+  "height": 0.9,
+  "reach": 1.8,
+  "focus": [
+   0,
+   0.45,
+   0.2
+  ]
+ },
+ "entity.deathmoth_female": {
+  "file": "deathmoth_female.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 2.4
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.2
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.87,
+    "hit": 0.42
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.2
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.67
+   },
+   "hover": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "land": {
+    "loop": true,
+    "sec": 4.0
+   }
+  },
+  "height": 1.4,
+  "focus": [
+   0,
+   1.35,
+   0.1
+  ],
+  "centre": [
+   0,
+   1.215,
+   0
+  ],
+  "eyes": [
+   [
+    0.058,
+    1.38,
+    0.27
+   ],
+   [
+    -0.058,
+    1.38,
+    0.27
+   ]
+  ],
+  "eyeJoint": "head",
+  "hoverHeight": 1.35,
+  "flies": true,
+  "hingeJoint": "body"
+ },
+ "entity.deathmoth_male": {
+  "file": "deathmoth_male.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 2.4
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.2
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.87,
+    "hit": 0.42
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.2
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.67
+   },
+   "hover": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "land": {
+    "loop": true,
+    "sec": 4.0
+   }
+  },
+  "height": 0.8,
+  "focus": [
+   0,
+   1.35,
+   0.1
+  ],
+  "centre": [
+   0,
+   1.215,
+   0
+  ],
+  "eyes": [
+   [
+    0.03,
+    1.366,
+    0.14
+   ],
+   [
+    -0.03,
+    1.366,
+    0.14
+   ]
+  ],
+  "eyeJoint": "head",
+  "hoverHeight": 1.35,
+  "flies": true,
+  "hingeJoint": "body"
+ },
+ "entity.duller": {
+  "file": "duller.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.57
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.43,
+    "speed": 1.07
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 1.27,
+    "speed": 0.92
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.034,
+    1.818,
+    0.173
+   ],
+   [
+    -0.034,
+    1.818,
+    0.173
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.008,
+   1.783,
+   0.329
+  ],
+  "height": 1.99
+ },
+ "entity.faceling": {
+  "file": "faceling.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.57
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.87,
+    "speed": 0.57
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6,
+    "speed": 0.71
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.03,
+    1.67,
+    0.133
+   ],
+   [
+    -0.03,
+    1.67,
+    0.133
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.005,
+   1.662,
+   0.213
+  ],
+  "height": 1.78
+ },
+ "entity.faceling_hostile": {
+  "file": "faceling_hostile.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.57
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.93,
+    "speed": 0.46
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.73,
+    "speed": 3.44
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.03,
+    1.663,
+    0.126
+   ],
+   [
+    -0.03,
+    1.663,
+    0.126
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.007,
+   1.612,
+   0.29
+  ],
+  "height": 1.78,
+  "attach": {
+   "knife": "hand_r"
+  }
+ },
  "entity.hound": {
   "file": "hound.glb",
   "forward": "+z",
@@ -52,5 +388,586 @@
   "states": {
    "watched": "stare"
   }
+ },
+ "entity.mangled": {
+  "file": "mangled.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.5
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.4,
+    "speed": 0.54
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.93,
+    "speed": 1.44
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    -0.122,
+    1.749,
+    0.174
+   ],
+   [
+    -0.16,
+    1.695,
+    0.178
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   -0.047,
+   1.696,
+   0.322
+  ],
+  "height": 1.82
+ },
+ "entity.mortisdoptera": {
+  "file": "mortis_moth.glb",
+  "forward": "+z",
+  "clips": {
+   "fly": {
+    "loop": true,
+    "sec": 0.2
+   }
+  },
+  "height": 1.8,
+  "swarm": {
+   "count": 110,
+   "scale": [
+    0.7,
+    1.5
+   ],
+   "radius": 0.85,
+   "centre": [
+    0,
+    1.1,
+    0
+   ],
+   "heightRange": [
+    0.15,
+    1.95
+   ],
+   "speed": [
+    1.2,
+    3.0
+   ],
+   "hunt": {
+    "radius": 0.55,
+    "speed": [
+     3,
+     5.5
+    ]
+   },
+   "wing": {
+    "joints": [
+     "wing_l",
+     "wing_r"
+    ],
+    "hinge": [
+     0.006,
+     0.004,
+     0
+    ],
+    "axis": "z",
+    "degrees": 58,
+    "hz": [
+     9,
+     15
+    ]
+   },
+   "stunned": "scatter to radius 1.6 and sink",
+   "die": "fall to y 0 with wings still"
+  }
+ },
+ "entity.neighborhood_watch": {
+  "file": "neighborhood_watch.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 5.0
+   },
+   "move": {
+    "loop": true,
+    "sec": 2.4,
+    "speed": 1.4
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.9,
+    "speed": 4.6
+   },
+   "attack": {
+    "loop": false,
+    "sec": 1.57,
+    "hit": 0.62
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 2.47
+   },
+   "look": {
+    "loop": true,
+    "sec": 3.0
+   }
+  },
+  "height": 4.2,
+  "eyes": [
+   [
+    0.0,
+    2.75,
+    0.74
+   ]
+  ],
+  "eyeJoint": "eye",
+  "focus": [
+   0.0,
+   2.75,
+   0.0
+  ],
+  "light": {
+   "joint": "eye",
+   "at": [
+    0.0,
+    2.75,
+    0.84
+   ],
+   "color": "#cfd6c4",
+   "intensity": 0.4,
+   "range": 6
+  }
+ },
+ "entity.observer": {
+  "file": "observer.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.53
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.73,
+    "speed": 1.02
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 1.27,
+    "speed": 1.17
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   },
+   "turn": {
+    "loop": false,
+    "sec": 2.37
+   },
+   "away": {
+    "loop": true,
+    "sec": 3.53
+   }
+  },
+  "eyes": [
+   [
+    0.045,
+    2.469,
+    0.251
+   ],
+   [
+    -0.045,
+    2.469,
+    0.251
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.015,
+   2.381,
+   0.398
+  ],
+  "height": 2.64,
+  "states": {
+   "unaware": "away",
+   "noticed": "turn"
+  }
+ },
+ "entity.partygoer": {
+  "file": "partygoer.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.57
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.33,
+    "speed": 1.03
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.77,
+    "speed": 3.84
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.04,
+    1.972,
+    0.156
+   ],
+   [
+    -0.04,
+    1.972,
+    0.156
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.006,
+   1.95,
+   0.241
+  ],
+  "height": 2.12
+ },
+ "entity.skin_stealer": {
+  "file": "skin_stealer.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.53
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.47,
+    "speed": 0.76
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.73,
+    "speed": 4.02
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.033,
+    2.041,
+    0.188
+   ],
+   [
+    -0.033,
+    2.041,
+    0.188
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.016,
+   1.888,
+   0.511
+  ],
+  "height": 2.16,
+  "revealed": true
+ },
+ "entity.smiler": {
+  "file": "smiler.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.57
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.6,
+    "speed": 0.52
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6,
+    "speed": 0.78
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.035,
+    1.802,
+    0.143
+   ],
+   [
+    -0.035,
+    1.802,
+    0.143
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.016,
+   1.663,
+   0.471
+  ],
+  "height": 1.93,
+  "light": {
+   "joint": "head",
+   "at": [
+    0.0,
+    1.778,
+    0.242
+   ],
+   "color": "#e9ecdf",
+   "intensity": 0.5,
+   "range": 2.2
+  }
+ },
+ "entity.stalker": {
+  "file": "stalker.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 3.53
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.6,
+    "speed": 0.62
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.6,
+    "speed": 0.93
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.97,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.77
+   }
+  },
+  "eyes": [
+   [
+    0.037,
+    2.26,
+    0.217
+   ],
+   [
+    -0.037,
+    2.26,
+    0.217
+   ]
+  ],
+  "eyeJoint": "head",
+  "focus": [
+   0.025,
+   1.879,
+   0.752
+  ],
+  "height": 2.41
+ },
+ "entity.the_thing_on_level_7": {
+  "file": "the_thing_on_level_7.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 6.0
+   },
+   "move": {
+    "loop": true,
+    "sec": 3.4,
+    "speed": 2.4
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 2.0,
+    "speed": 3.6
+   },
+   "attack": {
+    "loop": false,
+    "sec": 1.77,
+    "hit": 1.0
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 3.97
+   },
+   "lure": {
+    "loop": true,
+    "sec": 5.0
+   }
+  },
+  "height": 4.0,
+  "length": 15.5,
+  "light": {
+   "joint": "lure2",
+   "at": [
+    0.1,
+    3.35,
+    4.97
+   ],
+   "color": "#a8d8b4",
+   "intensity": 1.6,
+   "range": 9
+  },
+  "focus": [
+   0,
+   1.8,
+   3.2
+  ],
+  "centre": [
+   0,
+   1.8,
+   -2
+  ],
+  "eyes": [
+   [
+    0.86,
+    2.56,
+    3.2
+   ],
+   [
+    -0.86,
+    2.56,
+    3.2
+   ]
+  ],
+  "eyeJoint": "head"
+ },
+ "entity.troglosidae": {
+  "file": "troglosidae.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 4.0
+   },
+   "move": {
+    "loop": true,
+    "sec": 1.2,
+    "speed": 0.9
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.4,
+    "speed": 3.9
+   },
+   "attack": {
+    "loop": false,
+    "sec": 1.0,
+    "hit": 0.47
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.4
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.63
+   }
+  },
+  "height": 1.1,
+  "focus": [
+   0,
+   0.5,
+   0.15
+  ],
+  "eyes": [
+   [
+    0.022,
+    0.61,
+    0.28
+   ],
+   [
+    -0.022,
+    0.61,
+    0.28
+   ]
+  ],
+  "eyeJoint": "body"
  }
 }

@@ -6,6 +6,7 @@ import { D, S, T } from './textures.ts';
 import { backpack, buildProp } from './props.ts';
 import { furnitureProp, itemDef } from './room.ts';
 import type { Materials } from './materials.ts';
+import { glb, manifests } from './art.ts';
 import { Rng, hashString, propDef } from '@threshold/shared';
 
 export type Hold = 'melee' | 'long' | 'gun' | 'device' | 'small' | 'lantern';
@@ -99,6 +100,12 @@ export function itemModel(id: string): ItemModel {
 }
 let pack: THREE.BufferGeometry | null = null;
 export function cacheModel(): THREE.BufferGeometry { if (!pack) { const g = new Geo(); g.push(0, 0.1, 0, 0, -1.25); backpack(g, 0x8a7a4a); g.pop(); g.paint(T.fabric, 0x5a6a50).push(0.24, 0.05, 0.1, 0.4).cyl(0, 0, 0, 0.06, 0.06, 0.05, 10).cbox(0.14, 0.1, 0.34, 0.04).pop(); g.paint(T.flat, 0xffd890, { em: 0.7, grime: 0 }).box(-0.05, 0.22, 0.12, 0.03, 0.03, 0.03); pack = g.solid.toGeometry(); } return pack; }
+/** The scanned or modelled file for an item: by id, by slug, or by the closest short name. */
+export function itemFile(id: string): string | null {
+  if (/^furniture\./.test(id)) { const f = manifests.props?.[furnitureProp(id)]; return f?.length ? `props/${f[0]!}` : null; }
+  const m = manifests.items; if (!m) return null; const s = id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
+}
 export function itemMesh(id: string, mats: Materials): THREE.Object3D {
-  const mo = itemModel(id), o = new THREE.Group(); if (mo.solid) o.add(new THREE.Mesh(mo.solid, mats.solid)); if (mo.cut) o.add(new THREE.Mesh(mo.cut, mats.cut)); return o;
+  const o = new THREE.Group(), f = itemFile(id), g = f ? glb(f, 2) : null; if (g) { o.userData.box = g.box; for (const p of g.parts) { const me = new THREE.Mesh(p.geo, mats.textured(p.mat)); me.applyMatrix4(p.matrix); o.add(me); } return o; }
+  const mo = itemModel(id); if (mo.solid) o.add(new THREE.Mesh(mo.solid, mats.solid)); if (mo.cut) o.add(new THREE.Mesh(mo.cut, mats.cut)); return o;
 }

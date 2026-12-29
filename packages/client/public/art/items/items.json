@@ -1,0 +1,806 @@
+{
+ "item.food.canned_beans": {
+  "file": "tin_can.glb",
+  "grip": "up"
+ },
+ "item.food.canned_soup": {
+  "file": "tin_can.glb",
+  "grip": "up"
+ },
+ "item.food.canned_peaches": {
+  "file": "tin_can.glb",
+  "grip": "up"
+ },
+ "item.food.canned_tuna": {
+  "file": "tin_low.glb",
+  "grip": "up"
+ },
+ "item.food.canned_corn": {
+  "file": "tin_can.glb",
+  "grip": "up"
+ },
+ "item.food.canned_meat": {
+  "file": "tin_low.glb",
+  "grip": "up"
+ },
+ "item.food.crackers": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.food.chips": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.candy_bar": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.trail_mix": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.granola_bar": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.jerky": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.cereal": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.food.peanut_butter": {
+  "file": "tin_can.glb",
+  "grip": "up"
+ },
+ "item.food.instant_noodles": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.rice": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.food.mre": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.royal_ration": {
+  "file": "tin_low.glb",
+  "grip": "up"
+ },
+ "item.food.apple": {
+  "file": "apple.glb",
+  "grip": "up"
+ },
+ "item.food.bread": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.sandwich": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.cheese": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.food.milk": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.food.eggs": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.raw_meat": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.raw_fish": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.potato": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.greens": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.frozen_dinner": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.food.mushroom": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.cooked_meat": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.grilled_fish": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.fried_egg": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.baked_potato": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.fried_mushrooms": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.hot_soup": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.noodles": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.rice_bowl": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.hot_dinner": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.omelette": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.stew": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.chowder": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.jelly_toast": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.thing_flesh": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.thing_steak": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.spider_leg": {
+  "file": "potato.glb",
+  "grip": "up"
+ },
+ "item.food.cooked_spider": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.anomalous_fruit": {
+  "file": "apple.glb",
+  "grip": "up"
+ },
+ "item.food.window_pie": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.food.spoiled_mush": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.water.clean_bottle": {
+  "file": "water_bottle.glb",
+  "grip": "up"
+ },
+ "item.water.dirty_bottle": {
+  "file": "water_bottle.glb",
+  "grip": "up"
+ },
+ "item.water.almond": {
+  "file": "glass_bottle.glb",
+  "grip": "up"
+ },
+ "item.food.soda": {
+  "file": "drink_can.glb",
+  "grip": "up"
+ },
+ "item.water.coffee": {
+  "file": "drink_can.glb",
+  "grip": "up"
+ },
+ "item.water.energy_drink": {
+  "file": "drink_can.glb",
+  "grip": "up"
+ },
+ "item.water.juice": {
+  "file": "carton_food.glb",
+  "grip": "up"
+ },
+ "item.water.minibar": {
+  "file": "glass_bottle.glb",
+  "grip": "up"
+ },
+ "item.water.jug": {
+  "file": "jug.glb",
+  "grip": "up"
+ },
+ "item.water.cashew": {
+  "file": "glass_bottle.glb",
+  "grip": "up"
+ },
+ "item.water.purification_tabs": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.bandage": {
+  "file": "cloth_roll.glb",
+  "grip": "up"
+ },
+ "item.medical.first_aid": {
+  "file": "first_aid.glb",
+  "grip": "up"
+ },
+ "item.medical.sedatives": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.antibiotics": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.painkillers": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.tourniquet": {
+  "file": "cloth_roll.glb",
+  "grip": "up"
+ },
+ "item.medical.antacid": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.adrenaline": {
+  "file": "battery.glb",
+  "grip": "up"
+ },
+ "item.medical.vitamins": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.medical.splint": {
+  "file": "cloth_roll.glb",
+  "grip": "up"
+ },
+ "item.medical.jelly_salve": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.power.battery": {
+  "file": "battery.glb",
+  "grip": "up"
+ },
+ "item.power.fuel_can": {
+  "file": "fuel_can.glb",
+  "grip": "up"
+ },
+ "item.power.fuel_bottle": {
+  "file": "glass_bottle.glb",
+  "grip": "up"
+ },
+ "item.power.fuel_cell": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.power.generator_part": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.tool.flashlight": {
+  "file": "flashlight.glb",
+  "grip": "forward"
+ },
+ "item.tool.lantern": {
+  "file": "lantern.glb",
+  "grip": "up"
+ },
+ "item.tool.crowbar": {
+  "file": "crowbar.glb",
+  "grip": "up"
+ },
+ "item.tool.repair_kit": {
+  "file": "first_aid.glb",
+  "grip": "up"
+ },
+ "item.tool.camera": {
+  "file": "stills_camera.glb",
+  "grip": "forward"
+ },
+ "item.tool.video_camera": {
+  "file": "camcorder.glb",
+  "grip": "forward"
+ },
+ "item.tool.scanner": {
+  "file": "scanner.glb",
+  "grip": "up"
+ },
+ "item.tool.film": {
+  "file": "film_roll.glb",
+  "grip": "up"
+ },
+ "item.tool.beacon": {
+  "file": "anchor_beacon.glb",
+  "grip": "up"
+ },
+ "item.tool.portable_stove": {
+  "file": "welding_torch.glb",
+  "grip": "up"
+ },
+ "item.tool.portable_purifier": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.weapon.box_cutter": {
+  "file": "box_cutter.glb",
+  "grip": "up"
+ },
+ "item.weapon.letter_opener": {
+  "file": "knife.glb",
+  "grip": "up"
+ },
+ "item.weapon.stapler": {
+  "file": "pipe_wrench.glb",
+  "grip": "up"
+ },
+ "item.weapon.kitchen_knife": {
+  "file": "knife.glb",
+  "grip": "up"
+ },
+ "item.weapon.cleaver": {
+  "file": "cleaver.glb",
+  "grip": "up"
+ },
+ "item.weapon.frying_pan": {
+  "file": "pan.glb",
+  "grip": "up"
+ },
+ "item.weapon.pipe_wrench": {
+  "file": "pipe_wrench.glb",
+  "grip": "up"
+ },
+ "item.weapon.extinguisher": {
+  "file": "extinguisher.glb",
+  "grip": "up"
+ },
+ "item.weapon.fire_axe": {
+  "file": "fire_axe.glb",
+  "grip": "up"
+ },
+ "item.weapon.pool_pole": {
+  "file": "pole.glb",
+  "grip": "up"
+ },
+ "item.weapon.pool_hook": {
+  "file": "pole.glb",
+  "grip": "up"
+ },
+ "item.weapon.net_pole": {
+  "file": "pole.glb",
+  "grip": "up"
+ },
+ "item.weapon.chain": {
+  "file": "cable_coil.glb",
+  "grip": "up"
+ },
+ "item.weapon.baton": {
+  "file": "baton.glb",
+  "grip": "up"
+ },
+ "item.weapon.welding_torch": {
+  "file": "welding_torch.glb",
+  "grip": "up"
+ },
+ "item.weapon.spear": {
+  "file": "pole.glb",
+  "grip": "up"
+ },
+ "item.weapon.hammer": {
+  "file": "hammer.glb",
+  "grip": "up"
+ },
+ "item.weapon.bat": {
+  "file": "bat.glb",
+  "grip": "up"
+ },
+ "item.weapon.ice_axe": {
+  "file": "hammer.glb",
+  "grip": "up"
+ },
+ "item.weapon.nail_gun": {
+  "file": "nail_gun.glb",
+  "grip": "forward"
+ },
+ "item.weapon.pistol": {
+  "file": "pistol.glb",
+  "grip": "forward"
+ },
+ "item.weapon.kalthoff": {
+  "file": "long_gun.glb",
+  "grip": "forward"
+ },
+ "item.weapon.chlorine": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.weapon.glitched_pipe": {
+  "file": "crowbar.glb",
+  "grip": "up"
+ },
+ "item.weapon.null_blade": {
+  "file": "knife.glb",
+  "grip": "up"
+ },
+ "item.ammo.nails": {
+  "file": "carton_ammo.glb",
+  "grip": "up"
+ },
+ "item.ammo.pistol": {
+  "file": "carton_ammo.glb",
+  "grip": "up"
+ },
+ "item.ammo.kalthoff": {
+  "file": "carton_ammo.glb",
+  "grip": "up"
+ },
+ "item.component.scrap": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.component.wiring": {
+  "file": "cable_coil.glb",
+  "grip": "up"
+ },
+ "item.component.cloth": {
+  "file": "cloth_roll.glb",
+  "grip": "up"
+ },
+ "item.component.glass": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.component.electronics": {
+  "file": "circuit.glb",
+  "grip": "up"
+ },
+ "item.component.jelly": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.component.wood": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.component.fasteners": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.component.tape": {
+  "file": "cloth_roll.glb",
+  "grip": "up"
+ },
+ "item.component.lens": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.component.motor": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.component.filter": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ },
+ "item.component.salt": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.component.silk": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.component.seeds": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.junk.empty_bottle": {
+  "file": "water_bottle.glb",
+  "grip": "up"
+ },
+ "item.junk.mug": {
+  "file": "drink_can.glb",
+  "grip": "up"
+ },
+ "item.junk.desk_toy": {
+  "file": "duck.glb",
+  "grip": "up"
+ },
+ "item.junk.wall_clock": {
+  "file": "wall_clock.glb",
+  "grip": "up"
+ },
+ "item.junk.hotel_silver": {
+  "file": "knife.glb",
+  "grip": "up"
+ },
+ "item.junk.jewelry": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.junk.snow_globe": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.junk.pool_toy": {
+  "file": "pole.glb",
+  "grip": "up"
+ },
+ "item.junk.license_plate": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.junk.circuit_tangle": {
+  "file": "circuit.glb",
+  "grip": "up"
+ },
+ "item.junk.toy": {
+  "file": "duck.glb",
+  "grip": "up"
+ },
+ "item.junk.paperclips": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.junk.old_newspaper": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.junk.keycard": {
+  "file": "carton_small.glb",
+  "grip": "up"
+ },
+ "item.junk.trophy": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.junk.wallet": {
+  "file": "notebook.glb",
+  "grip": "up"
+ },
+ "item.junk.gold_watch": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.junk.cutlery": {
+  "file": "knife.glb",
+  "grip": "up"
+ },
+ "item.junk.minerals": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.cable.short": {
+  "file": "cable_coil.glb",
+  "grip": "up"
+ },
+ "item.cable.extension": {
+  "file": "cable_coil.glb",
+  "grip": "up"
+ },
+ "item.cable.outlet_strip": {
+  "file": "cable_coil.glb",
+  "grip": "up"
+ },
+ "item.research.document_page": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.research.field_notes": {
+  "file": "notebook.glb",
+  "grip": "up"
+ },
+ "item.research.meg_report": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.junk.vhs_tape": {
+  "file": "vhs_tape.glb",
+  "grip": "up"
+ },
+ "item.research.entity_sample": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.research.water_sample": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.research.anomalous_shard": {
+  "file": "scrap.glb",
+  "grip": "up"
+ },
+ "item.tech.spray": {
+  "file": "extinguisher.glb",
+  "grip": "up"
+ },
+ "item.tech.fire_salt": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.tech.greek_fire": {
+  "file": "jar.glb",
+  "grip": "up"
+ },
+ "item.tech.radio": {
+  "file": "handheld_radio.glb",
+  "grip": "up"
+ },
+ "item.tech.relay": {
+  "file": "anchor_beacon.glb",
+  "grip": "up"
+ },
+ "item.tech.party_cake": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.tech.noisemaker": {
+  "file": "anchor_beacon.glb",
+  "grip": "up"
+ },
+ "item.tech.meg_lamp": {
+  "file": "search_lamp.glb",
+  "grip": "forward"
+ },
+ "item.key.level_0": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_1": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_2": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_3": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_5": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_6": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_7": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_8": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_9": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_11": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.key.level_37": {
+  "file": "key.glb",
+  "grip": "up"
+ },
+ "item.blueprint.spray": {
+  "file": "extinguisher.glb",
+  "grip": "up"
+ },
+ "item.blueprint.fire_salt": {
+  "file": "pouch_food.glb",
+  "grip": "up"
+ },
+ "item.blueprint.noisemaker": {
+  "file": "anchor_beacon.glb",
+  "grip": "up"
+ },
+ "item.blueprint.beacon": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.battery_bank": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.purifier_unit": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.hydroponics": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.extension_cord": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.outlet_strip": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.portable_stove": {
+  "file": "welding_torch.glb",
+  "grip": "up"
+ },
+ "item.blueprint.nail_gun_ammo": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.party_cake": {
+  "file": "meal.glb",
+  "grip": "up"
+ },
+ "item.blueprint.backpack_hiker": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.generator": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.refrigeration": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.first_aid": {
+  "file": "first_aid.glb",
+  "grip": "up"
+ },
+ "item.blueprint.optics": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.scanner": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.joinery": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.upholstery": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.blueprint.relay": {
+  "file": "document.glb",
+  "grip": "up"
+ },
+ "item.gear.filter": {
+  "file": "fuel_cell.glb",
+  "grip": "up"
+ }
+}

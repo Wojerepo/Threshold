@@ -8,13 +8,14 @@ import { Geo } from './geo.ts';
 import { POOL_SURFACE, basin, poolDrop, surfaceY } from './pool.ts';
 import { D, S, T, TILE } from './textures.ts';
 import type { Materials } from './materials.ts';
-import { glb, manifests, type Glb } from './art.ts';
+import { decal, glb, manifests, type Glb } from './art.ts';
 import { MAT0, STUFF_OF, mid } from './pbr.ts';
 import { bakeRoom, cancelBake, type BakeBox } from './bake.ts';
 import { PROP_GLOW, buildProp, doorLeaf, propY, type PropCtx } from './props.ts';
 
 const C = Content as unknown as { FLOORS?: Map<string, FloorDef>; ITEMS?: Map<string, ItemDef> };
 export const itemDef = (id: string): ItemDef | undefined => C.ITEMS?.get?.(id);
+export const floorOf = (id: string): FloorDef | undefined => C.FLOORS?.get?.(id);
 export const FALLBACK: FloorPalette = {
   wall: 0xc8b560, wall2: 0xa8964c, floor: 0x9a8a55, ceiling: 0xd8d0b0, trim: 0x8a7a4a, accent: 0xd8b050, light: 0xfff2c4, fog: 0x6a6038, fogDensity: 0.03, ambient: 0.45,
   grade: { tint: 0xfff6dc, sat: 0.95, contrast: 1.05 }, wallTex: 'wallpaper', floorTex: 'carpet', ceilTex: 'droptile',
@@ -67,7 +68,7 @@ export interface RoomBuild {
   glow: [number, number, number]; steam: { x: number; y: number; z: number; s: number }[];
   thresholds: { i: number; x: number; z: number; yaw: number; live: boolean }[];
   sparks: { x: number; y: number; z: number }[]; fires: { x: number; y: number; z: number }[];
-  used: number; wear: THREE.Vector4; vol: THREE.Data3DTexture[] | null; volN: [number, number, number]; bakeId: number; surfaces: number[]; kinds: Set<string>; insts: THREE.InstancedMesh[]; panels: { x: number; z: number; turn: boolean }[]; dead?: boolean;
+  marks: { name: string; m: THREE.Matrix4[] }[]; used: number; wear: THREE.Vector4; vol: THREE.Data3DTexture[] | null; volN: [number, number, number]; bakeId: number; surfaces: number[]; kinds: Set<string>; insts: THREE.InstancedMesh[]; panels: { x: number; z: number; turn: boolean }[]; dead?: boolean;
 }
 
 /** Furniture installed in the base, normalised for drawing. */
@@ -215,14 +216,33 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
 
   let n = 0; for (const l of lights) if (!l.broken) { glows[0] += l.r; glows[1] += l.g; glows[2] += l.b; n++; }
   const k = n ? 1.9 / Math.max(6, (W * Dp) / 7) : 0; glows[0] *= k; glows[1] *= k; glows[2] *= k;
-  for (const { glb: q, m, em } of inst3.values()) for (const p of q.parts) { const geo = new THREE.InstancedBufferGeometry(); geo.index = p.geo.index; for (const k of ['position', 'normal', 'uv']) if (p.geo.attributes[k]) geo.setAttribute(k, p.geo.attributes[k]!); const par = new Float32Array(m.length * 4); m.forEach((_, i) => par.set([-1, -1, -1, em[i]!], i * 4)); geo.setAttribute('iPar', new THREE.InstancedBufferAttribute(par, 4)); const me = new THREE.InstancedMesh(geo, mats.textured(p.mat), m.length); m.forEach((x, i) => me.setMatrixAt(i, x.clone().multiply(p.matrix))); me.computeBoundingSphere(); me.matrixAutoUpdate = false; opaque.add(me); insts.push(me); }
+  for (const { glb: q, m, em } of inst3.values()) for (const p of q.parts) { const geo = new THREE.InstancedBufferGeometry(); geo.index = p.geo.index; for (const k of ['position', 'normal', 'uv']) if (p.geo.attributes[k]) geo.setAttribute(k, p.geo.attributes[k]!); const par = new Float32Array(m.length * 4); m.forEach((_, i) => par.set([0, 0, 0, em[i]!], i * 4)); geo.setAttribute('iPar', new THREE.InstancedBufferAttribute(par, 4)); const me = new THREE.InstancedMesh(geo, mats.textured(p.mat), m.length); m.forEach((x, i) => me.setMatrixAt(i, x.clone().multiply(p.matrix))); me.computeBoundingSphere(); me.matrixAutoUpdate = false; opaque.add(me); insts.push(me); }
   const one = (d: Uint8Array | Uint16Array, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as unknown as Uint8Array<ArrayBuffer>, 1, 1, f, t); x.needsUpdate = true; return x; }, hf = THREE.DataUtils.toHalfFloat, ng = NEGLECT[pal.wallTex] ?? [0.3, 0.4, 0.4], sd = new Rng((inst.seed ?? 0) + 91), vary = (v: number, a: number) => clamp(v + sd.range(-a, a));
-  const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, used: 0,
+  const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, marks: scatter(inst, pal, h, outdoor, hub), used: 0,
     wear: new THREE.Vector4(clamp(vary(ng[0], 0.2) + (f.water ? 0.25 : 0) + (f.steam ? 0.2 : 0)), vary(ng[2], 0.12) * (pal.ceilTex === 'droptile' ? -1 : 1), vary(ng[1], 0.22), sd.next() * 5), vol: null, volN: [1, 1, 1], bakeId: 0, kinds, insts, surfaces: [...new Set(g.solid.mat.filter((v, i) => i % 4 === 0 && v >= MAT0))], panels };
   if (old && old.vol && old.inst.rev === inst.rev && old.sig === sig) { b.atlas.dispose(); b.atlas = old.atlas; b.rows = old.rows; b.gh = old.gh; b.vol = old.vol; b.volN = old.volN; old.vol = null; old.atlas = new THREE.DataTexture(new Uint8Array(4), 1, 1); return b; }
   const bk = bakeRoom(bakeInput(inst, lights, items, h, pal, outdoor)); b.bakeId = bk.id;
   void bk.then(o => { if (b.dead) return; b.atlas.dispose(); const a = new THREE.DataTexture(o.px as Uint8Array<ArrayBuffer>, o.gw, o.gh * o.rows, THREE.RGFormat, THREE.UnsignedByteType); a.minFilter = a.magFilter = THREE.LinearFilter; a.needsUpdate = true; b.atlas = a; b.rows = o.rows; b.gh = o.gh; b.volN = o.n; b.vol = o.vol.map(v => { const t = new THREE.Data3DTexture(v as Uint16Array<ArrayBuffer>, ...o.n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }); });
   return b;
+}
+const PLANE = new THREE.PlaneGeometry(1, 1);
+/** Add marks whose pictures have loaded since the room was built. */
+export function settle(b: RoomBuild, mats: Materials) {
+  for (let i = b.marks.length - 1; i >= 0; i--) { const k = b.marks[i]!, d = decal(k.name); if (!d) continue; b.marks.splice(i, 1); const geo = new THREE.InstancedBufferGeometry(); geo.index = PLANE.index; for (const a of ['position', 'normal', 'uv']) geo.setAttribute(a, PLANE.attributes[a]!); geo.setAttribute('iPar', new THREE.InstancedBufferAttribute(new Float32Array(k.m.length * 4), 4)); const me = new THREE.InstancedMesh(geo, mats.textured(d, { decal: true }), k.m.length); k.m.forEach((m, j) => me.setMatrixAt(j, m)); me.frustumCulled = false; me.matrixAutoUpdate = false; b.opaque.add(me); b.insts.push(me); return; }
+}
+/** Marks of use, placed by the room's own seed so everyone sees the same ones. */
+function scatter(inst: RoomInst, pal: FloorPalette, h: number, outdoor: boolean, hub: boolean): RoomBuild['marks'] {
+  const D_ = manifests.decals; if (!D_ || pal.wallTex === 'rock' || pal.wallTex === 'void') return []; const r = new Rng((inst.seed ?? 0) ^ 0x5eed), out = new Map<string, THREE.Matrix4[]>(), names = Object.keys(D_), put = (n: string, m: THREE.Matrix4) => { const a = out.get(n); if (a) a.push(m); else out.set(n, [m]); };
+  const of = (tag: string, no: RegExp) => names.filter(n => (D_[n]!.tags ?? []).includes(tag) && !no.test(n)), metal = pal.wallTex === 'metal', wallN = of('wall', metal ? /crack|dirt_corner|notice|poster/ : /rust|tape|stencil|dirt_corner/), dirt = names.filter(n => n === 'dirt_corner');
+  const at = (n: string, pos: THREE.Vector3, e: THREE.Euler, s = 1) => { const d = D_[n]!; put(n, new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(e), new THREE.Vector3((d.w ?? 1) * s, (d.h ?? 1) * s, 1))); };
+  for (const w of ['n', 'e', 's', 'w'] as const) { const L = wallLen(inst, w), o = wpos(inst, w), ds = inst.doors.filter(d => d.wall === w).map(d => d.at * wallSign[w]), free = (x: number, hw: number) => Math.abs(x) < L / 2 - hw - 0.05 && ds.every(d => Math.abs(d - x) > DOOR_W / 2 + hw + 0.16);
+    const lay = (n: string, x: number, y: number, s = 1, roll = 0) => { const p = rotY(x, 0.006, wallYaw[w]); at(n, new THREE.Vector3(o[0] + p.x, y, o[2] + p.z), new THREE.Euler(0, wallYaw[w], roll, 'YXZ'), s); };
+    for (let i = 0; i < L / (hub ? 2.2 : 1.9); i++) { const n = r.pick(wallN), d = D_[n]!, s = r.range(0.75, 1.2), x = r.range(-L / 2, L / 2), hh = (d.h ?? 1) * s; if (!free(x, ((d.w ?? 1) * s) / 2)) continue; if (/notice|poster|warning/.test(n)) { if (r.chance(0.4)) lay(n, x, r.range(1.35, 1.6), 1, r.range(-0.05, 0.05)); } else if (/run|stain|mould/.test(n)) lay(n, x, h - hh / 2 - 0.04, s); else if (/graffiti|arrow|hand/.test(n)) { if (r.chance(0.18)) lay(n, x, r.range(1.1, 1.6), 1, r.range(-0.06, 0.06)); } else if (/scuff/.test(n)) lay(n, x, r.range(0.3, 0.8), s, r.range(-0.3, 0.3)); else lay(n, x, clamp(r.range(0.4, h - 0.6), hh / 2 + 0.12, h - hh / 2 - 0.05), s); }
+    if (dirt.length && !outdoor) for (let x = -L / 2 + 0.9; x < L / 2 - 0.8; x += r.range(1.7, 3.2)) if (free(x, 0.8) && r.chance(0.7)) lay('dirt_corner', x, 0.1 + 0.32, 1);
+  }
+  const fl = of('floor', /tape/); if (fl.length && !/snow|rock|water/.test(pal.floorTex) && !/carpet/.test(pal.floorTex)) for (let i = 0; i < (inst.w * inst.d) / 22; i++) at(r.pick(fl), new THREE.Vector3(r.range(-inst.w / 2 + 0.7, inst.w / 2 - 0.7), 0.004 + i * 0.0004, r.range(-inst.d / 2 + 0.7, inst.d / 2 - 0.7)), new THREE.Euler(-Math.PI / 2, 0, r.next() * 6.3), r.range(0.8, 1.4));
+  const cl = of('ceiling', /crack/); if (cl.length && !outdoor && pal.ceilTex !== 'rock' && pal.ceilTex !== 'droptile') for (let i = 0; i < (inst.w * inst.d) / 30; i++) at(r.pick(cl), new THREE.Vector3(r.range(-inst.w / 2 + 0.7, inst.w / 2 - 0.7), h - 0.005, r.range(-inst.d / 2 + 0.7, inst.d / 2 - 0.7)), new THREE.Euler(Math.PI / 2, 0, r.next() * 6.3), r.range(0.9, 1.6));
+  return [...out].map(([name, m]) => ({ name, m }));
 }
 export function disposeRoom(b: RoomBuild) { b.dead = true; cancelBake(b.bakeId); for (const m of b.insts) { m.geometry.dispose(); m.dispose(); } for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
 

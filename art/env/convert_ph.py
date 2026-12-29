@@ -9,14 +9,16 @@ DIM = {k: tuple(float(x) for x in v) for k, *v in re.findall(r'(\w+): p\(([\d.]+
 DIM.update(ammo_crate=(.8, .45, .4), generator_large=(1.8, .9, 1.3), wood_stove=(.7, .6, 2.6))
 # only=object regex, rot=(x,y,z) degrees, max tris, tex px, stretch=per-axis freedom, add=callable
 O = {
- 'desk': dict(tex=768, st=.25), 'couch_a': dict(tex=768), 'couch_b': dict(tex=768, st=.2), 'shelf_b': dict(pre=.1), 'bench': dict(st=.4), 'trash_can': dict(only='rust|^(?!.*rust).{0,0}$', drop='lid'), 'car_b': dict(tex=1024, tris=9000),
- 'plant': dict(tris=9000, dec={'leaves': .07, 'pebbles': .02, 'pot': .3, 'stem': .3}), 'rock_a': dict(tris=2600, tex=1024, st=.2), 'rock_b': dict(tris=2600, tex=768, st=.5), 'boulder': dict(tris=5000, tex=1024), 'dead_tree': dict(rot=(0, -90, 0), tris=6000, tex=1024, st=0, byh=1),
- 'suitcase': dict(only='_02_', st=.2), 'float_ring': dict(rot=(90, 0, 0)), 'radio_set': dict(drop='antenna|microphone|cables'), 'generator_large': dict(rot=(0, 0, 90), tris=9000, tex=768), 'street_lamp': dict(byh=1), 'stove': dict(st=.35), 'tv': dict(st=.2, tex=768), 'extinguisher': dict(byh=1), 'desk_lamp': dict(byh=1), 'round_table': dict(st=.3), 'ammo_crate': dict(st=.2), 'dresser_b': dict(), 'shelf_a': dict(st=.35), 'generator': dict(tris=8000, st=.2), 'toolbox': dict(st=.35), 'nightstand': dict(st=.2),
+ 'bookshelf': dict(st=.28), 'desk': dict(tex=768, st=.25), 'couch_a': dict(tex=768), 'couch_b': dict(tex=768, st=.2), 'shelf_b': dict(pre=.1), 'bench': dict(st=.4), 'trash_can': dict(only='rust|^(?!.*rust).{0,0}$', drop='lid'), 'car_b': dict(tex=1024, tris=9000),
+ 'plant': dict(tris=9000, dec={'leaves': .07, 'pebbles': .02, 'pot': .3, 'stem': .3}), 'rock_a': dict(tris=2800, tex=768, st=.25, rot=(0, 0, 90), dec={'boulder': .045}), 'rock_b': dict(tris=2600, tex=768, st=.5), 'boulder': dict(tris=5000, tex=1024), 'dead_tree': dict(rot=(0, -90, 0), tris=6000, tex=1024, st=0, byh=1),
+ 'suitcase': dict(only='_02_', st=.2), 'float_ring': dict(rot=(90, 0, 0)), 'radio_set': dict(drop='antenna|microphone|cable|plug', st=.2), 'generator_large': dict(rot=(0, 0, 90), tris=9000, tex=768), 'street_lamp': dict(byh=1), 'stove': dict(st=.35), 'tv': dict(st=.2, tex=768), 'extinguisher': dict(byh=1), 'desk_lamp': dict(byh=1), 'round_table': dict(st=.3), 'ammo_crate': dict(st=.2), 'dresser_b': dict(), 'shelf_a': dict(st=.35), 'generator': dict(tris=8000, st=.2), 'toolbox': dict(st=.35), 'nightstand': dict(st=.2),
 }
 I = {  # grip height as fraction of the long axis; grip 'up' = shaft on +Y, 'forward' = points along -Z
  'crowbar': dict(g=.28, s=1.15), 'pipe_wrench': dict(g=.3, rot=(0, 0, 90)), 'fire_axe': dict(g=.3, s=1.25, rot=(0, 0, 180), tint=(.9, .62, .55)), 'extinguisher': dict(g=.8, s=.85), 'flashlight': dict(rot=(0, 0, 180), grip='forward', g=.5), 'jug': dict(), 'fuel_can': dict(tint=(1., .55, .45)), 'bat': dict(g=.2), 'hammer': dict(g=.3),
  'knife': dict(g=.25, s=1.35), 'cleaver': dict(g=.2, s=.7), 'pan': dict(rot=(90, 0, 0), g=.2), 'welding_torch': dict(g=.4), 'lantern': dict(g=.95), 'apple': dict(), 'potato': dict(), 'circuit': dict(), 'wall_clock': dict(), 'duck': dict(s=.5), 'tape': dict(s=2.), 'search_lamp': dict(rot=(0, 0, 180), grip='forward', g=.8), 'notebook': dict(only='closed'),
 }
+GR = {'chair_a': (.8, .62, .59, .52), 'couch_b': (.9, .55, .50, .42), 'armchair_a': (.9, .55, .52, .45), 'barrel_a': (.4, .62, .62, .58), 'barrel_b': (.45, .72, .72, .66), 'boulder': (.3, .55, .53, .5), 'rock_a': (.5, .62, .6, .57), 'rock_b': (.4, .52, .5, .48), 'bench': (.55, .75, .75, .72), 'dresser_a': (.8, .68, .65, .57),
+ 'stove': (.8, .74, .72, .64), 'float_ring': (.7, .8, .76, .72), 'shelf_b': (.6, .62, .6, .56), 'plant': (.7, .75, .75, .7), 'extinguisher': (.8, .75, .72, .7), 'generator': (.75, .78, .76, .72), 'car_b': (.6, .7, .7, .7), 'generator_large': (.75, .72, .7, .66), 'round_table': (.75, .75, .75, .75)}
 def bounds(ms):
     v = np.concatenate([np.array([(o.matrix_world @ x.co)[:] for x in o.data.vertices]) for o in ms]); return v.min(0), v.max(0)
 def load(slug, only=None, drop=None):
@@ -26,14 +28,14 @@ def load(slug, only=None, drop=None):
             mw = o.matrix_world.copy(); o.parent = None; o.data = o.data.copy(); o.data.transform(mw); o.matrix_world = Matrix(); ms.append(o)
     bpy.context.view_layer.update(); keep = set(ms); [bpy.data.objects.remove(o) for o in new if o not in keep]; return ms
 def xf(ms, m): [o.data.transform(m) for o in ms]; bpy.context.view_layer.update()
-def finish(ms, out, tris, tex):
+def finish(ms, out, tris, tex, grade=(.82, .86, .85, .82)):
     raw = f'{TMP}/{os.path.basename(out)}'; bpy.ops.object.select_all(action='DESELECT')
     for o in ms: o.select_set(True)
     bpy.context.view_layer.objects.active = ms[0]
     if len(ms) > 1: bpy.ops.object.join()
     ob = bpy.context.view_layer.objects.active; ob.name = ob.data.name = os.path.basename(out)[:-4]
     bpy.ops.export_scene.gltf(filepath=raw, use_selection=True, export_apply=True, export_animations=False, export_yup=True, export_cameras=False, export_lights=False)
-    r = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pack.mjs'), raw, out, str(tris), str(tex)], capture_output=True, text=True, env={**os.environ, 'ART_NODE': NODE}); print(r.stdout.strip() or r.stderr[-600:], flush=True)
+    r = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pack.mjs'), raw, out, str(tris), str(tex)], capture_output=True, text=True, env={**os.environ, 'ART_NODE': NODE, 'GRADE': json.dumps(grade)}); print(r.stdout.strip() or r.stderr[-600:], flush=True)
 def decimate(ms, dec):
     for o in ms:
         for k, r in dec.items():
@@ -54,7 +56,7 @@ def prop(k):
     xf(ms, Matrix.Diagonal((*sc, 1)) @ Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))); lo, hi = bounds(ms); got = hi - lo
     off = got / T - 1
     if np.abs(off).max() > .15: print('  FOOTPRINT', k, 'want', T, 'got', got.round(2))
-    finish(ms, f'{ROOT}/props/{k}.glb', o.get('tris', 6000), o.get('tex', 512))
+    finish(ms, f'{ROOT}/props/{k}.glb', o.get('tris', 6000), o.get('tex', 512), GR.get(k, (.82, .86, .85, .82)))
 def item(k):
     o = I[k]; bpy.ops.wm.read_factory_settings(use_empty=True); ms = load(P.ITEMS[k], o.get('only'))
     if 'rot' in o: xf(ms, rot(o['rot']))

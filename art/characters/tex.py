@@ -65,7 +65,7 @@ def tile(name, size, ppm, metres, ch, rot=0):
 
 def height_normal(h, strength):
     """height (pixels units) -> tangent normal, OpenGL (+Y up)"""
-    dx = cv2.Sobel(h, cv2.CV_32F, 1, 0, ksize=3) / 8 * strength; dy = cv2.Sobel(h, cv2.CV_32F, 0, 1, ksize=3) / 8 * strength
+    h = h.astype(np.float32); dx = cv2.Sobel(h, cv2.CV_32F, 1, 0, ksize=3) / 8 * strength; dy = cv2.Sobel(h, cv2.CV_32F, 0, 1, ksize=3) / 8 * strength
     n = np.stack([-dx, dy, np.ones_like(h)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
 def blend_n(a, b):

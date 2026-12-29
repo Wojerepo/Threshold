@@ -105,8 +105,8 @@ vec3 ambient(vec3 P, vec3 N){ vec3 a=uAmb*(.72+.28*(N.y*.5+.5));
 uniform samplerCube uProbe; uniform vec4 uProbeP;
 /** Room-shaped parallax: the reflection is looked up where the ray meets the walls. */
 vec3 mirror(vec3 P, vec3 R, float rough){ if(uProbeP.w<=0.) return ambient(P,R)*(.4+.6*rough); vec3 hf=vec3(uRoom.x*.5,uRoom.y*.5,uRoom.z*.5), c=vec3(0.,uRoom.y*.5,0.); vec3 D=R;
-  if(uRoom.w<.5){ vec3 iv=1./(R+vec3(1e-5)); vec3 t=max((c+hf-P)*iv,(c-hf-P)*iv); float k=max(min(t.x,min(t.y,t.z)),0.); D=P+R*k-uProbeP.xyz; }
-  return textureLod(uProbe,D,rough*(1.7-.7*rough)*6.2).rgb*uProbeP.w*mix(.12,1.,uPower); }
+  if(uRoom.w<.5){ vec3 iv=1./(R+vec3(1e-5)); vec3 t=max((c+hf-P)*iv,(c-hf-P)*iv); float k=max(min(t.x,min(t.y,t.z)),0.); D=P+R*k-vec3(0.,uProbeP.y,0.); }
+  return min(textureLod(uProbe,D,rough*(1.7-.7*rough)*6.2).rgb*uProbeP.w,vec3(uProbeP.x))*mix(.12,1.,uPower); }
 #else
 vec3 mirror(vec3 P, vec3 R, float rough){ return ambient(P,R)*(.4+.6*rough); }
 #endif
@@ -115,6 +115,9 @@ bool inWater(vec2 p){ return uWater.x>-50.&&abs(p.x-uWRect.x)<uWRect.z&&abs(p.y-
 `;
 
 const UBER_V = /* glsl */`
+#ifdef SKIN
+uniform float uEmK;
+#endif
 #if defined(TEXSET)
 in vec4 iPar; // tint rgb (or -1), emission
 #else
@@ -137,8 +140,12 @@ void tear(inout vec3 p, float g, float tk){
   float band=h11(floor(p.y*9.)+tk*7.); if(band>1.-g*.28) p.x+=(h11(tk+floor(p.y*9.))-.5)*g*.32; }
 void main(){
 #if defined(TEXSET)
-  vec3 p=position,n=normal; vUv=uv; vC=vec4(1.,1.,1.,iPar.w); vM=vec3(iPar.xyz); vO=position;
+  vec3 p=position,n=normal; vUv=uv; vO=position;
+#ifndef SKIN
+  vC=vec4(1.,1.,1.,iPar.w); vM=vec3(iPar.xyz);
+#endif
 #ifdef SKIN
+  vC=vec4(1.,1.,1.,uEmK); vM=vec3(-1.);
   { mat4 bX=getBoneMatrix(skinIndex.x),bY=getBoneMatrix(skinIndex.y),bZ=getBoneMatrix(skinIndex.z),bW=getBoneMatrix(skinIndex.w); vec4 v=bindMatrix*vec4(p,1.); mat4 S=skinWeight.x*bX+skinWeight.y*bY+skinWeight.z*bZ+skinWeight.w*bW; p=(bindMatrixInverse*(S*v)).xyz; n=(bindMatrixInverse*S*bindMatrix*vec4(n,0.)).xyz; }
   if(uGl.x>.001) tear(p,uGl.x,uGl.z);
 #endif
@@ -176,24 +183,28 @@ uniform sampler2DArray uPA,uPB; uniform sampler2D uMT;
 #endif
 #if defined(CHAR)||defined(SKIN)
 uniform vec4 uGl; uniform vec4 uRim; uniform vec3 uTint;
+#ifdef SKIN
+uniform float uDark;
+#endif
 #endif
 ${COMMON}${LIGHT}
 #define L3(c) dot(c,vec3(.3,.59,.11))
 vec3 perturb(vec3 N, vec2 uv, vec3 t){ vec3 q0=dFdx(vP),q1=dFdy(vP); vec2 a=dFdx(uv),b=dFdy(uv); vec3 c1=cross(q1,N),c0=cross(N,q0); vec3 T=c1*a.x+c0*b.x,B=c1*a.y+c0*b.y; float d=max(dot(T,T),dot(B,B)); float s=d==0.?0.:inversesqrt(d); return normalize(T*(t.x*s)+B*(t.y*s)+N*t.z); }
 #ifndef TEXSET
 /** One scanned surface at a metre-space uv. Irregular surfaces blend two offset copies so the tile never reads. */
+vec2 gdx, gdy; // uv gradients taken once in uniform flow: blends below branch
 void scan(int id, vec2 uv, vec3 tint, out vec3 alb, out vec3 tn, out vec3 orm){
   vec4 T=texelFetch(uMT,ivec2(id,0),0), A=texelFetch(uMT,ivec2(id,1),0); vec4 a,b;
-  if(T.x<0.){ vec4 t=texture(uTex,vec3(uv/T.y,-T.x-1.)); alb=sq(t.rgb)*tint; tn=vec3(0.,0.,1.); orm=vec3(1.,A.y*(.8+.3*t.a),A.z); return; }
-  vec2 q=uv/T.y; float s=T.x;
-  if(T.z>.5){ float k=texture(uTex,vec3(q*.137,34.)).r*8.; float i=floor(k),f=fract(k); vec2 oa=sin(vec2(3.,7.)*i), ob=sin(vec2(3.,7.)*(i+1.)); vec2 dx=dFdx(q),dy=dFdy(q); vec4 a0=textureGrad(uPA,vec3(q+oa,s),dx,dy),a1=textureGrad(uPA,vec3(q+ob,s),dx,dy); float w=smoothstep(.2,.8,f-.25*dot(a0.rgb-a1.rgb,vec3(1.)));
+  if(T.x<0.){ vec4 t=textureGrad(uTex,vec3(uv/T.y,-T.x-1.),gdx/T.y,gdy/T.y); alb=sq(t.rgb)*tint; tn=vec3(0.,0.,1.); orm=vec3(1.,A.y*(.8+.3*t.a),A.z); return; }
+  vec2 q=uv/T.y, dx=gdx/T.y, dy=gdy/T.y; float s=T.x;
+  if(T.z>.5){ float k=textureGrad(uTex,vec3(q*.137,34.),dx*.137,dy*.137).r*8.; float i=floor(k),f=fract(k); vec2 oa=sin(vec2(3.,7.)*i), ob=sin(vec2(3.,7.)*(i+1.)); vec4 a0=textureGrad(uPA,vec3(q+oa,s),dx,dy),a1=textureGrad(uPA,vec3(q+ob,s),dx,dy); float w=smoothstep(.2,.8,f-.25*dot(a0.rgb-a1.rgb,vec3(1.)));
     a=mix(a0,a1,w); b=mix(textureGrad(uPB,vec3(q+oa,s),dx,dy),textureGrad(uPB,vec3(q+ob,s),dx,dy),w); }
-  else { a=texture(uPA,vec3(q,s)); b=texture(uPB,vec3(q,s)); }
+  else { a=textureGrad(uPA,vec3(q,s),dx,dy); b=textureGrad(uPB,vec3(q,s),dx,dy); }
   tn.xy=b.xy*2.-1.; tn.z=sqrt(max(1.-dot(tn.xy,tn.xy),.02));
 #if QUAL>1
-  float dist=distance(vP,cameraPosition); if(dist<3.5){ vec2 m=texture(uPB,vec3(q*5.3+.37,s)).xy*2.-1.; tn.xy+=m*.45*smoothstep(3.5,1.,dist); }
+  float dist=distance(vP,cameraPosition); if(dist<3.5){ vec2 m=textureGrad(uPB,vec3(q*5.3+.37,s),dx*5.3,dy*5.3).xy*2.-1.; tn.xy+=m*.45*smoothstep(3.5,1.,dist); }
 #endif
-  vec3 base=sq(a.rgb); alb=mix(base,min(tint*base/A.x,vec3(.92)),T.w); orm=vec3(a.a,b.z,b.w);
+  vec3 base=sq(a.rgb); alb=mix(base,min(tint*base/A.x,vec3(.92)),T.w); orm=vec3(a.a,max(b.z,A.y),b.w);
 }
 #endif
 void main(){
@@ -210,15 +221,15 @@ void main(){
   if(tx.a*uFac.w<.45) discard; if(!gl_FrontFacing){ N=-N; G=-G; }
 #endif
   alb=sq(tx.rgb)*uCol; vec3 o=texture(uOrm,uv).rgb; ao=mix(1.,o.r,uFac.z); rough=clamp(o.g*uFac.x,.04,1.); metal=o.b*uFac.y; if(uHasN>.5){ vec3 t=texture(uNrm,uv).xyz*2.-1.; N=perturb(N,uv,t); }
-  if(vM.x>=0.) alb*=vM; emc=sq(texture(uEmap,uv).rgb)*uEmi*em*4.;
+  if(vM.x>0.) alb*=vM; emc=sq(texture(uEmap,uv).rgb)*uEmi*em*4.;
 #ifdef SKIN
-  alb*=uTint;
+  alb*=uTint*uDark; rough=min(1.,rough*1.06);
 #endif
   em=0.;
 #else
   int ly=int(vM.x+.5); vec3 tint=vC.rgb; float dirt=vM.z;
   if(ly>=${MAT0}){
-    int id=ly-${MAT0}; vec3 tn,orm; scan(id,uv,tint,alb,tn,orm); ao=orm.x; rough=orm.y; metal=orm.z; bool shell=vM.y>.5; float an=abs(G.y);
+    int id=ly-${MAT0}; vec3 tn,orm; gdx=dFdx(uv); gdy=dFdy(uv); scan(id,uv,tint,alb,tn,orm); ao=orm.x; rough=orm.y; metal=orm.z; bool shell=vM.y>.5; float an=abs(G.y);
 #ifndef CHAR
     vec2 wq=an>.6?vP.xz:vec2(vP.x+vP.z*1.03,vP.y); vec3 g1=texture(uTex,vec3(wq*.11+uWear.w,34.)).rgb,g2=texture(uTex,vec3(wq*.031+uWear.w*3.1,34.)).rgb,g3=texture(uTex,vec3(wq*.43+.17,34.)).rgb;
     vec2 wd0=uRoom.xz*.5-abs(vP.xz);
@@ -233,8 +244,8 @@ void main(){
     // use and age: broad stains, rising and falling damp, scuffs, dust
     float st=g1.r*.6+g2.g*.45+(g1.b-.5)*.12; float stain=smoothstep(.5,.85,st)+.45*smoothstep(.03,.0,abs(st-.63))*smoothstep(.3,.6,g2.r);
     float damp=0.; if(an<.5){ damp=smoothstep(.55,0.,vP.y-.35*g1.g)*(.35+uWear.x)*.9+smoothstep(1.3,0.,uRoom.y-vP.y)*smoothstep(.45,.75,g1.b)*smoothstep(.42,.65,g2.g)*(.4+uWear.x); }
-    else if(G.y>.5) damp=smoothstep(.62-.28*uWear.x,.78-.2*uWear.x,g2.r*.7+g1.g*.35)*uWear.x;
-    float crease=G.y>.5?smoothstep(.55,0.,min(wd0.x,wd0.y)):0.; float gr=dirt*(stain*.5+crease*.5*(.5+g3.r)); alb*=mix(vec3(1.),vec3(.52,.45,.35),clamp(gr,0.,1.)); damp*=.75; alb*=1.-.42*clamp(damp*dirt,0.,1.)*vec3(.7,.85,1.); float hard=smoothstep(.93,.8,rough); // pile and cloth go dark when wet, not shiny
+    else if(G.y>.5) damp=smoothstep(.62-.28*uWear.x,.78-.2*uWear.x,g2.r*.7+g1.g*.35)*uWear.x*.7;
+    float crease=G.y>.5?smoothstep(.55,0.,min(wd0.x,wd0.y)):0.; float gr=dirt*(stain*(G.y>.5?.12:.5)+crease*.5*(.5+g3.r)); alb*=mix(vec3(1.),vec3(.52,.45,.35),clamp(gr,0.,1.)); damp*=.75; alb*=1.-.42*clamp(damp*dirt,0.,1.)*vec3(.7,.85,1.); float hard=smoothstep(.93,.8,rough); // pile and cloth go dark when wet, not shiny
     float wet=clamp(damp*dirt,0.,1.); rough=mix(rough,rough*(G.y>.5?.45:.85),wet*hard); if(G.y>.5&&wet>.6&&hard>.5&&uWear.x>.5){ float pud=smoothstep(.6,.85,wet); N=normalize(mix(N,G,pud)); rough=mix(rough,.05,pud); }
     // worn edges: chamfer strips interpolate to short normals
     edge=smoothstep(.012,.05,1.-nlen); if(edge>0.){ float w=edge*smoothstep(.35,.7,g3.r*.7+g1.b*.4); alb=mix(alb,metal>.3?vec3(.36,.34,.32):alb*1.5+.03,w*.65); rough=mix(rough,metal>.3?.38:rough,w); }
@@ -285,7 +296,7 @@ void main(){
 #endif
   float f=fogF(dist); col=mix(col,uFog.rgb,f*(1.-em*.6));
 #ifdef DECAL
-  float al=tx.a*uFac.w; oC=vec4(max(col,0.)*al,al); return;
+  float al=tx.a*uFac.w*smoothstep(26.,16.,dist); oC=vec4(max(col,0.)*al,al); return;
 #endif
   oC=vec4(max(col,0.),1.);
 }`;
@@ -370,7 +381,7 @@ const mk = (v: string, f: string, extra: Record<string, { value: unknown }> = {}
 
 /** Uniforms of a textured (GLB) material. */
 export interface TexUniforms { uMap: { value: THREE.Texture | null }; uNrm: { value: THREE.Texture | null }; uOrm: { value: THREE.Texture | null }; uEmap: { value: THREE.Texture | null }; uFac: { value: THREE.Vector4 }; uCol: { value: THREE.Color }; uEmi: { value: THREE.Color }; uHasN: { value: number } }
-export interface SkinUniforms { uGl: { value: THREE.Vector4 }; uTint: { value: THREE.Color }; uRim: { value: THREE.Vector4 } }
+export interface SkinUniforms { uEmK: { value: number }; uDark: { value: number }; uGl: { value: THREE.Vector4 }; uTint: { value: THREE.Color }; uRim: { value: THREE.Vector4 } }
 const px = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
 export interface CharUniforms { uBones: { value: Float32Array }; uGl: { value: THREE.Vector4 }; uTint: { value: THREE.Color }; uSwarm: { value: number }; uEmK: { value: number }; uDark: { value: number }; uRim: { value: THREE.Vector4 } }
 
@@ -378,7 +389,7 @@ export class Materials {
   all = new Set<THREE.ShaderMaterial>(); private uberF = UBER_F; private defs: Record<string, number> = { QUAL: 1 };
   solid: THREE.ShaderMaterial; cut: THREE.ShaderMaterial; sprite: THREE.ShaderMaterial; water: THREE.ShaderMaterial; sky: THREE.ShaderMaterial;
   depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main(){ vec3 transformed=position; vec3 objectNormal=vec3(0.,1.,0.);\n#ifdef USE_SKINNING\n#include <skinbase_vertex>\n#include <skinning_vertex>\n#endif\nvec4 p=vec4(transformed,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*viewMatrix*modelMatrix*p; }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(1.); }' });
-  mask: THREE.ShaderMaterial; clearDepth: THREE.ShaderMaterial; ghost: THREE.ShaderMaterial;
+  ghostGrid: THREE.ShaderMaterial; mask: THREE.ShaderMaterial; clearDepth: THREE.ShaderMaterial; ghost: THREE.ShaderMaterial;
   constructor() {
     this.solid = this.reg(mk(UBER_V, this.uberF));
     this.cut = this.reg(mk(UBER_V, this.uberF, {}, { defines: { CUT: 1 }, side: THREE.DoubleSide }));
@@ -387,6 +398,7 @@ export class Materials {
     this.sky = this.reg(mk(SKY_V, SKY_F, { uSky: uni(new THREE.Vector4()), uSkyTop: uni(new THREE.Vector3()), uSkyLow: uni(new THREE.Vector3()), uYaw: uni(0) }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.ghost = this.reg(mk(WATER_V, /* glsl */`precision highp float; in vec3 vP; out vec4 oC; uniform vec3 uCol; uniform float uTime; void main(){ float s=.5+.5*sin(vP.y*60.-uTime*6.); float a=.32+.2*s; oC=vec4(uCol*a,a*.6); }`,
       { uCol: uni(new THREE.Vector3()) }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+    this.ghostGrid = this.reg(mk(WATER_V, 'precision highp float; in vec3 vP; out vec4 oC; void main(){ oC=vec4(.045,.06,.05,.05); }', {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     this.mask = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(0.); }', colorWrite: false, depthWrite: false, side: THREE.BackSide, stencilWrite: true, stencilZPass: THREE.ReplaceStencilOp });
     this.clearDepth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(0.); }', colorWrite: false, depthWrite: true, depthFunc: THREE.AlwaysDepth, stencilWrite: true, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 0 });
   }
@@ -405,7 +417,7 @@ export class Materials {
   private white = px(255, 255, 255); private flatN = px(128, 128, 255);  private texd = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
   /** Our lighting on a glTF material's own maps. Cached per source material unless it carries per-figure uniforms. */
   textured(src: THREE.MeshStandardMaterial, o: { skin?: SkinUniforms; decal?: boolean } = {}): THREE.ShaderMaterial {
-    if (!o.skin) { const c = this.texd.get(src); if (c) return c; } const cut = src.alphaTest > 0 || (src.transparent && !o.decal), c = src.color ?? new THREE.Color(1, 1, 1), e = src.emissive ?? new THREE.Color(0, 0, 0), k = src.emissiveIntensity ?? 1;
+    if (!o.skin) { const c = this.texd.get(src); if (c) return c; } const cut = src.alphaTest > 0 || ((src.transparent || src.alphaMap) && !o.decal), c = src.color ?? new THREE.Color(1, 1, 1), e = src.emissive ?? new THREE.Color(0, 0, 0), k = src.emissiveIntensity ?? 1;
     for (const t of [src.map, src.normalMap, src.roughnessMap, src.emissiveMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; } // the shader linearises by itself, like every other surface here
     const u: TexUniforms = { uMap: uni(src.map ?? this.white), uNrm: uni(src.normalMap ?? this.flatN), uOrm: uni(src.roughnessMap ?? src.metalnessMap ?? this.white), uEmap: uni(src.emissiveMap ?? this.white), uFac: uni(new THREE.Vector4(src.roughness ?? 0.8, src.metalness ?? 0, src.aoMap || src.roughnessMap ? 1 : 0, src.opacity ?? 1)), uCol: uni(c.clone()), uEmi: uni(new THREE.Color(e.r * k, e.g * k, e.b * k)), uHasN: uni(src.normalMap ? 1 : 0) };
     const m = this.reg(mk(UBER_V, this.uberF, { ...u, ...(o.skin ?? {}) } as unknown as Record<string, { value: unknown }>, { defines: { TEXSET: 1, ...(o.skin ? { SKIN: 1, CLIP: 1 } : {}), ...(cut ? { CUT: 1 } : {}), ...(o.decal ? { DECAL: 1 } : {}) }, side: cut || src.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide, ...(o.decal ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }));

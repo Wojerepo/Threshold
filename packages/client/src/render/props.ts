@@ -238,5 +238,5 @@ export function buildProp(g: Geo, kind: string, c: PropCtx) {
 export const PROP_KINDS = Object.keys(PROPS) as PropKind[];
 /** Light a prop gives off by itself: [height, colour, intensity, range]. */
 export const PROP_GLOW: Partial<Record<PropKind, [number, number, number, number]>> = {
-  mushroom_glow: [0.4, 0x58d8b8, 0.5, 3.5], campfire: [0.5, 0xff8a3a, 1.3, 7], crystal: [0.6, 0x8ab4ff, 0.3, 3], street_lamp: [4.2, 0xffc98a, 1.6, 12], neon_sign: [0.3, 0xff5a86, 0.7, 5], anomaly_tear: [1.1, 0xb8d4ff, 0.7, 5], anomaly_orb: [1.05, 0x7a9cff, 0.4, 4], exit_sign: [0.1, 0x7dffb0, 0.25, 2.5], traffic_light: [3.2, 0xffb060, 0.3, 4], boiler: [0.6, 0xff7a28, 0.5, 3.5], phone_booth: [1.9, 0xfff0c8, 0.5, 3.5], party_table: [1.1, 0xffc060, 0.5, 3.5], buoy: [1.1, 0xff6a3a, 0.4, 4],
+  mushroom_glow: [0.4, 0x58d8b8, 0.5, 3.5], campfire: [0.5, 0xff8a3a, 1.3, 7], crystal: [0.6, 0x8ab4ff, 0.3, 3], street_lamp: [4.2, 0xffc98a, 1.6, 12], neon_sign: [0.3, 0xff5a86, 0.7, 5], anomaly_tear: [1.1, 0xb8d4ff, 0.7, 5], anomaly_orb: [1.05, 0x7a9cff, 0.4, 4], exit_sign: [0.1, 0x7dffb0, 0.1, 2.2], traffic_light: [3.2, 0xffb060, 0.3, 4], boiler: [0.6, 0xff7a28, 0.5, 3.5], phone_booth: [1.9, 0xfff0c8, 0.5, 3.5], party_table: [1.1, 0xffc060, 0.5, 3.5], buoy: [1.1, 0xff6a3a, 0.4, 4],
 };

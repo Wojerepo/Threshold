@@ -47,7 +47,7 @@ def load(name, pose=None, off=(0, 0, 0), b=0, skin=(.78, .57, .46), hide=(), onl
         tri = r.a(p['indices']).reshape(-1, 3); uv = r.a(A['TEXCOORD_0'])[tri.ravel()].copy(); uv[:, 1] = 1 - uv[:, 1]; m = r.j['materials'][p['material']]; key = (name, m['name'], tuple(skin))
         if key not in MATS:
             q = m['pbrMetallicRoughness']; tx = lambda d: r.img((lambda t: t.get('source', t.get('extensions', {}).get('EXT_texture_webp', {}).get('source')))(r.j['textures'][d['index']])) if d else None
-            c = q['baseColorFactor']; am = m.get('alphaMode'); MATS[key] = bl.material(m['name'], c[:3], q['roughnessFactor'], q['metallicFactor'], tx(q.get('baseColorTexture')), tx(m.get('normalTexture')), tx(q.get('metallicRoughnessTexture')), alpha=am in ('MASK', 'BLEND') and 'baseColorTexture' in q, tint=skin if m.get('extras', {}).get('skin') else (c[:3] if min(c[:3]) < 1 and 'baseColorTexture' in q else None), opacity=c[3] if am == 'BLEND' and 'baseColorTexture' not in q else None, emit=m.get('emissiveFactor'))
+            c = q['baseColorFactor']; am = m.get('alphaMode'); MATS[key] = bl.material(m['name'], c[:3], q['roughnessFactor'], q['metallicFactor'], tx(q.get('baseColorTexture')), tx(m.get('normalTexture')), tx(q.get('metallicRoughnessTexture')), alpha=am in ('MASK', 'BLEND') and 'baseColorTexture' in q, tint=skin if m.get('extras', {}).get('skin') else (c[:3] if min(c[:3]) < 1 and 'baseColorTexture' in q else None), opacity=c[3] if am == 'BLEND' and 'baseColorTexture' not in q else None, emit=m.get('emissiveFactor'), emit_tex=tx(m.get('emissiveTexture')))
         o = bl.mesh(nd['name'], X + np.array(off), tri, uv, MATS[key])
         res.append(o)
     return res

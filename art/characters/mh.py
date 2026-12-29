@@ -163,6 +163,7 @@ def people():
                 a = q.copy(); a[1] = 0; b = P[JI[f'{o}_{s}']].copy(); b[1] = 0; src.append(a); dst.append(b)
         R[k] = rbf_warp(np.array(src), np.array(dst), V)
         R[k][:, 1] -= R[k][:nb, 1].min()
+        if k == 'a': t = np.clip((R[k][:, 1] - 1.51) / .1, 0, 1); t = t * t * (3 - 2 * t); R[k][:, 0] *= 1 + .10 * t; R[k][:, 2] += t * (.05 * (R[k][:, 2] - .04) + .004)
     # attach points
     def S(n, v): P[JI[n]] = v
     for s in 'lr':
