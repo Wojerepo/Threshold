@@ -1,0 +1,11 @@
+import { expect, it } from 'vitest';
+import { propDef } from '@threshold/shared';
+import { PROPS_A } from '../packages/shared/src/props_a.ts';
+import { PROPS_B } from '../packages/shared/src/props_b.ts';
+import { PROPS_C } from '../packages/shared/src/props_c.ts';
+import { PROPS_D } from '../packages/shared/src/props_d.ts';
+
+it('no level set quietly replaces a prop that another one defines', () => {
+  for (const set of [PROPS_A, PROPS_B, PROPS_C, PROPS_D] as Record<string, unknown>[])
+    for (const k in set) expect(propDef(k as never), k).toBe(set[k]);
+});
