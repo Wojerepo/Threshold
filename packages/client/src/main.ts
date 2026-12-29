@@ -78,7 +78,13 @@ const menu: MenuHost = {
   },
   async listSaves() { return (await allSaves()).map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt, tier: s.base?.tier ?? 0, hours: (s.worldTime ?? 0) / 3600 })); },
   deleteSave: removeSave,
-  async exportSave(id) { const s = await getSave(id); if (!s) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' })); a.download = `threshold-${s.name.replace(/\W+/g, '-').toLowerCase()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  async exportSave(id) {
+    const s = await getSave(id); if (!s) return; const filename = `threshold-${s.name.replace(/\W+/g, '-').toLowerCase()}.json`, data = JSON.stringify(s, null, 1);
+    // hosted as a claude.ai artifact: files go through its download permission
+    const host = (globalThis as { claude?: { use?(n: string): Promise<{ save(f: { filename: string; data: string }): Promise<unknown> } | null> } }).claude;
+    if (host?.use) { const d = await host.use('downloads'); if (!d) throw new Error('Saving files is not available here.'); await d.save({ filename, data }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  },
   async importSave(file) { const raw = JSON.parse(await file.text()); const w = World.load(raw); const s = w.toSave(); if (await getSave(s.id)) s.id += `-${Date.now().toString(36)}`; await putSave(s); },
   leave: () => leave(),
 };
