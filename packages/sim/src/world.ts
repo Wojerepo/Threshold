@@ -4,7 +4,7 @@ import { topAt, type Standing,
   type BaseView, type Command, type Container, type ContainerRef, type DoorInst, type FloorDef, type GameEvent, type InputCmd, type ItemStack, type LootContainerKind, type MoveEnv, type Obb, type PlayerSave,
   type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone, type FrameFault,
 } from '@threshold/shared';
-import { ARCHIVE, CONTENT_VERSION, FLOORS, ITEMS, itemDef } from '@threshold/content';
+import { ENTITIES, ARCHIVE, CONTENT_VERSION, FLOORS, ITEMS, itemDef } from '@threshold/content';
 import type { Action, Entity, Ground, LootBox, Player, Run } from './state.ts';
 import { generate, isAsymmetric, reshape, rewire, wayBack, type Rooms } from './worldgen.ts';
 import { field, fieldDist, freeSpot, offAxis, sees, keepClear } from './nav.ts';
