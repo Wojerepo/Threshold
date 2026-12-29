@@ -8,6 +8,7 @@ extraResources:
   - { from: dist/resources/client, to: client }
 asar: true
 npmRebuild: false
+publish: null                          # no auto-update feed; CI uploads the files itself
 electronLanguages: [en-US]
 linux:
   target: [AppImage, tar.gz]

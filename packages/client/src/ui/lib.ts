@@ -17,6 +17,8 @@ export const defs = (id: string): ItemDef | undefined => itemDef(id) ?? ITEMS.ge
 export const itemName = (id: string) => defs(id)?.name ?? id;
 export const floorOf = (id: string): FloorDef | undefined => FLOORS.get(id);
 export const floorName = (id: string) => { const f = FLOORS.get(id); return f ? `Level ${f.number}` : id; };
+/** "Level 4, The Abandoned Office" */
+export const floorTitle = (f: FloorDef) => `Level ${f.number}${f.subtitle ? `, ${f.subtitle}` : ''}`;
 export const entityOf = (id: string): EntityDef | undefined => ENTITIES.get(id);
 export const archiveTitle = (id: string) => ARCHIVE.get(id)?.title ?? id;
 
@@ -77,3 +79,6 @@ export const hueColor = (hue: number) => `hsl(${hue <= 1 ? hue * 360 : hue} 45% 
 /** Deterministic 0..1 noise used for flicker so it never needs Math.random per element. */
 export const noise = (t: number, k: number) => { const x = Math.sin(t * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 export const RARITY_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', anomalous: 'Anomalous' } as const;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+/** Whether the interface may flicker or stutter at all. */
+export const flickers = (s: Settings) => s.flicker && !still.matches;

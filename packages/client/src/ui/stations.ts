@@ -5,7 +5,7 @@ import { FLOORS, RECIPES } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 import { attr, btn, clear, cls, h, show, sty, txt } from './dom.ts';
 import { glyph, itemIcon } from './icons.ts';
-import { archiveTitle, carried, defs, dur, floorName, floorOf, fullDocs, have, hex, inHub, itemName, noise, stashOf, type Ctx } from './lib.ts';
+import { archiveTitle, carried, defs, dur, flickers, floorName, floorOf, floorTitle, fullDocs, have, hex, inHub, itemName, noise, stashOf, type Ctx } from './lib.ts';
 
 export interface Panel { el: HTMLElement; update(view: GameView): void; hide?(): void }
 export const DANGER = ['Quiet', 'Low', 'Moderate', 'High', 'Severe', 'Extreme'];
@@ -34,7 +34,7 @@ export class SelectorPanel implements Panel {
     this.bSel = btn('Lock channel', () => this.ctx.send({ t: 'select', floorId: floors()[this.idx]!.id }), { class: 'con' });
     this.bOpen = btn('Open threshold', () => this.ctx.send({ t: 'open' }), { class: 'con go' });
     this.bSeal = btn('Seal', () => this.ctx.send({ t: 'seal' }), { class: 'con stop' });
-    this.el = h('div', { class: 'console' }, h('div', { class: 'con-plate' }, h('b', null, 'Threshold selector'), h('span', null, 'Turn the dial, lock a channel, then open the door'), this.lamp),
+    this.el = h('div', { class: 'console' }, h('div', { class: 'con-plate' }, h('span', null, 'Turn the dial, lock a channel, then open the door'), this.lamp),
       h('div', { class: 'con-main' }, h('div', { class: 'con-left' }, h('div', { class: 'crt' }, this.cv, this.osd), h('div', { class: 'con-btns' }, this.bSel, this.bOpen, this.bSeal), this.why), h('div', { class: 'con-right' }, this.dial, this.card)));
   }
   private turn(i: number) { const n = floors().length; if (!n) return; this.idx = ((i % n) + n) % n; this.tuned = 0; this.sig = ''; }
@@ -52,14 +52,14 @@ export class SelectorPanel implements Panel {
     if (sig !== this.sig) {
       this.sig = sig; const kd = keyId ? defs(keyId)?.key : undefined, caches = b.caches.filter(c => c.floorId === f.id);
       this.dial.querySelectorAll('.tick').forEach((t, i) => { t.classList.toggle('on', i === this.idx); t.classList.toggle('sel', all[i]!.id === b.selected); t.classList.toggle('lock', !b.unlocked.includes(all[i]!.id)); });
-      attr(this.knob, 'aria-valuetext', `Level ${f.number}, ${f.name}`); attr(this.knob, 'aria-valuenow', String(this.idx));
-      clear(this.card, h('h2', null, `Level ${f.number}`, h('small', null, f.name)), h('p', { class: 'sel-sum' }, open ? f.summary : f.unlock.hint || f.summary),
+      attr(this.knob, 'aria-valuetext', floorTitle(f)); attr(this.knob, 'aria-valuenow', String(this.idx));
+      clear(this.card, h('h2', null, `Level ${f.number}`, h('small', null, f.subtitle || f.name)), h('p', { class: 'sel-sum' }, open ? f.summary : f.unlock.hint || f.summary),
         h('dl', { class: 'facts' }, h('dt', null, 'Danger'), h('dd', null, h('span', { class: 'pips', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5].map(i => h('i', { class: i <= f.danger ? 'on' : '' }))), DANGER[f.danger]),
           h('dt', null, 'Power to open'), h('dd', { class: power ? '' : 't-bad' }, `${f.powerCost} of ${Math.floor(b.power.stored)} stored`),
           kd ? [h('dt', null, 'Channel'), h('dd', null, `${kd.frequency} MHz, rune ${kd.rune}`)] : null,
           caches.length ? [h('dt', null, 'Caches left there'), h('dd', null, caches.map(c => `${c.owner}, ${c.count} ${c.count === 1 ? 'item' : 'items'}`).join('; '))] : null),
         open ? h('p', { class: 'state ok' }, glyph('check'), 'Channel known') : h('div', { class: 'locks' }, h('p', { class: 'state' }, glyph('lock'), pending ? 'No stable signal in this build' : 'Not unlocked. Unlock it at the archive'),
-          pending ? null : h('ul', { class: 'costs' }, h('li', { class: hasKey ? 'ok' : 'no' }, glyph(hasKey ? 'check' : 'cross'), keyId ? itemName(keyId) : 'No key needed'), h('li', { class: docs >= f.unlock.docs ? 'ok' : 'no' }, glyph(docs >= f.unlock.docs ? 'check' : 'cross'), `${docs}/${f.unlock.docs} subjects documented`), h('li', { class: b.rp >= unlockCost(f) ? 'ok' : 'no' }, glyph(b.rp >= unlockCost(f) ? 'check' : 'cross'), `${b.rp}/${unlockCost(f)} RP`))));
+          pending ? null : h('ul', { class: 'costs' }, h('li', { class: hasKey ? 'ok' : 'no' }, glyph(hasKey ? 'check' : 'cross'), keyId ? itemName(keyId) : 'No key needed'), h('li', { class: docs >= f.unlock.docs ? 'ok' : 'no' }, glyph(docs >= f.unlock.docs ? 'check' : 'cross'), `${Math.min(docs, f.unlock.docs)}/${f.unlock.docs} subjects documented`), h('li', { class: b.rp >= unlockCost(f) ? 'ok' : 'no' }, glyph(b.rp >= unlockCost(f) ? 'check' : 'cross'), `${Math.min(b.rp, unlockCost(f))}/${unlockCost(f)} RP`))));
       const run = view.run, sel = b.selected ? floorOf(b.selected) : undefined;
       this.bSel.disabled = !!run || !open || b.selected === f.id; this.bOpen.disabled = !!run || !sel || b.power.stored < sel.powerCost; this.bSeal.disabled = !run || (!view.self.isHost && run.inside.length > 0);
       txt(this.why, run ? (run.inside.length ? `Open to ${floorName(run.floorId)}. ${run.inside.length} still inside. Sealing now abandons them.` : `Open to ${floorName(run.floorId)}. Nobody inside.`) : !sel ? 'No channel locked.' : b.power.stored < sel.powerCost ? `${floorName(sel.id)} needs ${sel.powerCost} power. Fuel the generator or wait for the bank to charge.` : `Locked to ${floorName(sel.id)}. Ready to open.`);
@@ -70,7 +70,7 @@ export class SelectorPanel implements Panel {
   }
   private at(i: number, n: number) { return ((i / (n - 1)) * 300 - 150) * (Math.PI / 180); }
   private draw(f: FloorDef, open: boolean, t: number) {
-    const g = this.g, W = 192, H = 120, p = f.palette, calm = !this.ctx.settings.flicker;
+    const g = this.g, W = 192, H = 120, p = f.palette, calm = !flickers(this.ctx.settings);
     g.fillStyle = hex(p.fog); g.fillRect(0, 0, W, H);
     const quad = (c: number, pts: number[]) => { g.fillStyle = hex(c); g.beginPath(); for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i]!, pts[i + 1]!); g.fill(); };
     quad(p.ceiling, [0, 0, W, 0, 124, 38, 68, 38]); quad(p.floor, [0, H, W, H, 124, 82, 68, 82]); quad(p.wall, [0, 0, 68, 38, 68, 82, 0, H]); quad(p.wall2, [W, 0, 124, 38, 124, 82, W, H]); quad(p.wall, [68, 38, 124, 38, 124, 82, 68, 82]);
@@ -106,11 +106,11 @@ export class TerminalPanel implements Panel {
     const total = () => { const n = new Map<string, number>(Object.entries(b.submitted ?? {})); let v = 0; for (const r of rows) if (this.picked.has(r.s.uid)) { const k = n.get(r.s.itemId) ?? 0; v += appraise(defs(r.s.itemId), r.s.count, k); n.set(r.s.itemId, k + r.s.count); } txt(this.sum, this.picked.size ? `Worth ${v} RC. Repeats pay less until the catalog changes.` : 'Select what you can spare.'); this.bSub.disabled = !this.picked.size; };
     const sc = this.list.scrollTop, sc2 = this.cat.scrollTop;
     clear(this.list, rows.length ? rows.map(({ s, where }) => {
-      const d = defs(s.itemId), sold = b.submitted?.[s.itemId] ?? 0, v = appraise(d, s.count, sold), refuse = !d ? 'legacy' : d.unique ? 'one of a kind, refused' : !v ? 'refused' : '';
+      const d = defs(s.itemId), sold = b.submitted?.[s.itemId] ?? 0, v = appraise(d, s.count, sold), refuse = !d ? 'legacy' : d.unique ? 'refused' : !v ? 'refused' : '';
       const box = h('input', { type: 'checkbox', checked: this.picked.has(s.uid), disabled: !!refuse, onchange: () => { if (box.checked) this.picked.add(s.uid); else this.picked.delete(s.uid); total(); } });
       return h('label', { class: `tm-row${refuse ? ' off' : ''}` }, box, itemIcon(s.itemId, d), h('span', { class: 'tm-n' }, itemName(s.itemId), s.count > 1 ? ` x${s.count}` : '', sold >= 4 && !refuse ? h('small', null, ' price reduced') : null), h('span', { class: 'tm-w' }, where), h('span', { class: 'tm-v' }, refuse || `${v} RC`));
     }) : h('p', { class: 'empty' }, 'Nothing to submit. Bring something back.'));
-    clear(this.cat, b.catalog.length ? b.catalog.map((c, i) => this.slot(view, c, i)) : h('p', { class: 'empty' }, 'Catalog empty.'));
+    clear(this.cat, b.catalog.length ? b.catalog.map((c, i) => ({ c, i })).sort((a, z) => Number(!a.c.stock) - Number(!z.c.stock)).map(({ c, i }) => this.slot(view, c, i)) : h('p', { class: 'empty' }, 'Catalog empty.'));
     this.list.scrollTop = sc; this.cat.scrollTop = sc2; total();
   }
   private slot(view: GameView, c: CatalogSlot, i: number) {
@@ -118,7 +118,7 @@ export class TerminalPanel implements Panel {
     const why = c.stock <= 0 ? 'Sold out' : !bp ? 'Needs blueprint' : b.rc < c.cost ? 'Not enough RC' : !mats ? 'Missing parts' : '';
     return h('div', { class: `tm-slot${why ? ' off' : ''}` }, itemIcon(c.itemId, d), h('div', null, h('b', null, itemName(c.itemId)), h('p', null, d?.furniture?.effect ?? d?.description ?? 'No record'),
       !bp ? h('ul', { class: 'costs' }, h('li', { class: 'no' }, glyph('lock'), itemName(c.blueprint!))) : null, c.components && Object.keys(c.components).length ? costs(view, c.components) : null),
-      h('div', { class: 'tm-buy' }, h('span', null, `${c.cost} RC`), h('span', { class: 'mut' }, c.stock > 0 ? `${c.stock} left` : 'none left'), btn(why || 'Buy', () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i }), { disabled: !!why })));
+      h('div', { class: 'tm-buy' }, h('span', null, `${c.cost} RC`), h('span', { class: 'mut' }, c.stock > 0 ? `${c.stock} left` : ''), btn(why || 'Buy', () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i }), { disabled: !!why })));
   }
   hide() { this.sig = ''; this.picked.clear(); }
 }

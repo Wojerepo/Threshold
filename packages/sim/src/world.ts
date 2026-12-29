@@ -67,6 +67,7 @@ export class World {
     for (const c of this.packs(p)) for (const it of c.items) setSpoilMult(it, this.carriedRate(), this.time);
     this.players.set(id, p); this.dirty = true;
     this.all({ e: 'toast', text: `${name} is at the base.`, tone: 'info' });
+    this.hint(p, 'start', 'The console by the sealed door picks a destination and opens the threshold. Your stash is on the other side of it.');
     return { ok: true };
   }
   leave(id: string) {
@@ -83,6 +84,8 @@ export class World {
   emit(p: Player, ev: GameEvent) { if (p.events.length < 200) p.events.push(ev); }
   all(ev: GameEvent) { for (const p of this.players.values()) this.emit(p, ev); }
   toast(p: Player, text: string, tone: Tone = 'info') { this.emit(p, { e: 'toast', text, tone }); }
+  /** One-time guidance, remembered per save and per player. */
+  hint(p: Player, key: string, text: string) { const k = `hint:${key}:${p.key}`; if (this.save.stats[k]) return; this.save.stats[k] = 1; this.dirty = true; this.toast(p, text, 'info'); }
   near(at: { room: string; x: number; z: number }, max: number): Player[] {
     return [...this.players.values()].filter(p => p.m.room === at.room ? dist(p.m.x, p.m.z, at.x, at.z) < max : !!p.field && fieldDist(p.field, at.room, at.x, at.z) < max);
   }
@@ -578,7 +581,7 @@ export class World {
   haul(p: Player, itemId: string, condition: number, take: () => boolean, extra: Partial<NonNullable<Player['carrying']>> = {}) {
     if (p.carrying || !itemDef(itemId)?.furniture) return;
     if (p.m.room !== 'hub') this.noise(p, 9);
-    this.act(p, 'Lifting', 1.5 + (defs(itemId)?.weight ?? 10) / 25, () => { if (p.g.hands) this.unequip(p); if (!take()) return; p.carrying = { itemId, condition, ...extra }; if (defs(itemId)?.furniture?.twoPlayer && this.players.size > 1) this.toast(p, 'This is a two-person job. Someone can take the other end.', 'info'); this.touchInv(p); });
+    this.act(p, 'Lifting', 1.5 + (defs(itemId)?.weight ?? 10) / 25, () => { if (p.g.hands) this.unequip(p); if (!take()) return; p.carrying = { itemId, condition, ...extra }; this.hint(p, 'carry', 'Carry it back through the threshold and set it down in the base.'); if (defs(itemId)?.furniture?.twoPlayer && this.players.size > 1) this.toast(p, 'This is a two-person job. Someone can take the other end.', 'info'); this.touchInv(p); });
   }
   putdown(p: Player, x?: number, z?: number, rot?: number) {
     const c = p.carrying; if (!c) return;
@@ -716,7 +719,7 @@ export class World {
     Object.assign(hd, { to: { room: lv.start, door: 0 }, kind: 'threshold' }); Object.assign(ld, { to: { room: 'hub', door: 0 }, kind: 'threshold' }); this.hub.rev++; this.hub.name = 'Anchor base';
     for (const q of this.players.values()) { q.enteredAt = -1; q.sent.clear(); }
     for (let i = 0; i < 1 + Math.ceil(f.danger / 2); i++) this.director(run, true);
-    this.all({ e: 'runStart', floorId: f.id }); this.sound('threshold_open', 'hub', 0, -this.hub.d / 2); this.save.stats.runs = (this.save.stats.runs ?? 0) + 1; this.touchBase();
+    this.all({ e: 'runStart', floorId: f.id }); for (const q of this.players.values()) this.hint(q, 'open', 'The threshold is open. Pack food, water and a light, then walk through.'); this.sound('threshold_open', 'hub', 0, -this.hub.d / 2); this.save.stats.runs = (this.save.stats.runs ?? 0) + 1; this.touchBase();
     if (settled && caches.some(c => c.seed === mem.seed)) this.all({ e: 'toast', text: 'It is the same place as before. Exactly the same.', tone: 'eerie' });
   }
   private relay(p: Player): boolean {
@@ -874,8 +877,8 @@ export class World {
     void dyaw; void rest;
     this.emit(p, { e: 'transit' }); const run = this.run; if (!run) return;
     this.closeBox(p); p.station = null; run.visited.add(`${p.id}:${to}`);
-    if (from === 'hub') { p.inRun = true; if (p.enteredAt < 0) p.enteredAt = run.t; run.anyEntered = true; run.lost.delete(p.name); p.checkpoint = structuredClone(p.g); this.touchInv(p); }
-    if (to === 'hub') { p.inRun = false; p.checkpoint = null; run.extracted.add(p.name); run.visited.delete(`${p.id}:hub`); this.touchInv(p); this.toast(p, run.phase === 'sealing' ? 'Out. Barely.' : 'Back in the warm.', 'good'); this.dirty = true; }
+    if (from === 'hub') { p.inRun = true; if (p.enteredAt < 0) p.enteredAt = run.t; run.anyEntered = true; run.lost.delete(p.name); p.checkpoint = structuredClone(p.g); this.touchInv(p); this.hint(p, 'inside', 'You leave by this same door, and only this one. The compass points back to it. When its light starts to race, it is about to seal for good.'); }
+    if (to === 'hub') { p.inRun = false; p.checkpoint = null; run.extracted.add(p.name); run.visited.delete(`${p.id}:hub`); this.touchInv(p); this.toast(p, run.phase === 'sealing' ? 'Out. Barely.' : 'Back in the warm.', 'good'); this.hint(p, 'home', 'Stash what you found. Develop footage at the Archive, sell what you do not want at the terminal, and keep the generator fuelled.'); this.dirty = true; }
   }
   private tickRun(run: Run, dt: number) {
     run.t += dt; const left = run.total - run.t;

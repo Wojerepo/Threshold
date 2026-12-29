@@ -9,7 +9,7 @@ import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
 import { SettingsPanel } from './settings.ts';
 import { CraftPanel, SelectorPanel, TerminalPanel, type Panel } from './stations.ts';
-import { archiveTitle, dur, floorName, floorOf, inHub, type Ctx } from './lib.ts';
+import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
 
 type Tab = 'inventory' | 'craft' | 'base' | 'archive';
 type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove';
@@ -33,7 +33,7 @@ export function createUI(deps: UIDeps): IUI {
   const win = h('div', { class: 'shell-win' }, h('header', null, title, tabs, btn('Close', () => closePanels(), { class: 'x' })), body);
   const shell = h('div', { class: 'shell', hidden: true }, win), modal = h('div', { class: 'modal', hidden: true }), load = h('div', { class: 'loading', hidden: true, role: 'status' }, h('div', { class: 'ld-bars', 'aria-hidden': 'true' }), h('p')), fatalEl = h('div', { class: 'fatal', hidden: true, role: 'alert' }), overlay = h('div', { class: 'overlay' });
   const menu = new MenuScreen(ctx, t => loading(t));
-  inv.mountOverlay(overlay);
+  overlay.append(hud.toasts); inv.mountOverlay(overlay);
   root.append(hud.el, shell, modal, menu.el, overlay, load, fatalEl); deps.root.append(root);
   // Typing never reaches the game. keyup still does, so keys held before focusing a field are released properly.
   root.addEventListener('keydown', e => {
@@ -108,7 +108,7 @@ export function createUI(deps: UIDeps): IUI {
     }
     const s = summary!, name = (id: string) => id === view?.self.id ? 'You' : view?.players.find(p => p.id === id)?.name ?? id, f = floorOf(s.floorId);
     const row = (k: string, v: string) => [h('dt', null, k), h('dd', null, v)];
-    clear(modal, h('div', { class: 'card sum' }, h('h2', null, s.lost.length && !s.extracted.length ? 'Nobody came back' : 'Threshold sealed'), h('p', null, s.reason), h('dl', { class: 'facts' }, row('Destination', f ? `${floorName(s.floorId)}, ${f.name}` : s.floorId), row('Time open', dur(s.seconds)), row('Made it back', s.extracted.map(name).join(', ') || 'Nobody'), s.lost.length ? row('Lost', s.lost.map(name).join(', ')) : null, row('Rooms entered', String(s.rooms)), row('New footage', s.docs ? `${s.docs} ${s.docs === 1 ? 'subject' : 'subjects'}. Develop it at the archive` : 'None')), h('div', { class: 'stack' }, btn('Back to the base', () => { summary = null; drawModal(); if (!isOpen()) deps.resume(); }, { class: 'pri' }))));
+    clear(modal, h('div', { class: 'card sum' }, h('h2', null, s.lost.length && !s.extracted.length ? 'Nobody came back' : 'Threshold sealed'), h('p', null, s.reason), h('dl', { class: 'facts' }, row('Destination', f ? floorTitle(f) : s.floorId), row('Time open', dur(s.seconds)), row('Made it back', s.extracted.map(name).join(', ') || 'Nobody'), s.lost.length ? row('Lost', s.lost.map(name).join(', ')) : null, row('Rooms entered', String(s.rooms)), row('New footage', s.docs ? `${s.docs} ${s.docs === 1 ? 'subject' : 'subjects'}. Develop it at the archive` : 'None')), h('div', { class: 'stack' }, btn('Back to the base', () => { summary = null; drawModal(); if (!isOpen()) deps.resume(); }, { class: 'pri' }))));
     modal.querySelector<HTMLButtonElement>('.pri')?.focus();
   }
   function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
@@ -135,7 +135,6 @@ export function createUI(deps: UIDeps): IUI {
         case 'caption': hud.caption(ev.text, null); break;
         case 'chat': hud.chat(ev.from === v.self.id ? 'You' : ev.name, ev.text, ev.radio, v.players.find(p => p.id === ev.from)?.hue); break;
         case 'died': deathText = ev.text; if (dead) drawModal(); break;
-        case 'runStart': hud.toast(`The threshold is open to ${floorName(ev.floorId)}`, 'warn'); break;
         case 'runEnd': summary = ev.summary; closePanels(); drawModal(); break;
         case 'doc': hud.toast(`${ev.level === 2 ? 'Documented' : 'Partial record'}: ${ev.title || archiveTitle(ev.archiveId)}, +${ev.rp} RP`, 'good'); break;
         case 'shot': hud.toast(ev.shot.subject ? `Captured: ${ev.title}` : 'Nothing useful in frame', ev.shot.subject ? 'good' : 'info'); break;

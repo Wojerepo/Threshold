@@ -4,7 +4,7 @@ import { OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propD
 import type { GameView, Pick } from '../contracts.ts';
 import { attr, clear, cls, h, show, sty, svg, txt } from './dom.ts';
 import { glyph, itemIcon } from './icons.ts';
-import { carried, defs, have, hueColor, inHub, itemName, keyLabel, noise, wear, type Ctx } from './lib.ts';
+import { carried, defs, flickers, have, hueColor, inHub, itemName, keyLabel, noise, wear, type Ctx } from './lib.ts';
 
 const PROP_NAMES: Record<string, string> = { fix_selector: 'threshold console', fix_terminal: 'requisition terminal', fix_stash: 'stash', fix_archive: 'archive', battery_bank: 'battery bank', meg_crate: 'M.E.G. crate', meg_table: 'M.E.G. table', tv: 'television', medkit_wall: 'wall medkit', backpack_abandoned: 'abandoned backpack', corpse: 'body', pool_bin: 'pool bin' };
 const propName = (k: string) => PROP_NAMES[k] ?? k.replace(/_/g, ' ');
@@ -113,7 +113,7 @@ export class Hud {
   private ring: HTMLElement; private ringArc: SVGElement; private ringTxt = h('span');
   private downed = h('div', { class: 'downed', hidden: true }); private downBar = h('b'); private downNum = h('span');
   private team = h('div', { class: 'team' }); private teamRows = new Map<string, { row: HTMLElement; st: HTMLElement; mic: HTMLElement }>();
-  private toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
+  readonly toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
   private subs = h('div', { class: 'subs', 'aria-live': 'polite' }); private capts: { text: string; dir: number | null; el: HTMLElement; until: number }[] = [];
   private pingLayer = h('div', { class: 'pings' }); private pings: { el: HTMLElement; d: HTMLElement; room: string; x: number; z: number; until: number }[] = [];
   private hurtEl = h('div', { class: 'hurt' }); private hurtV = 0;
@@ -161,7 +161,7 @@ export class Hud {
     this.el = h('div', { class: 'hud', hidden: true },
       this.hurtEl, this.finder, this.pingLayer,
       h('div', { class: 'osd-tl' }, h('div', { class: 'osd-rec' }, this.rec, this.recTxt), this.stamp, this.roomTxt, this.team),
-      h('div', { class: 'osd-tr' }, h('div', { class: 'osd-batt' }, this.battTxt, this.batt), this.counter, this.toasts),
+      h('div', { class: 'osd-tr' }, h('div', { class: 'osd-batt' }, this.battTxt, this.batt), this.counter),
       this.compass, this.cross, this.prompt, this.ring, this.downed, this.carry,
       h('div', { class: 'osd-bl' }, h('div', { class: 'chat' }, this.chatLog, this.chatBox), this.status, this.breath, this.vitals),
       h('div', { class: 'osd-bc' }, this.subs, bar), h('div', { class: 'osd-br' }, this.held), this.clickHint);
@@ -221,7 +221,7 @@ export class Hud {
 
   update(view: GameView, pick: Pick | null, panel: boolean) {
     const { self } = view, s = this.s, now = performance.now(), hub = inHub(view);
-    const c = self.corruption, k = s.flicker ? s.glitch : 0;
+    const c = self.corruption, k = flickers(s) ? s.glitch : 0;
     const bad = clamp(Math.max(c.sanity, c.stability * 0.8, c.proximity, c.base * 0.5)) * k;
     const beat = Math.floor(view.t * 8);
     const garble = (str: string, salt: number) => {
@@ -230,11 +230,11 @@ export class Hud {
       for (let i = 0; i < str.length; i++) out += str[i]! >= '0' && str[i]! <= '9' && noise(beat, salt * 31 + i) < bad * bad * 0.5 ? GARBAGE[Math.floor(noise(beat, salt + i * 7) * GARBAGE.length)]! : str[i]!;
       return out;
     };
-    cls(this.el, 'behind', panel);
+    cls(this.el, 'behind', panel); cls(this.toasts, 'low', panel);
 
     // --- tape header
     const rolling = self.recording > 0;
-    const dotOn = !hub && (!s.flicker || (bad > 0.25 ? noise(Math.floor(view.t * 10), 3) > bad * 0.6 : view.t % 1.6 < 1.1));
+    const dotOn = !hub && (!flickers(s) || (bad > 0.25 ? noise(Math.floor(view.t * 10), 3) > bad * 0.6 : view.t % 1.6 < 1.1));
     cls(this.rec, 'on', dotOn || rolling); txt(this.recTxt, hub && !rolling ? 'STBY' : 'REC');
     const d = new Date(this.epoch + Math.floor(view.t / 60) * 60000), hh = d.getUTCHours();
     txt(this.stamp, garble(`${hh < 12 ? 'AM' : 'PM'} ${String(hh % 12 || 12).padStart(2)}:${String(d.getUTCMinutes()).padStart(2, '0')}  ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getUTCMonth()]} ${d.getUTCDate()} 1996`, 1));
@@ -285,12 +285,12 @@ export class Hud {
     // --- compass and threshold glyph
     show(this.compass, !!self.signal || (!!view.run && !hub));
     if (self.signal) {
-      const g = self.signal, t = view.t, calm = s.flicker ? 1 : 0.35;
+      const g = self.signal, t = view.t, calm = flickers(s) ? 1 : 0.35;
       let a = -wrapAngle(g.yaw - view.pose.yaw);
       a += g.jitter * (Math.sin(t * 3.1 * calm) * 0.6 + Math.sin(t * 7.7 * calm + 1) * 0.5 * calm);
       if (g.jitter > 0.6) a += t * (g.jitter - 0.6) * 9 * calm;
       sty(this.needle, 'transform', `rotate(${((a * 180) / Math.PI).toFixed(0)}deg)`);
-      const fl = s.flicker && noise(beat, 60) < g.jitter * 0.45 ? 0.35 : 1;
+      const fl = flickers(s) && noise(beat, 60) < g.jitter * 0.45 ? 0.35 : 1;
       sty(this.compass.firstElementChild as SVGElement, 'opacity', ((0.25 + 0.75 * g.strength) * fl).toFixed(2));
     } else sty(this.compass.firstElementChild as SVGElement, 'opacity', '0.15');
     if (view.run) {
@@ -298,12 +298,12 @@ export class Hud {
       const f = clamp(view.run.t / (view.run.total || 1)), period = 4 * Math.pow(0.125, f);
       this.gatePhase = (this.gatePhase + view.dt / period) % 1;
       const p = Math.pow(1 - this.gatePhase, 2), ph = view.run.phase;
-      sty(this.gate, '--pulse', (ph === 'sealed' ? 0 : s.flicker ? p : 0.3 + 0.5 * (0.5 + 0.5 * Math.cos(this.gatePhase * 6.283))).toFixed(2));
+      sty(this.gate, '--pulse', (ph === 'sealed' ? 0 : flickers(s) ? p : 0.3 + 0.5 * (0.5 + 0.5 * Math.cos(this.gatePhase * 6.283))).toFixed(2));
       attr(this.gate, 'data-phase', ph); txt(this.gateTxt, ph === 'sealing' ? 'Sealing' : ph === 'sealed' ? 'Sealed' : '');
     }
 
     // --- crosshair, prompt, timed action
-    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
+    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
     const sig = p ? JSON.stringify(p) : '';
     if (sig !== this.promptSig) {
       this.promptSig = sig; show(this.prompt, !!p);

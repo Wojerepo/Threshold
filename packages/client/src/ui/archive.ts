@@ -6,7 +6,7 @@ import type { GameView } from '../contracts.ts';
 import { btn, clear, cls, h, svg, txt } from './dom.ts';
 import { SILHOUETTE, glyph, glyphFor, glyphMarkup } from './icons.ts';
 import { DANGER, type Panel } from './stations.ts';
-import { defs, fullDocs, have, itemName, type Ctx } from './lib.ts';
+import { defs, floorTitle, fullDocs, have, itemName, type Ctx } from './lib.ts';
 
 type Tab = ArchiveDef['category'] | 'floors' | 'plans' | 'goals';
 const TABS: [Tab, string][] = [['entity', 'Entities'], ['room', 'Rooms'], ['anomaly', 'Anomalies'], ['resource', 'Resources'], ['floors', 'Destinations'], ['plans', 'Blueprints'], ['goals', 'Milestones']];
@@ -66,14 +66,14 @@ export class ArchivePanel implements Panel {
     const cur = all.find(f => f.id === this.pick) ?? all.find(f => !b.unlocked.includes(f.id) && f.status === 'active') ?? all[0];
     clear(this.left, h('p', { class: 'j-count' }, `${b.unlocked.length} of ${all.length} destinations open`), h('div', { class: 'j-list' }, all.map(f => {
       const o = b.unlocked.includes(f.id);
-      return h('button', { type: 'button', class: f === cur ? 'on' : '', onclick: () => { this.pick = f.id; } }, glyph(o ? 'check' : 'lock'), h('b', null, `Level ${f.number}`), h('span', null, f.name), h('em', null, o ? 'Open' : f.status === 'pending' ? 'No signal' : 'Locked'));
+      return h('button', { type: 'button', class: f === cur ? 'on' : '', onclick: () => { this.pick = f.id; } }, glyph(o ? 'check' : 'lock'), h('b', null, `Level ${f.number}`), h('span', null, f.subtitle || f.name), h('em', null, o ? 'Open' : f.status === 'pending' ? 'No signal' : 'Locked'));
     })));
     if (!cur) { clear(this.right); return; }
     const o = b.unlocked.includes(cur.id), k = cur.unlock.key, hasK = !k || have(view, k) > 0, cost = unlockCost(cur), ok = hasK && docs >= cur.unlock.docs && b.rp >= cost && cur.status === 'active';
     const need = (met: boolean, s: string) => h('li', { class: met ? 'ok' : 'no' }, glyph(met ? 'check' : 'cross'), s);
-    clear(this.right, h('h2', null, `Level ${cur.number}, ${cur.name}`), h('p', { class: 'mut' }, cur.subtitle), h('p', { class: 'typed' }, o ? cur.summary : cur.unlock.hint), h('p', null, `Danger: ${DANGER[cur.danger]!.toLowerCase()}`),
+    clear(this.right, h('h2', null, floorTitle(cur)), h('p', { class: 'typed' }, o ? cur.summary : cur.unlock.hint), h('p', null, `Danger: ${DANGER[cur.danger]!.toLowerCase()}`),
       cur.status === 'pending' ? h('p', { class: 'note' }, 'The channel exists. Nothing answers on it yet.') : o ? h('p', { class: 'stamp' }, 'Open')
-        : h('div', null, h('h3', null, 'To open this channel'), h('ul', { class: 'costs' }, k ? need(hasK, itemName(k)) : null, need(docs >= cur.unlock.docs, `${docs} of ${cur.unlock.docs} subjects documented in full`), need(b.rp >= cost, `${b.rp} of ${cost} research points`)),
+        : h('div', null, h('h3', null, 'To open this channel'), h('ul', { class: 'costs' }, k ? need(hasK, itemName(k)) : null, need(docs >= cur.unlock.docs, `${Math.min(docs, cur.unlock.docs)} of ${cur.unlock.docs} subjects documented in full`), need(b.rp >= cost, `${Math.min(b.rp, cost)} of ${cost} research points`)),
           this.readOnly ? null : btn(`Unlock Level ${cur.number}`, () => this.ctx.send({ t: 'unlock', floorId: cur.id }), { class: 'ink', disabled: !ok })));
   }
   private plans(view: GameView) {

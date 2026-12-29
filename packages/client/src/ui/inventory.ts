@@ -102,7 +102,8 @@ export class InventoryPanel {
     const { inv, self } = view;
     if (!inv) return;
     const ref = this.rightRef(), rc = ref ? containerOf(inv, view, ref) : null, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
-    const cell = Math.round(3.8 * rem);
+    const packW = Math.max(5, inv.rig?.w ?? 0, inv.backpack?.w ?? 0), cols = 6 + packW + (ref ? Math.max(5, rc?.w ?? 0) : 0);
+    const cell = Math.max(24, Math.min(Math.round(3.8 * rem), Math.floor((innerWidth - 15 * rem) / cols)));
     const sig = [inv.rev, view.base?.rev, ref, rc?.items.length, self.hands?.uid, self.hands?.count, self.hands?.dur?.toFixed(0), self.hands?.ammo, cell, JSON.stringify(this.ctx.settings.keys)].join('|');
     if (sig !== this.sig) { this.sig = sig; this.cell = cell; this.el.style.setProperty('--cell', `${cell}px`); this.build(view, ref, rc); }
     const cap = self.cap || WEIGHT_CAP;

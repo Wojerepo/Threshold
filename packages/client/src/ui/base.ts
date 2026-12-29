@@ -53,7 +53,7 @@ export class BasePanel implements Panel {
     for (let i = Math.ceil(-d / 2); i < d / 2; i++) m += `<path class="pl-grid" d="M${-w / 2} ${i}H${w / 2}"/>`;
     for (const r of room?.doors ?? []) { const p = doorPos({ w, d }, r), ns = r.wall === 'n' || r.wall === 's'; m += `<rect class="pl-door" x="${p.x - (ns ? 0.75 : 0.12)}" y="${p.z - (ns ? 0.12 : 0.75)}" width="${ns ? 1.5 : 0.24}" height="${ns ? 0.24 : 1.5}"/>`; }
     for (const q of room?.walls ?? []) m += `<path class="pl-wall" d="M${q.x1} ${q.z1}L${q.x2} ${q.z2}"/>`;
-    for (const p of room?.props ?? []) if (FIX[p.kind]) m += `<g class="pl-fix" transform="translate(${p.x} ${p.z})"><rect x="-.6" y="-.32" width="1.2" height=".64" transform="rotate(${deg(p.rot)})"/><text y=".09">${FIX[p.kind]}</text></g>`;
+    for (const p of room?.props ?? []) if (FIX[p.kind]) m += `<g class="pl-fix" transform="translate(${p.x} ${p.z})"><rect x="-.6" y="-.32" width="1.2" height=".64" transform="rotate(${deg(p.rot)})"/><text x="${clamp(p.x, 0.9 - w / 2, w / 2 - 0.9) - p.x}" y=".09">${FIX[p.kind]}</text></g>`;
     const s = svg(m, `${-w / 2 - 0.5} ${-d / 2 - 0.5} ${w + 1} ${d + 1}`, 'plan-svg'); s.removeAttribute('aria-hidden');
     for (const f of b.furniture) {
       const o = f.cable && b.outlets.find(q => q.id === f.cable!.outlet);
@@ -80,7 +80,7 @@ export class BasePanel implements Panel {
     const def = defs(f.itemId), fu = def?.furniture, w = fu?.footprint.w ?? 0.8, d = fu?.footprint.d ?? 0.8, k = Math.min(w, d, 1) * 0.85;
     const st = f.condition <= 0 ? 'broken' : fu?.draw ? (f.powered ? 'live' : 'dead') : '';
     return `<g class="pl-f ${st}${f.uid === this.sel ? ' sel' : ''}" transform="${this.tf(f.x, f.z, f.rot)}"><rect x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx=".05"/><path class="pl-front" d="M${-w * 0.3} ${d / 2 - 0.05}H${w * 0.3}"/><g class="pl-g" transform="scale(${k / 24}) translate(-12 -12)">${glyphMarkup(def ? glyphFor(f.itemId, def) : 'unknown')}</g>`
-      + `${wires(fu) ? `<g class="pl-plug" transform="translate(${w / 2} ${-d / 2})"><circle r=".18"/><path d="M-.06 -.08V0M.06 -.08V0M0 .02V.09"/></g>` : ''}<title>${esc(itemName(f.itemId))}</title></g>`;
+      + `${wires(fu) ? `<g class="pl-plug" transform="translate(${w / 2 + 0.06} ${-d / 2 - 0.06})"><circle r=".18"/><path d="M-.06 -.08V0M.06 -.08V0M0 .02V.09"/></g>` : ''}<title>${esc(itemName(f.itemId))}</title></g>`;
   }
   private tf(x: number, z: number, rot: number) { return `translate(${x.toFixed(3)} ${z.toFixed(3)}) rotate(${deg(rot)})`; }
   private pt(e: PointerEvent) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.s!.getScreenCTM()!.inverse()); return { x: p.x, z: p.y }; }

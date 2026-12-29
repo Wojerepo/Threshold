@@ -149,7 +149,6 @@ const G: Record<string, string> = {
   rotate: '<path d="M19 8a8 8 0 1 0 1 5M20 3v5h-5"/>',
 };
 export const glyph = (name: string, c = 'ico') => svg(G[name] ?? G['unknown']!, '0 0 24 24', c);
-export const glyphNames = () => Object.keys(G);
 /** Inner markup of a glyph, for embedding in a larger drawing. */
 export const glyphMarkup = (name: string) => G[name] ?? G['unknown']!;
 
@@ -174,7 +173,7 @@ const RULES: [RegExp, string][] = [
   [/outlet_strip/, 'strip'], [/cable/, 'cable'], [/pack\.rig/, 'rig'], [/backpack/, 'backpack'], [/water_sample/, 'drop'], [/sample/, 'sample'], [/document|page|note|report|letter|map$/, 'page'], [/phone/, 'phone'], [/tape|vhs|cassette/, 'tape'],
 ];
 const BY_CAT: Record<string, string> = {
-  food: 'can', water: 'bottle', medical: 'firstaid', power: 'battery', tool: 'kit', weapon: 'knife', ammo: 'ammo', pack: 'backpack', furniture: 'chair', cable: 'cable',
+  food: 'can', water: 'bottle', medical: 'firstaid', power: 'battery', tool: 'kit', weapon: 'knife', ammo: 'ammo', pack: 'backpack', furniture: 'box', cable: 'cable',
   research: 'page', key: 'key', blueprint: 'blueprint', component: 'gear', junk: 'box', tech: 'chip',
 };
 const memo = new Map<string, string>();
