@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
 const D=__dirname+'/dist', O=__dirname+'/shots'; fs.mkdirSync(O,{recursive:true});
 const srv=http.createServer((q,r)=>{const f=path.join(D,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));if(!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html'});r.end(fs.readFileSync(f));}).listen(0);
 (async()=>{const only=process.argv[2]?new RegExp(process.argv[2]):null, sizes=(process.argv[3]||'1280x720,1920x1080').split(',');const b=await chromium.launch();const U='http://localhost:'+srv.address().port+'/';
@@ -22,9 +22,9 @@ await pg.waitForTimeout(300);
 await pg.evaluate(()=>{H.look({kind:'furniture',id:'f-lamp'})});await shot('10-hud-hub');
 await pg.evaluate(()=>H.action('inventory'));await shot('20-inv');
 if(await pg.locator('.inv-packs .tile').count()){await pg.hover('.inv-packs .tile >> nth=0');await shot('21-tip');await pg.click('.inv-packs .tile >> nth=1',{button:'right'});await shot('22-ctx');await pg.keyboard.press('Escape')}
-for(const [n,t] of [['23-craft','Craft'],['24-base','Base'],['25-archive-ro','Archive']]){await pg.click(`.shell-tabs button:has-text("${t}")`);await shot(n)}
+for(const [n,t] of [['23-craft','Craft'],['24-build','Build'],['24-base','Base'],['25-archive-ro','Archive']]){await pg.click(`.shell-tabs button:has-text("${t}")`);await shot(n);if(t==='Build'){await pg.locator('.bd-nav button').nth(5).click();await shot('24-finish')}}
 await pg.click('.shell-tabs button:has-text("Base")');await pg.click('.dev-n >> nth=1');await shot('26-base-sel');await pg.keyboard.press('Escape');
-await st('stash');await shot('30-stash');await st('selector');await pg.waitForTimeout(500);await shot('31-selector');await pg.click('.tick >> nth=6');await pg.waitForTimeout(600);await shot('32-selector-locked');
+await st('stash');await shot('30-stash');await st('selector');await pg.waitForTimeout(500);await shot('31-selector');await pg.click('.rk-cover');await pg.waitForTimeout(300);await shot('32-selector-rack');await pg.evaluate(()=>{const w=H.world,r=w.route;w.power.stored=90;w.save.research.unlocked.push('floor.level_0','floor.level_1','floor.level_6');w.touchBase();const n=String(550+r.drift).padStart(4,'0');r.digits=[...n].map(Number);r.jack=4;r.on=true;r.fade=[...r.base];r.lock=.45});await pg.waitForTimeout(500);await shot('33-selector-tuning');
 await st('terminal');await pg.click('.tm-row input:enabled >> nth=0');await shot('33-terminal');await st('bench');await shot('34-bench');await st('stove');await shot('35-stove');
 await st('archive');await shot('40-arch');for(const t of ['Rooms','Anomalies','Resources','Destinations','Blueprints','Milestones']){await pg.click(`.j-tabs button:has-text("${t}")`);await shot('41-arch-'+t)}
 await st(null);await pg.evaluate(()=>{H.action('escape')});await shot('50-pause');await pg.click('.modal .btn:has-text("Settings")');const df=pg.locator('.modal .set-nav button:has-text("Difficulty")');if(await df.count())await df.click();await shot('51-difficulty');await pg.keyboard.press('Escape');await pg.keyboard.press('Escape');

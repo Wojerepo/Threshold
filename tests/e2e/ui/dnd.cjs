@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');const http=require('http'),fs=require('fs'),path=require('path');const D=__dirname+'/dist';
+const { chromium } = require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const D=__dirname+'/dist';
 const srv=http.createServer((q,r)=>{const f=path.join(D,q.url.split('?')[0].replace(/\/$/,'/index.html'));if(!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html'});r.end(fs.readFileSync(f));}).listen(0);
 let fails=0;const ok=(c,m,x='')=>{console.log(c?'ok  ':'FAIL',m,c?'':JSON.stringify(x));if(!c)fails++};
 (async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>{console.log('PAGEERR',e.stack);fails++});await p.goto('http://localhost:'+srv.address().port+'/');await p.evaluate(()=>H.start());await p.waitForTimeout(200);

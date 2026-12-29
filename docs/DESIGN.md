@@ -17,7 +17,7 @@ The original design document is the specification. This page maps each of its se
 | 10 Generation | `sim/src/worldgen.ts` | Directed room graph. About 32 to 49 rooms. Every room always has a route home, tested over 60 seeds per floor and after every rearrangement |
 | 11 Look | `client/src/render`, `client/src/ui` | Stencil portals, scanned CC0 materials, baked soft light and torch shadows, skinned and dressed characters, one corruption struct, per-floor palettes, camcorder HUD. Art is built by scripts in `art/`; see `ART_PIPELINE.md` |
 | 12 Audio | `client/src/audio` | All synthesised; captions for every meaningful cue |
-| 14 Floors | `content/src/floors` | 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 37 |
+| 14 Floors | `content/src/floors` | 0 to 11, 16, 17, 20, 31, 33, 34, 36, 37, 40, 46, 52, 80, 128 |
 | 15 Entities | `content/src/entities.ts`, `sim/src/ai.ts` | 19, each with its own state machine rules |
 | 16 Research | `hub.ts` `document`, `world.ts` `subjectFor` | Photo, video and scan with quality gates; 105 Archive entries; 57 recipes; 21 blueprints |
 | 19 Accessibility | `client/src/ui/settings.ts` | Warning, glitch slider, no-flicker mode, motion options, mask edges on or off, captions, colour modes, difficulty modifiers |

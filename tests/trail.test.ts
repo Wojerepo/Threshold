@@ -4,13 +4,13 @@ import { World, solvable } from '@threshold/sim';
 import { Bot } from './bot.ts';
 
 const run = (w: World, s: number) => { for (let i = 0; i < s / 0.05; i++) w.tick(0.05); };
-const inside = (seed = 7, floor = 'floor.level_4') => { const w = new World(World.newSave('T', seed)), b = new Bot(w); if (!w.save.research.unlocked.includes(floor)) w.save.research.unlocked.push(floor); w.save.difficulty.aggression = 0; w.power.stored = 100; b.cmd({ t: 'select', floorId: floor }); b.cmd({ t: 'open' }); for (let i = 0; i < 400 && b.p.m.room === 'hub'; i++) { b.door(w.hub.doors[0]!, w.hub, 0.05); w.tick(0.05); } expect(b.p.m.room).not.toBe('hub'); return { w, b }; };
+const inside = (seed = 7, floor = 'floor.level_4') => { const w = new World(World.newSave('T', seed)), b = new Bot(w); if (!w.save.research.unlocked.includes(floor)) w.save.research.unlocked.push(floor); w.save.difficulty.aggression = 0; w.power.stored = 100; w.selected = floor; b.cmd({ t: 'open' }); for (let i = 0; i < 400 && b.p.m.room === 'hub'; i++) { b.door(w.hub.doors[0]!, w.hub, 0.05); w.tick(0.05); } expect(b.p.m.room).not.toBe('hub'); return { w, b }; };
 const at = (b: Bot, room: string, x = 0, z = 0) => Object.assign(b.p.m, { room, x, z, vx: 0, vz: 0 });
 const deep = (w: World, n: number) => [...w.run!.rooms.values()].filter(r => r.depth === n)[0]!;
 const sig = (w: World) => w.snapshot('bot').self.signal!;
 
 describe('the threshold clock', () => {
-  it('holds for fifteen to thirty minutes, never the same twice', () => { const w = new World(World.newSave('T', 3)), b = new Bot(w), seen = new Set<number>(), seeds = new Set<number>(); for (let i = 0; i < 40; i++) { w.power.stored = 100; b.cmd({ t: 'select', floorId: 'floor.level_4' }); b.cmd({ t: 'open' }); expect(w.run!.total).toBeGreaterThanOrEqual(900); expect(w.run!.total).toBeLessThanOrEqual(1800); seen.add(w.run!.total); seeds.add(w.run!.seed); w.endRun('t'); } expect(seen.size).toBeGreaterThan(30); expect(seeds.size).toBe(40); });
+  it('holds for fifteen to thirty minutes, never the same twice', () => { const w = new World(World.newSave('T', 3)), b = new Bot(w), seen = new Set<number>(), seeds = new Set<number>(); for (let i = 0; i < 40; i++) { w.power.stored = 100; w.selected = 'floor.level_4'; b.cmd({ t: 'open' }); expect(w.run!.total).toBeGreaterThanOrEqual(900); expect(w.run!.total).toBeLessThanOrEqual(1800); seen.add(w.run!.total); seeds.add(w.run!.seed); w.endRun('t'); } expect(seen.size).toBeGreaterThan(30); expect(seeds.size).toBe(40); });
   it('rooms hold still for as long as the door is open', () => { const { w } = inside(5, 'floor.level_0'), pic = () => JSON.stringify([...w.run!.rooms.values()].map(r => [r.id, r.w, r.d, r.doors.map(d => [d.wall, d.at, d.to])])), a = pic(); run(w, 300); expect(pic()).toBe(a); }, 30000);
 });
 describe('signal', () => {

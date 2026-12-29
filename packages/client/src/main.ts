@@ -1,19 +1,20 @@
-import { BUILD_GRID, cellRect, digRefusal, digTarget, hubFits, defaultSettings, furnitureObb, furnitureObbs, furnitureSolid, snapPlacement, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
+import { makeInvite, TOPS, crowded, furnitureTop, perches, topAt, BUILD_GRID, cellRect, digRefusal, digTarget, hubFits, defaultSettings, furnitureObb, furnitureObbs, furnitureSolid, snapPlacement, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
 import { ITEMS, itemDef } from '@threshold/content';
 import { World } from '@threshold/sim';
-import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session } from './contracts.ts';
+import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session, GameView } from './contracts.ts';
 import * as render from './render/index.ts';
 const { createRenderer } = render, createPreview = (render as { createPreview?: import('./contracts.ts').UIDeps['createPreview'] }).createPreview;
 import { createUI } from './ui/index.ts';
 import { createAudio } from './audio/index.ts';
-import { connectRemote, type RemoteSession } from './net/remote.ts';
+import { connectRemote, joinRemote, type RemoteSession } from './net/remote.ts';
 import { VoiceChat } from './net/voice.ts';
 import { ClientState } from './game/state.ts';
 import { Input } from './game/input.ts';
+import { isFull, setFull } from './game/fullscreen.ts';
 import { LocalSession } from './game/local.ts';
 import { allSaves, getSave, putSave, removeSave } from './game/saves.ts';
 
-interface Desktop { version: string; host(): Promise<{ address: string; port: number }>; quit(): void; lanAddresses(): Promise<string[]> | string[] }
+interface Desktop { version: string; host(): Promise<{ address: string; port: number }>; quit(): void; lanAddresses(): Promise<string[]> | string[]; reach?(): Promise<{ reach: 'open' | 'norouter' | 'refused' | 'cgnat' | 'offline'; publicIp: string | null; port: number; address: string; localPort: number }>; unreach?(): Promise<void> }
 const desktop = (globalThis as { thresholdDesktop?: Desktop }).thresholdDesktop;
 const SKEY = 'threshold.settings';
 function loadSettings(): Settings {
@@ -48,7 +49,7 @@ async function start(s: Session) {
 async function leave(error?: string) {
   building = null;
   const s = session; session = null; voice?.dispose(); voice = null; input.enabled = false; input.unlock();
-  if (s) { await s.close().catch(() => {}); if (hostBase) await pull(hostBase.base, hostBase.id).catch(() => {}); hostBase = null; }
+  if (s) { await s.close().catch(() => {}); if (hostBase) void desktop?.unreach?.().catch(() => {}); if (hostBase) await pull(hostBase.base, hostBase.id).catch(() => {}); hostBase = null; }
   state = new ClientState(); ui.loading(null); ui.showMenu(error);
 }
 /** After hosting, copy the base we hosted back into local storage if the server's copy is newer. */
@@ -73,10 +74,14 @@ const menu: MenuHost = {
       const saveId = up.ok ? raw.id : null;
       const s = await connectRemote({ address: desktop ? `127.0.0.1:${h.port}` : location.host, create: { saveId, name: raw.name }, playerName: settings.playerName, playerKey: settings.playerKey });
       s.address = `${h.address}:${h.port}`; hostBase = { base, id: raw.id }; await start(s);
+      if (desktop?.reach) { // the router can take a few seconds: the lobby is open meanwhile
+        ui.lobby({ way: 'opening', invite: makeInvite([s.address], s.roomCode!) });
+        void desktop.reach().then(r => { if (session !== s) return; const lan = `${r.address}:${r.localPort}`; ui.lobby({ way: r.reach, forward: `TCP ${r.localPort} to ${r.address}`, invite: makeInvite(r.publicIp ? [`${r.publicIp}:${r.port}`, lan] : [lan], s.roomCode!) }); }, () => { if (session === s) ui.lobby({ way: 'norouter' }); });
+      }
     } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
   },
   async joinLobby(address, code) {
-    ui.loading('Knocking'); try { await start(await connectRemote({ address, code, playerName: settings.playerName, playerKey: settings.playerKey })); } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
+    ui.loading('Knocking'); try { await start(await joinRemote({ address, code, playerName: settings.playerName, playerKey: settings.playerKey })); } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
   },
   async listSaves() { return (await allSaves()).map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt, tier: s.base?.tier ?? 0, hours: (s.worldTime ?? 0) / 3600 })); },
   deleteSave: removeSave,
@@ -100,17 +105,24 @@ function ghost() {
   if (building === DIGGING && !state.view?.self.carrying) { const v = state.view; if (!v?.base || v.pose.room !== 'hub' || v.self.action) return null; const c = digTarget(v.base, v.pose.x, v.pose.z, v.pose.yaw); if (!c) return null; const r = cellRect(...c); return { itemId: DIGGING, x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, rot: 0, valid: !digRefusal(v.base, ...c), cell: c }; }
   const v = state.view, itemId = v?.self.carrying?.itemId ?? building; if (!v || !itemId || v.pose.room !== 'hub') return null;
   const p = renderer.floorPoint(v), d = itemDef(itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
+  const over = perches(d) && v.base ? aimTop(v) : null; if (over) { const rot = snapPlacement(d, over.x, over.z, v.pose.yaw + Math.PI + ghostRot).rot, x = Math.round(over.x * 20) / 20, z = Math.round(over.z * 20) / 20, y = furnitureTop(v.base!.furniture, id => itemDef(id)?.furniture, d, x, z); if (y) return { itemId, x, z, y, rot, valid: Math.hypot(x - v.pose.x, z - v.pose.z) < 4.5 && !crowded(v.base!.furniture, id => itemDef(id)?.furniture, d, x, z) }; }
   const s0 = snapPlacement(d, p.x, p.z, v.pose.yaw + Math.PI + ghostRot), snap = s0.rot; if (d.structure) { p.x = s0.x; p.z = s0.z; } const o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
   const inside = !v.base || hubFits(v.base, p.x, p.z, ex, ez);
   const x = Math.max(-r.w / 2 + ex + 0.02, Math.min(r.w / 2 - ex - 0.02, p.x)), z = Math.max(-r.d / 2 + ez + 0.02, Math.min(r.d / 2 - ez - 0.02, p.z));
   return { itemId, x: d.structure ? Math.round(x / BUILD_GRID) * BUILD_GRID : x, z: d.structure ? Math.round(z / BUILD_GRID) * BUILD_GRID : z, rot: snap, valid: inside && Math.hypot(x - v.pose.x, z - v.pose.z) < 4.5 && (!building || !v.base || fits(v, itemId, x, z, snap)) };
+}
+/** Where the crosshair meets the nearest table top, if it meets one. */
+function aimTop(v: GameView) {
+  const c = Math.cos(v.pose.pitch), dx = -Math.sin(v.pose.yaw) * c, dy = Math.sin(v.pose.pitch), dz = -Math.cos(v.pose.yaw) * c; if (dy > -0.05) return null; let best: { x: number; z: number; t: number } | null = null;
+  for (const f of v.base!.furniture) { const d = itemDef(f.itemId)?.furniture, h = d && TOPS[d.prop]; if (!d || !h || h > v.pose.eye) continue; const t = (h - v.pose.eye) / dy, x = v.pose.x + dx * t, z = v.pose.z + dz * t; if (t < 4 && (!best || t < best.t) && topAt([{ kind: d.prop, x: f.x, z: f.z, rot: f.rot }], x, z, 0.1)) best = { x, z, t }; }
+  return best;
 }
 /** Same overlap rule the host applies, so the ghost does not lie. */
 function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: number, rot: number) {
   const d = itemDef(itemId)!.furniture!; if (!furnitureSolid(d)) return true;
   const box = (o: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)); return { x: o.x, z: o.z, ex: o.hw * c + o.hd * s, ez: o.hw * s + o.hd * c }; };
   const mine = furnitureObbs({ x, z, rot }, d).map(box);
-  for (const f of v.base!.furniture) { const q = itemDef(f.itemId)?.furniture; if (!q || !furnitureSolid(q) || (d.structure && q.structure && !(q.structure === d.structure && f.x === x && f.z === z))) continue; for (const a of furnitureObbs(f, q).map(box)) for (const b of mine) if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.03 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.03) return false; }
+  for (const f of v.base!.furniture) { const q = itemDef(f.itemId)?.furniture; if (!q || !furnitureSolid(q) || furnitureTop(v.base!.furniture, id => itemDef(id)?.furniture, q, f.x, f.z, f.uid) || (d.structure && q.structure && !(q.structure === d.structure && f.x === x && f.z === z))) continue; for (const a of furnitureObbs(f, q).map(box)) for (const b of mine) if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.03 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.03) return false; }
   return true;
 }
 const stopBuild = () => { building = null; ghostRot = 0; };
@@ -140,6 +152,8 @@ input.onAction = (a, down) => {
     default: { const m = /^slot(\d)$/.exec(a); if (m) send({ t: 'slot', slot: Number(m[1]) - 1 }); }
   }
 };
+let cursorOff = false; function canvasCursor(hide: boolean) { hide = hide && !input.noLock; if (hide !== cursorOff) { cursorOff = hide; document.documentElement.style.cursor = hide ? 'none' : ''; } }
+addEventListener('keydown', e => { if ((e.altKey && e.code === 'Enter') || (e.code === 'F11' && !(window as { thresholdDesktop?: unknown }).thresholdDesktop)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) void setFull(!isFull()).then(ok => { if (!ok) ui.onEvent({ e: 'toast', text: 'This window does not allow full screen.', tone: 'warn' }, state.view!); }); } }, true);
 input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 let wheelAt = 0;
@@ -157,15 +171,21 @@ addEventListener('keydown', e => { const t = e.target as HTMLInputElement | null
 
 // ------------------------------------------------------------------ loop
 let last = performance.now(), queue: InputCmd[] = [], sendAt = 0;
+/** Behind an open panel the room only needs to look alive, so it is drawn about eight times a second. */
+let drawnAt = 0, owed = 0;
+function drawWorld(v: GameView, now: number) {
+  owed += v.dt; if (ui.open && now - drawnAt < 120) return; const dt = v.dt; v.dt = Math.min(0.15, owed); owed = 0; drawnAt = now;
+  renderer.setGhost(ghost()); renderer.render(v); v.dt = dt;
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
   const v = state.view; if (!v || !session) return;
-  v.uiOpen = ui.open; const active = !ui.open && (input.locked || input.noLock);
+  v.uiOpen = ui.open; const active = !ui.open && (input.locked || input.free); if (ui.open) input.rest(); canvasCursor(active);
   const cmd = state.frame(input.sample(dt, active), dt, now); if (cmd) queue.push(cmd);
   if (queue.length && now >= sendAt) { sendAt = now + (session.mode === 'solo' ? 0 : 33); send({ t: 'input', i: queue }); queue = []; }
   lastPick = ui.open || v.self.state === 'dead' ? null : renderer.pick(v, v.self.carrying ? 0 : 2.6);
-  renderer.setGhost(ghost()); renderer.render(v); audio.update(v); voice?.update(v); ui.update(v, lastPick);
+  drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);
 }
 try {
   renderer = createRenderer(canvas);

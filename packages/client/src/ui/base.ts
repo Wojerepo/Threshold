@@ -1,6 +1,6 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
 import type { BaseView } from '@threshold/shared';
-import { OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
+import { crowded, furnitureTop, OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -120,7 +120,8 @@ export class BasePanel implements Panel {
     const v = this.view!, room = v.rooms.get('hub'), q = defs(g.f.itemId)?.furniture; if (!q || !room) return true;
     const box = (o: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)); return { x: o.x, z: o.z, w: o.hw * c + o.hd * s, d: o.hw * s + o.hd * c }; }, all = furnitureObbs({ x: g.x, z: g.z, rot: g.rot }, q).map(box);
     if (all.some(e => !hubFits(v.base!, e.x, e.z, e.w, e.d))) return false;
-    return !furnitureSolid(q) || !v.base!.furniture.some(o => { const p = defs(o.itemId)?.furniture; if (!p || o.uid === g.f.uid || !furnitureSolid(p) || (q.structure && p.structure && !(p.structure === q.structure && o.x === g.x && o.z === g.z))) return false; return furnitureObbs(o, p).map(box).some(a => all.some(e => Math.abs(a.x - e.x) < a.w + e.w - 0.03 && Math.abs(a.z - e.z) < a.d + e.d - 0.03)); });
+    const D = (id: string) => defs(id)?.furniture; if (furnitureTop(v.base!.furniture, D, q, g.x, g.z, g.f.uid)) return !crowded(v.base!.furniture, D, q, g.x, g.z, g.f.uid);
+    return !furnitureSolid(q) || !v.base!.furniture.some(o => { const p = defs(o.itemId)?.furniture; if (!p || o.uid === g.f.uid || !furnitureSolid(p) || furnitureTop(v.base!.furniture, D, p, o.x, o.z, o.uid) || (q.structure && p.structure && !(p.structure === q.structure && o.x === g.x && o.z === g.z))) return false; return furnitureObbs(o, p).map(box).some(a => all.some(e => Math.abs(a.x - e.x) < a.w + e.w - 0.03 && Math.abs(a.z - e.z) < a.d + e.d - 0.03)); });
   }
   private move(e: PointerEvent) {
     const g = this.drag; if (!g || !this.s) return;

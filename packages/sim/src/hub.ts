@@ -1,6 +1,6 @@
 /** The anchor base: power, cables, furniture, the terminal, crafting and the Archive. All functions act on a World. */
 import {
-  BASE_CAPACITY, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
+  BASE_CAPACITY, crowded, furnitureTop, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
   type BaseView, type Command, type FurnitureSave, type ItemStack, type OutletSave, type PlayerSave, type PropInst, type RoomInst, type SaveGame, type Target,
 } from '@threshold/shared';
 import { ARCHIVE, CONTENT_VERSION, ENTITIES, FLOORS, ITEMS, MILESTONES, RECIPES, itemDef } from '@threshold/content';
@@ -138,15 +138,17 @@ export function install(w: World, p: Player, x: number, z: number, rot: number):
   if (d.draw || d.generation || d.capacity) w.toast(p, 'Installed. It needs a cable to an outlet.', 'info'); else w.toast(p, 'Installed.', 'good');
   return true;
 }
+const itemF = (id: string) => itemDef(id)?.furniture;
 /** Find the nearest legal placement around the requested one. */
 function settle(w: World, f: FurnitureSave): boolean {
   const d = fdef(f)!, r = w.hub; Object.assign(f, snapPlacement(d, f.x, f.z, f.rot)); const ok = (x: number, z: number) => {
     const o = furnitureObb({ x, z, rot: f.rot }, d), c = Math.abs(Math.cos(f.rot)), s = Math.abs(Math.sin(f.rot)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
     if (!hubFits(w.save.base, x, z, ex, ez)) return false;
+    const up = furnitureTop(w.save.base.furniture, itemF, d, x, z, f.uid); if (up) return !crowded(w.save.base.furniture, itemF, d, x, z, f.uid);
     if (!furnitureSolid(d)) return !(d.structure === 'floor' && w.save.base.furniture.some(q => q.uid !== f.uid && fdef(q)?.structure === 'floor' && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9));
     if (Math.abs(x) < 0.95 + ex && z - ez < -r.d / 2 + 1.4) return false; // keep the threshold clear
     const box = (a: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(a.rot)), s = Math.abs(Math.sin(a.rot)); return { x: a.x, z: a.z, ex: a.hw * c + a.hd * s, ez: a.hw * s + a.hd * c }; };
-    const others = [...w.save.base.furniture.filter(q => q.uid !== f.uid && fdef(q) && furnitureSolid(fdef(q)!) && !(d.structure && fdef(q)!.structure && !(q.x === x && q.z === z && Math.abs(Math.sin(q.rot - f.rot)) < 0.1))).flatMap(q => furnitureObbs(q, fdef(q)!).map(box)), ...r.props.map(q => box({ x: q.x, z: q.z, hw: propDef(q.kind).w / 2, hd: propDef(q.kind).d / 2 + 0.25, rot: q.rot }))];
+    const others = [...w.save.base.furniture.filter(q => q.uid !== f.uid && fdef(q) && furnitureSolid(fdef(q)!) && !furnitureTop(w.save.base.furniture, itemF, fdef(q), q.x, q.z, q.uid) && !(d.structure && fdef(q)!.structure && !(q.x === x && q.z === z && Math.abs(Math.sin(q.rot - f.rot)) < 0.1))).flatMap(q => furnitureObbs(q, fdef(q)!).map(box)), ...r.props.map(q => box({ x: q.x, z: q.z, hw: propDef(q.kind).w / 2, hd: propDef(q.kind).d / 2 + 0.25, rot: q.rot }))];
     return !others.some(b => Math.abs(b.x - x) < b.ex + ex - 0.03 && Math.abs(b.z - z) < b.ez + ez - 0.03);
   };
   if (d.structure) return ok(f.x, f.z); // structure goes exactly where you put it or not at all

@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import {
   BUILD_GRID, DIG, DOOR_H, DOOR_W, clamp, clearLine, defaultSettings, doorPassable, doorPos, hashString, lerp, portalTransform, propDef, rotY, waterDepthAt,
-  type DoorInst, type GameEvent, type Obb, type RoomInst, type Settings,
-} from '@threshold/shared';
+  type DoorInst, type GameEvent, type Obb, type RoomInst, type Settings, topAt } from '@threshold/shared';
+import { standing } from './shared.ts';
 import type { GameView, IRenderer } from '../contracts.ts';
 import { T, buildTextures } from './textures.ts';
 import { Geo } from './geo.ts';
 import { Materials, MAX_D, MAX_L, U } from './materials.ts';
-import { settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, disposeRoom, furnitureProp, hubSig, itemDef, lampLin, lin, paletteOf, wallYaw, type RoomBuild } from './room.ts';
+import { settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, disposeRoom, furnitureProp, hubSig, itemDef, lampLin, lin, paletteOf, wallYaw, type RoomBuild, sunDir } from './room.ts';
 import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, poseEntity, posePerson } from './chars.ts';
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
@@ -24,7 +24,7 @@ import { art, glb, loadManifests, manifests, onArt, trimGlbs } from './art.ts';
 import { poolDrop, surfaceY } from './pool.ts';
 import { pick as pickRay } from './pick.ts';
 
-const NEAR = 0.03, FAR = 140, TEAL = lin(0xa8ffe4), AMBER = lin(0xffb060), RED = lin(0xff4a30);
+const NEAR = 0.03, FAR = 600 /* open country runs to the horizon; indoors nothing is ever that far */, TEAL = lin(0xa8ffe4), AMBER = lin(0xffb060), RED = lin(0xff4a30);
 type V3 = [number, number, number];
 interface Rect { x0: number; y0: number; x1: number; y1: number }
 interface Node { b: RoomBuild; cam: THREE.PerspectiveCamera; dyaw: number; level: number; ref: number; parent: Node | null; door: number; back: number; rect: Rect; pos: V3; fills: { i: number; mode: 0 | 1; dest?: RoomBuild }[] }
@@ -58,7 +58,7 @@ class Renderer implements IRenderer {
   private mask: THREE.Mesh; private maskScene = new THREE.Scene(); private clearScene = new THREE.Scene(); private fillGeo = new THREE.PlaneGeometry(DOOR_W, DOOR_H); private fillStatic: THREE.ShaderMaterial; private fillDark: THREE.ShaderMaterial; private shimmer: THREE.ShaderMaterial; private sealed: THREE.ShaderMaterial;
   private skyMesh: THREE.Mesh; private fillPool: THREE.Mesh[] = []; private sprites: Sprites[] = []; private cams: THREE.PerspectiveCamera[] = []; private people = new Map<string, Figure>(); private ents = new Map<string, Figure>(); private folk = new Map<string, Walker>(); private beasts = new Map<string, { c: Creature; def: string; x: number; z: number; room: string; v: number; tick: number }>(); private grounds = new Map<string, { o: THREE.Object3D; key: string }>();
   private samples = 4; private maxL = 8; private depth = 2; private tick = 0; private time = 0; private walk = 0; private bobK = 0; private dip = 0; private downK = 0; private camK = 0; private fovNow = 75; private transit = 0; private hurt = 0; private stutter = 0; private power = 1; private hubPower = 1; private flashes: Flash[] = []; private frame = 0; private rebuilt = -1;
-  private grade: { tint: V3; sat: number; contrast: number; ex: number } | null = null; private ghost: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null = null; private ghostObj: THREE.Object3D | null = null; private ghostId = ''; private eye = { x: 0, y: 1.6, z: 0 }; private pulse = 1; private pulsePhase = 0; private threshCol: V3 = TEAL; private swingAt = -9; private w = 0; private h = 0; private lost = false;
+  private grade: { tint: V3; sat: number; contrast: number; ex: number } | null = null; private ghost: { itemId: string; x: number; z: number; rot: number; valid: boolean; y?: number } | null = null; private ghostObj: THREE.Object3D | null = null; private ghostId = ''; private eye = { x: 0, y: 1.6, z: 0 }; private pulse = 1; private pulsePhase = 0; private threshCol: V3 = TEAL; private swingAt = -9; private w = 0; private h = 0; private lost = false;
   constructor(readonly canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, alpha: false, powerPreference: 'high-performance' });
     this.gl.autoClear = false; this.gl.info.autoReset = false; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping;
@@ -78,7 +78,7 @@ class Renderer implements IRenderer {
     this.samples = q === 'low' ? 0 : q === 'medium' ? 2 : 4; this.maxL = q === 'low' ? 5 : q === 'medium' ? 8 : MAX_L; this.qual = q === 'low' ? 0 : q === 'medium' ? 1 : 2; this.lib.configure(q === 'high' ? 1024 : 512, q === 'high' ? 22 : 24, q === 'high' ? 8 : 4); U.uPA.value = this.lib.a; U.uPB.value = this.lib.b; U.uMT.value = this.lib.tab; this.mats.features({ QUAL: this.qual, VOL: 1, ...(this.qual && [...this.envs.values()].some(Boolean) ? { PROBE: 1 } : {}) }); this.shadows.size(this.qual); this.depth = q === 'low' ? 1 : this.set.portalDepth;
     this.gl.setPixelRatio(1); this.gl.setSize(Math.max(2, Math.round(cw * sc)), Math.max(2, Math.round(ch * sc)), false); this.post.size(this.gl.domElement.width, this.gl.domElement.height, this.samples, q !== 'low', this.qual);
   }
-  setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null) { this.ghost = g; }
+  setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean; y?: number } | null) { this.ghost = g; }
   dispose() { for (const b of this.builds.values()) disposeRoom(b); this.builds.clear(); for (const f of [...this.people.values(), ...this.ents.values()]) f.dispose(); for (const w of this.folk.values()) w.p.dispose(); for (const id of [...this.beasts.keys()]) this.dropBeast(id); this.shadows.dispose(); this.post.dispose(); U.uTex.value?.dispose(); this.gl.dispose(); }
 
   onEvent(ev: GameEvent, view: GameView) {
@@ -173,7 +173,7 @@ class Renderer implements IRenderer {
     if (this.lib.tick()) { U.uPA.value = this.lib.a; U.uPB.value = this.lib.b; }
     // shadow maps
     this.torchM = []; U.uSpotK.value = 0; if (view.self.light && view.self.state !== 'dead' && this.qual > 0) { const lit = all.filter(n => n.level < 2); this.torchM = this.shadows.torch(lit.map(n => ({ scene: n.b.opaque, pos: new THREE.Vector3(...n.pos).add(new THREE.Vector3(0.18, -0.2, 0).applyQuaternion(n.cam.quaternion)), quat: n.cam.quaternion }))); lit.forEach((n, i) => { (n as Node & { sm?: THREE.Matrix4 }).sm = this.torchM[i]; }); }
-    if (this.qual > 0) { this.uniforms(view, root, dl); let best = -1, bv = 0; for (let i = 0; i < Math.min(4, U.uNL.value); i++) { const p = U.uLP.value[i]!, c = U.uLC.value[i]!, v = (c.x + c.y + c.z) / (1.5 + (p.x - pos[0]) ** 2 + (p.z - pos[2]) ** 2); if (p.y > 1.2 && v > bv && U.uLA.value[i]!.w < 0.5) { bv = v; best = i; } } this.hero = -1; if (best >= 0) { const p = U.uLP.value[best]!; this.hero = U.uLC.value[best]!.w; this.shadows.fixture(b0.opaque, `${b0.id}:${b0.rev}:${this.hero}:${b0.insts.length}`, this.movers(b0), p.x, p.y, p.z); } }
+    if (this.qual > 0) { this.uniforms(view, root, dl); let best = -1, bv = 0; for (let i = 0; i < Math.min(4, U.uNL.value); i++) { const p = U.uLP.value[i]!, c = U.uLC.value[i]!, v = (c.x + c.y + c.z) / (1.5 + (p.x - pos[0]) ** 2 + (p.z - pos[2]) ** 2); if (p.y > 1.2 && p.y < 20 && v > bv && U.uLA.value[i]!.w < 0.5) { bv = v; best = i; } } this.hero = -1; if (best >= 0) { const p = U.uLP.value[best]!; this.hero = U.uLC.value[best]!.w; this.shadows.fixture(b0.opaque, `${b0.id}:${b0.rev}:${this.hero}:${b0.insts.length}`, this.movers(b0), p.x, p.y, p.z); } }
     const fog = this.fogOf(b0); this.bind(null); this.gl.setClearColor(new THREE.Color().setRGB(fog[0], fog[1], fog[2], THREE.LinearSRGBColorSpace), 1); this.gl.clear(true, true, true);
     (this.gl.getContext() as WebGL2RenderingContext).depthRange(0.02, 1);
     // opaque, front level first
@@ -259,7 +259,7 @@ class Renderer implements IRenderer {
     const mn = b.outdoor ? 0.045 : dark ? 0.032 : 0.018; // eyes adjust: even a dead room keeps its outlines
     U.uAmb.value.set(lerp(amb[0], fg[0] * 1.6, mx) * ak + mn, lerp(amb[1], fg[1] * 1.6, mx) * ak + mn * 1.05, lerp(amb[2], fg[2] * 1.6, mx) * ak + mn * 1.2);
     this.reflections(b);
-    const c = b.lights.filter(l => !l.broken && l.lv < LV_STEADY).map(l => ({ l, d: Math.hypot(l.x - P[0], (l.y - P[1]) * 0.3, l.z - P[2]) })).sort((x, y) => x.d - y.d), far = c[this.maxL]?.d ?? Infinity; let i = 0;
+    const c = b.lights.filter(l => !l.broken && l.lv < LV_STEADY).map(l => ({ l, d: l.kind === 2 ? -1 : Math.hypot(l.x - P[0], (l.y - P[1]) * 0.3, l.z - P[2]) })).sort((x, y) => x.d - y.d), far = c[this.maxL]?.d ?? Infinity; let i = 0;
     for (const { l, d } of c.slice(0, this.maxL)) { const k = lv[l.lv]! * (far === Infinity ? 1 : clamp((far - d) / (0.22 * far))); U.uLP.value[i]!.set(l.x, l.y, l.z, l.range); U.uLC.value[i]!.set(l.r * k, l.g * k, l.b * k, l.lv >= b.rows ? 0 : l.lv); U.uLA.value[i]!.set(l.ex, l.ez, l.kind, l.shade ? 1 : 0); if (n.level === 0 && l.lv === this.hero) U.uDynL.value = i; i++; } U.uNL.value = i;
     const f = this.fogOf(b), dens = pal.fogDensity * (b.outdoor ? 0.7 : 0.42) + (r.features.fog ?? 0) * 0.055 + (r.features.steam ? 0.025 : 0) + view.self.corruption.sanity * 0.012 * this.set.glitch; U.uFog.value.set(f[0], f[1], f[2], dens);
     const w = r.features.water; if (w && w.depth > 0.01) { U.uWDepth.value = w.depth; U.uWater.value.set(surfaceY(r)!, w.dark ? 1 : 0, w.current?.x ?? 0, w.current?.z ?? 0); const q = w.rect ?? { x: 0, z: 0, w: r.w, d: r.d }; U.uWRect.value.set(q.x, q.z, q.w / 2, q.d / 2); } else U.uWater.value.set(-99, 0, 0, 0);
@@ -285,10 +285,15 @@ class Renderer implements IRenderer {
   private placeShimmer(n: Node) { let i = 0; for (const t of n.b.thresholds) if (t.live && t.i !== n.back) { const d = Math.hypot(t.x - n.pos[0], t.z - n.pos[2]); (this.shimmer.uniforms.uCol!.value as THREE.Vector3).set(...this.threshCol); this.shimmer.uniforms.uFade!.value = clamp((d - 0.25) / 1.1) * this.pulse * 0.75; this.setFill(i++, n, t, 0.03, this.shimmer, n.b.trans, 2); break; } }
   private placeGhost(n: Node) {
     const g = this.ghost; if (!g || !n.b.hub || n.level) return; const gk = g.itemId + this.itemRev; if (this.ghostId !== gk) { this.ghostId = gk; const o: THREE.Object3D = g.itemId === 'dig' ? new THREE.Mesh(new THREE.BoxGeometry(DIG + 0.3, 2.84, DIG + 0.3).translate(0, 1.43, 0), this.mats.ghost) : itemMesh(g.itemId, this.mats); o.traverse(q => { if ((q as THREE.Mesh).isMesh) { (q as THREE.Mesh).material = this.mats.ghost; q.frustumCulled = false; } }); this.ghostObj = new THREE.Group(); this.ghostObj.add(o); const v: number[] = [], G = BUILD_GRID; for (let i = -4; i <= 4; i++) for (const [a, b, c, d] of [[i, -4, i, 4], [-4, i, 4, i]] as const) { const w = 0.006, h = a === c; v.push(...(h ? [a * G - w, 0, b * G, a * G + w, 0, b * G, a * G + w, 0, d * G, a * G - w, 0, b * G, a * G + w, 0, d * G, a * G - w, 0, d * G] : [a * G, 0, b * G - w, c * G, 0, b * G + w, c * G, 0, b * G - w, a * G, 0, b * G - w, a * G, 0, b * G + w, c * G, 0, b * G + w])); } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const gm = new THREE.Mesh(gg, this.mats.ghostGrid); gm.frustumCulled = false; gm.name = 'grid'; this.ghostObj.add(gm); }
-    const o = this.ghostObj!; o.position.set(g.x, 0.012, g.z); o.children[0]!.rotation.y = g.rot; o.children[0]!.position.y = g.itemId === 'dig' ? 0 : hangY(furnitureProp(g.itemId), n.b.h); (this.mats.ghost.uniforms.uCol!.value as THREE.Vector3).set(...(g.valid ? [0.25, 0.9, 0.55] : [1.0, 0.16, 0.1]) as V3); n.b.trans.add(o);
+    const o = this.ghostObj!; o.position.set(g.x, 0.012 + (g.y ?? 0), g.z); o.children[0]!.rotation.y = g.rot; o.children[0]!.position.y = g.itemId === 'dig' ? 0 : hangY(furnitureProp(g.itemId), n.b.h); (this.mats.ghost.uniforms.uCol!.value as THREE.Vector3).set(...(g.valid ? [0.25, 0.9, 0.55] : [1.0, 0.16, 0.1]) as V3); n.b.trans.add(o);
   }
   private sky(n: Node) {
     const p = n.b.pal, f = this.fogOf(n.b), u = this.mats.sky.uniforms, k = p.wallTex === 'siding' ? 1 : p.wallTex === 'rock' || p.floorTex === 'snow' ? 2 : p.wallTex === 'brick' || p.wallTex === 'concrete' ? 3 : 0; (u.uSky!.value as THREE.Vector4).set(k, k === 3 ? 0.5 : 1, 0, 0); (u.uSkyTop!.value as THREE.Vector3).set(f[0] * 0.18 + 0.001, f[1] * 0.2 + 0.0015, f[2] * 0.28 + 0.003); (u.uSkyLow!.value as THREE.Vector3).set(f[0] * 1.05, f[1] * 1.05, f[2] * 1.1);
+    const S = p.sky, sv = u.uSun!.value as THREE.Vector4; sv.w = 0;
+    if (S) { // daylight has colours of its own; it fails with everything else when the threshold does
+      const q = 0.15 + 0.85 * this.power, a = lin(S.top), l = lin(S.low); (u.uSky!.value as THREE.Vector4).set({ plain: 0, mountains: 4, dunes: 5, pillars: 6 }[S.far], S.stars ?? 0, 0, 0); (u.uSkyTop!.value as THREE.Vector3).set(a[0] * q, a[1] * q, a[2] * q); (u.uSkyLow!.value as THREE.Vector3).set(l[0] * q, l[1] * q, l[2] * q);
+      if (S.sun) { const d = sunDir(S.sun), c = lin(S.sun.color); sv.set(d[0], d[1], d[2], q); (u.uSunC!.value as THREE.Vector3).set(...c); }
+    }
     u.uYaw!.value = 0; // each outdoor room shares one horizon; doors keep it continuous only when rooms are not rotated
   }
 
@@ -353,7 +358,7 @@ class Renderer implements IRenderer {
     for (const [id, f] of this.ents) if (!seen.has(id)) { f.dispose(); this.ents.delete(id); }
     // things on the floor
     const gs = new Set<string>(); for (const i of view.ground) { gs.add(i.id); const key = (i.cache ? 'cache' : i.itemId) + this.itemRev; let o = this.grounds.get(i.id); if (!o || o.key !== key) { o?.o.removeFromParent(); const h = hashString(i.id), m = itemModel(i.itemId), n = new THREE.Group(); if (i.cache) n.add(new THREE.Mesh(cacheModel(), this.mats.solid)); else { const q = itemMesh(i.itemId, this.mats); const bx = q.userData.box as THREE.Box3 | undefined; if (bx) { if (bx.max.y - bx.min.y > 2.2 * (bx.max.x - bx.min.x) && !/extinguisher|lantern|jug/.test(i.itemId)) { q.rotation.x = Math.PI / 2; q.position.y = bx.max.z; } else q.position.y = -bx.min.y; } else if (m.lay) { q.rotation.set(Math.PI / 2, 0, 0); q.position.y = 0.03; } else if (m.hold === 'gun') { q.rotation.z = Math.PI / 2; q.position.y = 0.03; } n.add(q); if (i.count > 1 && !i.itemId.startsWith('furniture.')) { const q2 = q.clone(); q2.position.x += 0.11; q2.position.z += 0.05; q2.rotation.y += 0.8; n.add(q2); } } n.rotation.y = (h % 628) / 100; o = { o: n, key }; this.grounds.set(i.id, o); }
-      const b = this.builds.get(i.room); if (b && shown.has(b)) { o.o.position.set(i.x, 0.004 - poolDrop(b.inst, i.x, i.z, true), i.z); if (o.o.parent !== b.opaque) b.opaque.add(o.o); if (i.cache) out.push({ room: i.room, x: i.x, y: 0.6, z: i.z, r: 0.35, g: 0.27, b: 0.13, range: 2.6 }); } else o.o.removeFromParent(); }
+      const b = this.builds.get(i.room); if (b && shown.has(b)) { o.o.position.set(i.x, 0.004 + topAt(standing(view, b.inst), i.x, i.z) - poolDrop(b.inst, i.x, i.z, true), i.z); if (o.o.parent !== b.opaque) b.opaque.add(o.o); if (i.cache) out.push({ room: i.room, x: i.x, y: 0.6, z: i.z, r: 0.35, g: 0.27, b: 0.13, range: 2.6 }); } else o.o.removeFromParent(); }
     for (const [id, o] of this.grounds) if (!gs.has(id)) { o.o.removeFromParent(); this.grounds.delete(id); }
     for (const p of view.patches) { const f = st ? 0.75 + 0.25 * n1(t * 11 + p.x) : 0.85; if (p.kind === 'fire') out.push({ room: p.room, x: p.x, y: 0.7, z: p.z, r: 2.1 * f, g: 0.85 * f, b: 0.2 * f, range: 8 }); else if (p.kind === 'salt') out.push({ room: p.room, x: p.x, y: 0.4, z: p.z, r: 1 * f, g: 0.4 * f, b: 0.12 * f, range: p.r + 2.5 }); else if (p.kind === 'beacon') { const k = 0.55 + 0.25 * Math.sin(t * 2.2); out.push({ room: p.room, x: p.x, y: 1.2, z: p.z, r: TEAL[0] * k, g: TEAL[1] * k, b: TEAL[2] * k, range: 6.5 }); } else if (p.kind === 'glow') { const c = glowHue(p.hue ?? 90), k = 1.7 + 0.1 * Math.sin(t * 1.3 + p.x * 7); out.push({ room: p.room, x: p.x, y: 0.22, z: p.z, r: c.r * k, g: c.g * k, b: c.b * k, range: 5.5 }); } else if (p.kind === 'extender' && p.on) { const k = (t % 2) < 0.18 ? 0.5 : 0.12; out.push({ room: p.room, x: p.x, y: 0.4, z: p.z, r: 0.3 * k, g: 1 * k, b: 0.55 * k, range: 3 }); } else if (p.kind === 'gas') out.push({ room: p.room, x: p.x, y: 0.8, z: p.z, r: 0.1, g: 0.14, b: 0.03, range: p.r + 1 }); }
     for (const p of view.patches) if (p.kind === 'beacon' || p.kind === 'cake' || p.kind === 'noise') { const k = `patch:${p.id}`, id = p.kind === 'beacon' ? 'item.tool.beacon' : p.kind === 'cake' ? 'item.tech.party_cake' : 'item.tech.noisemaker'; let o = this.grounds.get(k); if (!o) { o = { o: itemMesh(id, this.mats), key: id }; if (p.kind === 'beacon') o.o.scale.setScalar(1.5); this.grounds.set(k, o); } const b = this.builds.get(p.room); if (b && shown.has(b)) { o.o.position.set(p.x, 0.004, p.z); b.opaque.add(o.o); } }

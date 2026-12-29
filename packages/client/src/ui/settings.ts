@@ -1,3 +1,4 @@
+import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import type { Difficulty, Settings } from '@threshold/shared';
 import { DEFAULT_KEYS } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
@@ -73,13 +74,18 @@ export class SettingsPanel {
     return [h('h3', null, 'Volume'), this.n('master', 'Master', 0, 1, 0.05), this.n('ambience', 'Ambience', 0, 1, 0.05), this.n('effects', 'Effects', 0, 1, 0.05), this.n('voice', 'Voices', 0, 1, 0.05), this.n('music', 'Music', 0, 1, 0.05),
       h('h3', null, 'Microphone'), this.b('micEnabled', 'Use microphone', 'Entities can hear you too'), this.b('pushToTalk', 'Push to talk', 'Off keeps the microphone open')];
   }
+  /** Reads the real state, because Escape or the browser can leave full screen without us. */
+  private full() {
+    if (!canFull()) return h('p', { class: 'mut' }, 'This window does not allow full screen. Open the page in its own tab, or use the desktop app.');
+    const at = isFull(); return choice('Display', at ? 'full' : 'window', [['window', 'Window'], ['full', 'Full screen']], v => { void setFull(v === 'full').then(() => this.render()); }, 'Alt+Enter or F11 switches at any time');
+  }
   private video() {
     const s = this.ctx.settings;
-    return [choice('Quality', s.quality, [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v => this.ctx.save({ quality: v })), choice('Rooms drawn through doors', s.portalDepth, [[1, 'One'], [2, 'Two']], v => this.ctx.save({ portalDepth: v }), 'Two shows the room beyond the next room, at a cost')];
+    return [this.full(), choice('Quality', s.quality, [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v => this.ctx.save({ quality: v })), choice('Rooms drawn through doors', s.portalDepth, [[1, 'One'], [2, 'Two']], v => this.ctx.save({ portalDepth: v }), 'Two shows the room beyond the next room, at a cost')];
   }
   private difficulty() {
     const v = this.host()!, d: Difficulty = { ...v.base!.difficulty }, off = !!v.run || !inHub(v), send = (k: keyof Difficulty) => (n: number) => { d[k] = n; this.ctx.send({ t: 'difficulty', d: { ...d } }); }, x = (n: number) => `${n.toFixed(2)}x`;
     if (off) return h('p', { class: 'mut' }, 'Difficulty can only change in the base while the threshold is sealed.');
-    return [h('p', { class: 'mut' }, 'Applies to everyone in this base. 1.00x is how the game is meant to feel.'), choice('Threshold time limit', d.sealTimer === 0 ? 'off' : 'on', [['on', '15 to 30 minutes'], ['off', 'None']], v => send('sealTimer')(v === 'off' ? 0 : 1), 'With none, it stays open until you close it at the console'), ...(d.sealTimer ? [slider('Time limit length', d.sealTimer, 0.5, 3, 0.25, x, send('sealTimer'), 'Higher gives longer runs', false)] : []), slider('Entity aggression', d.aggression, 0, 2, 0.25, x, send('aggression'), undefined, false), slider('Food spoilage', d.spoilage, 0, 2, 0.25, x, send('spoilage'), undefined, false), slider('Hunger and thirst', d.drain, 0.25, 2, 0.25, x, send('drain'), undefined, false)];
+    return [h('p', { class: 'mut' }, 'Applies to everyone in this base. 1.00x is how the game is meant to feel.'), choice('Threshold time limit', d.sealTimer === 0 ? 'off' : 'on', [['on', '15 to 30 minutes'], ['off', 'None']], v => send('sealTimer')(v === 'off' ? 0 : 1), 'With none, it stays open until you close it at the console'), ...(d.sealTimer ? [slider('Time limit length', d.sealTimer, 0.5, 3, 0.25, x, send('sealTimer'), 'Higher gives longer runs', false)] : []), choice('Console signal', d.routing === 0 ? 'still' : 'wander', [['wander', 'Wanders'], ['still', 'Holds still']], v => send('routing')(v === 'still' ? 0 : 1), 'Holding still makes it much easier to aim the threshold'), slider('Entity aggression', d.aggression, 0, 2, 0.25, x, send('aggression'), undefined, false), slider('Food spoilage', d.spoilage, 0, 2, 0.25, x, send('spoilage'), undefined, false), slider('Hunger and thirst', d.drain, 0.25, 2, 0.25, x, send('drain'), undefined, false)];
   }
 }

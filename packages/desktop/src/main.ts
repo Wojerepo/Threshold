@@ -6,13 +6,14 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, type IpcMain
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { RunningServer, ServerOptions } from '../../server/src/lib.ts';
+import type { Opening, openPort, RunningServer, ServerOptions } from '../../server/src/lib.ts';
 
 // Solo saves and settings live in the page's own storage, which belongs to its origin: the port must not change between launches.
 const HOME_PORTS = [47825, 47826, 47827, 47828];
 const LAN_PORT = 2567, smoke = process.argv.includes('--smoke-test');
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, 'resources');
-let server: RunningServer | null = null, hosting: Promise<{ address: string; port: number }> | null = null, win: BrowserWindow | null = null, origin = '';
+let lib: { startServer(o: ServerOptions): Promise<RunningServer>; openPort: typeof openPort };
+let server: RunningServer | null = null, hosting: Promise<{ address: string; port: number }> | null = null, way: Promise<Opening> | null = null, shut: Promise<void> = Promise.resolve(), win: BrowserWindow | null = null, origin = '';
 
 function lanAddresses(): string[] {
   const rank = (a: string) => a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 3;
@@ -27,6 +28,12 @@ function host() {
     return { address: lanAddresses()[0] ?? '127.0.0.1', port };
   })().catch(e => { hosting = null; throw e; });
 }
+/** Ask the router to let friends in from the internet. Takes a few seconds, so the lobby opens first and this follows. */
+async function reach() {
+  const { address, port } = await host(), o = await (way ??= shut.then(() => lib.openPort({ port, lan: lanAddresses() })));
+  return { reach: o.reach, publicIp: o.publicIp, port: o.port, address, localPort: port };
+}
+function unreach() { const w = way; way = null; return w ? (shut = w.then(o => o.close()).catch(() => {})) : shut; }
 const ours = (url: string) => { try { return new URL(url).origin === origin; } catch { return false; } };
 const external = (url: string) => { if (/^https:\/\//i.test(url)) void shell.openExternal(url); };
 
@@ -58,7 +65,7 @@ async function start() {
   });
   ses.setPermissionCheckHandler((_wc, perm, from, d) => ours(from) && (perm === 'media' ? d.mediaType === 'audio' : allow.has(perm)));
 
-  const lib = await import(pathToFileURL(join(resources, 'server', 'lib.mjs')).href) as { startServer(o: ServerOptions): Promise<RunningServer> };
+  lib = await import(pathToFileURL(join(resources, 'server', 'lib.mjs')).href) as typeof lib;
   for (const port of [...HOME_PORTS, 0]) {
     try { server = await lib.startServer({ port, host: '127.0.0.1', dataDir: join(app.getPath('userData'), 'saves'), clientDir: join(resources, 'client') }); break; }
     catch (e) { if (!['EADDRINUSE', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '') || !port) throw e; }
@@ -69,6 +76,7 @@ async function start() {
 
   const guard = <T>(f: () => T) => (e: IpcMainInvokeEvent) => { if (!ours(e.senderFrame?.url ?? '')) throw new Error('Refused'); return f(); };
   ipcMain.handle('threshold:host', guard(host));
+  ipcMain.handle('threshold:reach', guard(reach)); ipcMain.handle('threshold:unreach', guard(unreach));
   ipcMain.handle('threshold:lan', guard(lanAddresses));
   ipcMain.handle('threshold:quit', guard(() => { app.quit(); }));
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
@@ -98,6 +106,7 @@ else {
     e.preventDefault();
     const done = () => { closed = true; app.exit(0); };
     const t = setTimeout(done, 6000);
-    server.close().catch(err => console.error(err)).finally(() => { clearTimeout(t); done(); });
+    void unreach(); // the router forgets by itself after two hours if this does not make it
+    server.close().then(() => shut).catch(err => console.error(err)).finally(() => { clearTimeout(t); done(); });
   });
 }

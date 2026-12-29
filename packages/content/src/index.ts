@@ -11,6 +11,7 @@ import { BASE_MILESTONES } from './milestones.ts';
 import { BASE_RECIPES } from './recipes.ts';
 
 export { FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
+export { RUNES, RUNE_PATHS, RUNE_NAMES, routeOf } from './route.ts';
 export const CONTENT_VERSION = '0.2.0';
 
 /** Share of a table's authored weight that hinted items may add in total, so floors keep their character. */
@@ -56,11 +57,13 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
   });
 }
 
+/** A creature lives wherever a level puts it, so habitats never fall behind the levels. */
+const entities = BASE_ENTITIES.map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
 const items = [...BASE_ITEMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */
 export const PACK: ContentPack = {
-  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES], floors, entities: [...BASE_ENTITIES], archive: buildArchive(items, floors, BASE_ENTITIES), milestones: [...BASE_MILESTONES],
+  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES], floors, entities: [...entities], archive: buildArchive(items, floors, entities), milestones: [...BASE_MILESTONES],
 };
 
 const index = <T extends { id: string }>(xs: T[], what: string): Map<string, T> => {

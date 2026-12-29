@@ -41,7 +41,7 @@ export type Command =
   | { t: 'develop' }                                         // analyse all footage carried or stashed
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
-  | { t: 'select'; floorId: string } | { t: 'open' } | { t: 'seal' } // threshold console
+  | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'seal' } // threshold console
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
@@ -82,7 +82,15 @@ export interface GroundView { id: string; room: string; x: number; z: number; it
 export interface PatchView { id: string; kind: 'fire' | 'gas' | 'salt' | 'cake' | 'noise' | 'beacon' | 'extender' | 'glow' | 'arrow' | 'rope'; room: string; x: number; z: number; r: number; until: number; yaw?: number; hue?: number; /** extender: in touch with the door */ on?: boolean; /** rope: x,z pairs from the home end */ pts?: number[]; chain?: string; seq?: number }
 /** 0..1 inputs of the corruption stack. There is deliberately no sanity readout anywhere in the UI. */
 export interface Corruption { sanity: number; stability: number; proximity: number; health: number; base: number }
+/** The console as the host sees it. Only sent to people standing at it. */
+export interface RouteView {
+  digits: number[]; drift: number;     // tenths of a hertz; the wheels must read route + drift
+  jack: number; fade: number[]; on: boolean; // -1 is unplugged; faders 0..1
+  lock: number; held: number;          // 0..1 towards catching, then seconds until it slips
+  ghost: number[] | null; crossed: boolean; slack: number; // where the signal is, if one answers; wrong jack; tolerance
+}
 export interface SelfView {
+  route?: RouteView;
   id: string; ack: number;
   room: string; x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; crouch: boolean;
   state: 'alive' | 'downed' | 'dead'; bleedout: number; // seconds left when downed
@@ -117,6 +125,7 @@ export interface InvView {
 }
 export interface RunView {
   floorId: string; phase: 'open' | 'sealing' | 'sealed';
+  blind: boolean;                      // nobody aimed it and nobody has been through yet
   t: number; total: number;            // elapsed / total seconds
   blackout: boolean;
   inside: string[];                    // player ids still beyond the threshold
@@ -130,7 +139,7 @@ export interface BaseView {
   rc: number; catalog: CatalogSlot[]; refreshIn: number;
   rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[];
   undeveloped: number;
-  selected: string | null;
+  selected: string | null;             // the level the console has caught, for as long as it holds
   caches: { floorId: string; owner: string; count: number }[];
   legacy: LegacyBucket;
   difficulty: Difficulty;

@@ -30,7 +30,7 @@ export interface IRenderer {
   /** Hub build mode: floor point under the crosshair in room space, or null. */
   floorPoint(view: GameView): { x: number; z: number } | null;
   /** Ghost furniture preview while carrying in the hub. */
-  setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null): void;
+  setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean; y?: number } | null): void;
   resize(): void;
   dispose(): void;
 }
@@ -50,6 +50,7 @@ export interface MenuHost {
   /** Start or continue a solo save. */
   playSolo(saveId: string | null, name: string): Promise<void>;
   hostLobby(saveId: string | null, name: string): Promise<void>;      // desktop app or same-origin server
+  /** `code` is an invite, which says where the lobby is, or a room code to use with `address` */
   joinLobby(address: string, code: string): Promise<void>;
   listSaves(): Promise<{ id: string; name: string; updatedAt: string; tier: number; hours: number }[]>;
   deleteSave(id: string): Promise<void>;
@@ -59,11 +60,14 @@ export interface MenuHost {
   canHost: boolean;
   quit?: () => void;
 }
+export interface LobbyInfo { roomCode: string | null; address?: string; invite?: string; way?: 'opening' | 'open' | 'norouter' | 'refused' | 'cgnat' | 'offline'; forward?: string }
 export interface IUI {
   applySettings(s: Settings): void;
   showMenu(error?: string): void;
   /** Enter the game HUD. */
-  enterGame(info: { roomCode: string | null; address?: string }): void;
+  enterGame(info: LobbyInfo): void;
+  /** More became known about how friends can get in */
+  lobby(info: Partial<LobbyInfo>): void;
   update(view: GameView, pick: Pick | null): void;
   onEvent(ev: GameEvent, view: GameView): void;
   caption(text: string, dir: number | null): void;

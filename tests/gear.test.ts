@@ -6,7 +6,7 @@ import { World } from '@threshold/sim';
 import { Bot } from './bot.ts';
 const fresh = (s = 5) => new World(World.newSave('T', s)), run = (w: World, s: number) => { for (let i = 0; i < s * 20; i++) w.tick(0.05); };
 const put = (w: World, b: Bot, id: string) => { const it = w.make(id); w.save.stash.items.unshift(it); b.cmd({ t: 'equip', uid: it.uid }); run(w, 4); return it; };
-const open = (w: World, b: Bot, floor: string) => { w.save.research.unlocked.push(floor); w.power.stored = 100; b.cmd({ t: 'select', floorId: floor }); b.cmd({ t: 'open' }); const r = [...w.run!.rooms.values()].find(r => r.depth > 1)!; w.run!.entities.length = 0; w.run!.nextSpawn = w.run!.nextShift = 1e9; r.props.length = 0; r.features = {}; r.role = 'normal'; Object.assign(b.p.m, { room: r.id, x: 0, z: 0 }); b.p.inRun = true; return r; };
+const open = (w: World, b: Bot, floor: string) => { w.save.research.unlocked.push(floor); w.power.stored = 100; w.selected = floor; b.cmd({ t: 'open' }); const r = [...w.run!.rooms.values()].find(r => r.depth > 1)!; w.run!.entities.length = 0; w.run!.nextSpawn = w.run!.nextShift = 1e9; r.props.length = 0; r.features = {}; r.role = 'normal'; Object.assign(b.p.m, { room: r.id, x: 0, z: 0 }); b.p.inRun = true; return r; };
 describe('worn gear', () => {
   it('nobody is ever without a respirator', () => {
     const w = fresh(), b = new Bot(w); expect(b.p.g.wear.head?.itemId).toBe('item.gear.mask_half'); b.cmd({ t: 'takeoff', slot: 'head' }); expect(b.p.g.wear.head).not.toBeNull();

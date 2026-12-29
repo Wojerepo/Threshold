@@ -25,6 +25,7 @@ export interface ServerOptions {
   World?: WorldCtor;                   // tests
   log?: (msg: string) => void;
 }
+export { openPort, isPrivate, type Opening, type Reach } from './nat.ts';
 export interface RunningServer {
   port: number;
   /** Additionally accept connections on another interface (desktop: go from loopback-only to LAN). Returns the bound port. */

@@ -22,3 +22,9 @@
 20. **Signal is distance through doors, not metres.** It is the same number for the compass, the radios and the extenders, so one rule explains all three.
 21. **Scrolling holds, clicking uses.** The wheel only brings an item to hand. Number keys still use food and medicine at once.
 22. **Every item moves its own way.** Swings and timed uses are chosen by the item (`BLOWS` and `trackOf` in `viewmodel.ts`), not by one shared motion.
+23. **Random first.** The lever costs little and goes anywhere you could survive. Choosing a level means reading its card, correcting for drift, patching a cord and riding three faders while they wander. The difficulty rises with the level number.
+24. **Screens are objects.** A trunk, a clipboard, a tape shelf, a patch panel. High contrast mode drops all of it for plain panels.
+25. **Heights are worked out, never saved.** A lamp stands on whatever is under it, so moving or losing the table cannot leave a save with a floating lamp.
+26. **Creatures live where levels say they do.** Habitats are read from each level's spawn list, so a new level needs one edit, not two.
+27. **The game opens the router itself.** UPnP, then NAT-PMP, only while a lobby is open. The invite holds the internet address, the home address and the room code, and the guest tries both, so one code works from the next room or another country.
+28. **Open country is one very large room.** It keeps every rule about doors, sound and sight. The ground and sky continue past the edge, and grass exists only on screen, so it costs the simulation nothing.

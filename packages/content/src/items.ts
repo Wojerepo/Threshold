@@ -7,7 +7,7 @@ import type { DeviceDef, ItemDef, LootContainerKind, Rarity, RequisitionDef, Use
 export interface LootHint { in: LootContainerKind[]; weight: number; minDepth?: number; max?: number }
 export const LOOT_HINTS: Record<string, LootHint> = {};
 
-const ALL = '0 1 2 3 4 5 6 7 8 9 11 37';
+const ALL = '0 1 2 3 4 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128';
 export const floorIds = (s: string) => s.split(' ').filter(Boolean).map(n => `floor.level_${n}`);
 
 type Extra = Partial<Omit<ItemDef, 'requisition' | 'sourceFloors' | 'gridSize'>> & {
@@ -277,6 +277,19 @@ const KEYS: ItemDef[] = [
   key(9, 'Front Door Key', 'ᚺ', 164.8, '8 11', 'An ordinary house key on a ring shaped like a house. It fits every house on the street.'),
   key(11, 'Transit Key', 'ᚾ', 130.8, '4 5 9', 'Municipal brass. PROPERTY OF THE CITY OF, and then nothing.'),
   key(37, 'Tiled Key', 'ᛁ', 220, '7 9 11', 'White ceramic, blue edge, smelling faintly of a school trip.'),
+  key(10, 'Gate Key', 'ᛃ', 48.9, '4 9', 'A five-barred gate key with chaff in the teeth. It smells of rain that has not started.'),
+  key(40, 'Membership Card', 'ᚨ', 155.6, '4 0', 'Laminated. The photograph is of the back of somebody\'s head, and the coat is yours.'),
+  key(52, 'Caretaker\'s Ring', 'ᚺ', 116.5, '4 1', 'A ring for forty keys. One is left, and it is warm from a pocket.'),
+  key(20, 'Padlock Key', 'ᚢ', 69.3, '1 5', 'Stamped with a unit number. The digits add up to more each time you try.'),
+  key(31, 'Green Play Card', 'ᚲ', 196, '4 11', 'Good for unlimited games. The small print is blank, and goes on for some time.'),
+  key(33, 'Shutter Key', 'ᚷ', 138.6, '11 1', 'On a plastic coil, the kind that stretches. It has been stretched a long way.'),
+  key(16, 'Ward Key', 'ᚹ', 92.5, '5 9', 'Heavy, plain, and made to be used from one side only.'),
+  key(36, 'Open Ticket', 'ᚾ', 174.6, '5 11', 'No date, no destination, no seat. Non-transferable.'),
+  key(34, 'Lifting Key', 'ᚦ', 43.7, '2 11', 'A T-bar for manhole covers. The worn end is the end you do not hold.'),
+  key(80, 'Odometer Drum', 'ᚱ', 58.3, '9 11', 'One wheel out of a dashboard. It has been round so many times that the numbers have worn into each other.'),
+  key(128, 'Latch of No Door', 'ᚷ', 103.8, '0 4 10', 'A window latch with grass seed in the hinge. The window it came from is a long way up.'),
+  key(46, 'Sandstone Tally', 'ᚲ', 184.9, '9 11 37', 'A flat stone with a line scratched for every day. It is warm on one side at all hours.'),
+  key(17, 'Hatch Key', 'ᛁ', 123.5, '7 11', 'Tied to a dog tag. The name has been filed off and stamped again, several times.'),
 ];
 
 const bp = (slug: string, name: string, recipes: string[], rarity: Rarity, minDepth: number, description: string, floors = ALL) =>

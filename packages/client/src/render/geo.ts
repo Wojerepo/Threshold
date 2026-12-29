@@ -5,19 +5,26 @@ import { MAT0, STUFF_OF } from './pbr.ts';
 
 /** Raw arrays for one draw call. */
 export class Buf {
-  pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
-  get n() { return this.pos.length / 3; }
+  n = 0; tris = 0; private cap = 0;
+  pos = new Float32Array(0); nor = new Float32Array(0); uv = new Float32Array(0); col = new Uint8Array(0); mat = new Uint8Array(0); idx = new Uint32Array(0);
+  /** Room for one more vertex. Doubling typed arrays costs a fraction of what pushing onto six plain ones does. */
+  grow() {
+    if (this.n < this.cap) return; const c = (this.cap = Math.max(256, this.cap * 2)), up = <A extends Float32Array | Uint8Array>(a: A, k: number): A => { const o = new (a.constructor as new (n: number) => A)(c * k); o.set(a); return o; };
+    this.pos = up(this.pos, 3); this.nor = up(this.nor, 3); this.uv = up(this.uv, 2); this.col = up(this.col, 4); this.mat = up(this.mat, 4);
+  }
+  index(a: number, b: number, c: number) {
+    if (this.tris * 3 + 3 > this.idx.length) { const o = new Uint32Array(Math.max(768, this.idx.length * 2)); o.set(this.idx); this.idx = o; }
+    const i = this.tris++ * 3; this.idx[i] = a; this.idx[i + 1] = b; this.idx[i + 2] = c;
+  }
   toGeometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), n = this.n;
-    const nor = new Int8Array(n * 4);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) nor[i * 4 + k] = Math.round(this.nor[i * 3 + k]! * 127);
-    const pos = new Float32Array(this.pos);
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const g = new THREE.BufferGeometry(), n = this.n, nor = new Int8Array(n * 4);
+    for (let i = 0, j = 0, k = 0; i < n; i++, j += 4, k += 3) { nor[j] = Math.round(this.nor[k]! * 127); nor[j + 1] = Math.round(this.nor[k + 1]! * 127); nor[j + 2] = Math.round(this.nor[k + 2]! * 127); }
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
     g.setAttribute('aNor', new THREE.BufferAttribute(nor, 4, true));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.col), 4, true));
-    g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(this.mat), 4, false));
-    g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
+    g.setAttribute('aCol', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(this.mat.slice(0, n * 4), 4, false));
+    const t = this.tris * 3; g.setIndex(n > 65535 ? new THREE.BufferAttribute(this.idx.slice(0, t), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx.subarray(0, t)), 1));
     g.computeBoundingSphere();
     return g;
   }
@@ -75,22 +82,20 @@ export class Geo {
   pop(): this { this.m = this.stack.pop() ?? this.m; return this; }
 
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, shade = 1): number {
-    const b = this.useCut ? this.cut : this.solid, m = this.m, s = 255 * shade;
-    b.pos.push(m[0]! * x + m[1]! * y + m[2]! * z + m[3]!, m[4]! * x + m[5]! * y + m[6]! * z + m[7]!, m[8]! * x + m[9]! * y + m[10]! * z + m[11]!);
-    const n = norm([m[0]! * nx + m[1]! * ny + m[2]! * nz, m[4]! * nx + m[5]! * ny + m[6]! * nz, m[8]! * nx + m[9]! * ny + m[10]! * nz]);
-    b.nor.push(n[0], n[1], n[2]);
-    b.uv.push(u, w);
-    b.col.push(Math.min(255, this.r * s), Math.min(255, this.g * s), Math.min(255, this.b * s), Math.min(255, this.em * 255));
-    b.mat.push(this.layer, this.bone, Math.min(255, this.gloss * 255), Math.min(255, this.grime * 255));
-    return b.pos.length / 3 - 1;
+    const b = this.useCut ? this.cut : this.solid, m = this.m, s = 255 * shade; b.grow(); const i = b.n++, p = i * 3, q = i * 4;
+    b.pos[p] = m[0]! * x + m[1]! * y + m[2]! * z + m[3]!; b.pos[p + 1] = m[4]! * x + m[5]! * y + m[6]! * z + m[7]!; b.pos[p + 2] = m[8]! * x + m[9]! * y + m[10]! * z + m[11]!;
+    const a = m[0]! * nx + m[1]! * ny + m[2]! * nz, c = m[4]! * nx + m[5]! * ny + m[6]! * nz, d = m[8]! * nx + m[9]! * ny + m[10]! * nz, l = Math.sqrt(a * a + c * c + d * d) || 1;
+    b.nor[p] = a / l; b.nor[p + 1] = c / l; b.nor[p + 2] = d / l; b.uv[i * 2] = u; b.uv[i * 2 + 1] = w;
+    b.col[q] = Math.min(255, this.r * s); b.col[q + 1] = Math.min(255, this.g * s); b.col[q + 2] = Math.min(255, this.b * s); b.col[q + 3] = Math.min(255, this.em * 255);
+    b.mat[q] = this.layer; b.mat[q + 1] = this.bone; b.mat[q + 2] = Math.min(255, this.gloss * 255); b.mat[q + 3] = Math.min(255, this.grime * 255);
+    return i;
   }
   /** Adds a triangle wound to agree with its vertex normals. */
   tri(a: number, b: number, c: number) {
-    const B = this.useCut ? this.cut : this.solid, p = B.pos, n = B.nor;
-    const ax = p[a * 3]!, ay = p[a * 3 + 1]!, az = p[a * 3 + 2]!;
-    const gn = cross([p[b * 3]! - ax, p[b * 3 + 1]! - ay, p[b * 3 + 2]! - az], [p[c * 3]! - ax, p[c * 3 + 1]! - ay, p[c * 3 + 2]! - az]);
-    const d = gn[0] * (n[a * 3]! + n[b * 3]! + n[c * 3]!) + gn[1] * (n[a * 3 + 1]! + n[b * 3 + 1]! + n[c * 3 + 1]!) + gn[2] * (n[a * 3 + 2]! + n[b * 3 + 2]! + n[c * 3 + 2]!);
-    if (d >= 0) B.idx.push(a, b, c); else B.idx.push(a, c, b);
+    const B = this.useCut ? this.cut : this.solid, p = B.pos, n = B.nor, A = a * 3, J = b * 3, K = c * 3, ax = p[A]!, ay = p[A + 1]!, az = p[A + 2]!;
+    const ux = p[J]! - ax, uy = p[J + 1]! - ay, uz = p[J + 2]! - az, vx = p[K]! - ax, vy = p[K + 1]! - ay, vz = p[K + 2]! - az;
+    const d = (uy * vz - uz * vy) * (n[A]! + n[J]! + n[K]!) + (uz * vx - ux * vz) * (n[A + 1]! + n[J + 1]! + n[K + 1]!) + (ux * vy - uy * vx) * (n[A + 2]! + n[J + 2]! + n[K + 2]!);
+    if (d >= 0) B.index(a, b, c); else B.index(a, c, b);
   }
   quadIdx(a: number, b: number, c: number, d: number) { this.tri(a, b, c); this.tri(a, c, d); }
   private k() { return this.uvs / (TILE[this.layer] ?? 1); }

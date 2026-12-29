@@ -21,7 +21,7 @@ const ui = createUI({
 });
 function start(code: string | null = null) {
   world = new World(World.newSave('Test', 7)); world.join('me', 'k1', 'Ash', true); world.join('p2', 'k2', 'Mara', false);
-  view = null; ui.enterGame({ roomCode: code, ...(code ? { address: '192.168.1.20:2567' } : {}) }); step(0.05);
+  view = null; ui.enterGame({ roomCode: code, ...(code ? { address: '192.168.1.20:2567', way: 'open' as const, invite: `TE29-43SC-2Z2C-J2AN-3A5S2-${code}` } : {}) }); step(0.05);
 }
 function step(dt: number) {
   if (!world) return; world.tick(dt); const s = world.snapshot('me'), rooms = view?.rooms ?? new Map(); for (const r of s.rooms ?? []) rooms.set(r.id, r); for (const r of s.dropRooms ?? []) rooms.delete(r);

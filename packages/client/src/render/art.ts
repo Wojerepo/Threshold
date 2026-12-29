@@ -27,7 +27,7 @@ async function json<T>(p: string): Promise<T | null> { try { const r = await fet
 let started: Promise<void> | null = null;
 export function loadManifests(): Promise<void> {
   return (started ??= (async () => {
-    const [m, d, p, i, c, cr, h] = await Promise.all([json<Record<string, MatEntry>>('materials/materials.json'), json<Record<string, DecalEntry>>('materials/decals.json').then(x => x ?? json<Record<string, DecalEntry>>('materials/decals/decals.json')), json<Record<string, string[]>>('props/props.json'), json<Record<string, string | string[] | { file: string }>>('items/items.json'), json<CharManifest>('characters/characters.json'), json<Record<string, unknown>>('creatures/creatures.json'), json<string[] | Record<string, unknown>>('hdri/hdri.json')]);
+    const [m, d, p, i, c, cr, h] = await Promise.all([json<Record<string, MatEntry>>('materials/materials.json'), json<Record<string, DecalEntry>>('materials/decals/decals.json'), json<Record<string, string[]>>('props/props.json'), json<Record<string, string | string[] | { file: string }>>('items/items.json'), json<CharManifest>('characters/characters.json'), json<Record<string, unknown>>('creatures/creatures.json'), json<string[] | Record<string, unknown>>('hdri/hdri.json')]);
     manifests.materials = m; manifests.decals = d; manifests.props = p; manifests.characters = c; manifests.creatures = cr;
     manifests.items = i && Object.fromEntries(Object.entries(i).map(([k, v]) => [k, typeof v === 'string' ? v : Array.isArray(v) ? v[0]! : v.file]));
     manifests.hdri = h ? (Array.isArray(h) ? h : Object.keys(h)) : null; manifests.ready = true; tell('manifests');

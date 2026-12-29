@@ -2,7 +2,7 @@
 import type { ContentPack, FloorDef, RoomModuleDef } from '../../packages/shared/src/index.ts';
 import { DOOR_W, PLAYER_R, PROPS, propDef } from '../../packages/shared/src/index.ts';
 
-export const CANON_FLOORS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 37].map(n => `floor.level_${n}`);
+export const CANON_FLOORS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 20, 31, 33, 34, 36, 37, 40, 46, 52, 80, 128].map(n => `floor.level_${n}`);
 export const REQUIRED_ANOMALIES = ['asymmetric_door', 'rearrangement', 'threshold', 'phenomenon_15', 'dead_light', 'looping_hall', 'stairs_nowhere', 'static_tear', 'wrong_clock', 'orb'].map(s => `archive.anomaly.${s}`);
 /** Documented by the simulation itself rather than by filming a prop or a room. */
 const SYSTEM_ANOMALIES = new Set(['asymmetric_door', 'rearrangement', 'threshold', 'phenomenon_15', 'looping_hall', 'dead_light'].map(s => `archive.anomaly.${s}`));

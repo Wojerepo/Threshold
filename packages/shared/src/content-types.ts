@@ -173,6 +173,8 @@ export interface RoomFeatures {
   webs?: { x: number; z: number; r: number }[];
   boundary?: boolean;                  // "edge" room: Neighborhood Watch territory
   narrow?: boolean;
+  /** Growth covering open ground. Purely something to look at: nobody can hide in it and nothing trips on it. */
+  cover?: 'grass' | 'steppe' | 'dune';
 }
 export interface RoomModuleDef {
   id: string; name: string;
@@ -214,9 +216,11 @@ export interface FloorPalette {
   ambient: number;                     // 0..1
   /** colour grade: tint multiplies, sat 0..1.5, contrast 0.8..1.3 */
   grade: { tint: number; sat: number; contrast: number };
-  wallTex: 'wallpaper' | 'concrete' | 'metal' | 'panel' | 'tile' | 'rock' | 'brick' | 'hotel' | 'siding' | 'void';
+  wallTex: 'wallpaper' | 'concrete' | 'metal' | 'panel' | 'tile' | 'rock' | 'brick' | 'hotel' | 'siding' | 'void' | 'field';
   floorTex: 'carpet' | 'concrete' | 'tile' | 'wood' | 'rock' | 'asphalt' | 'hotelcarpet' | 'grate' | 'snow' | 'water';
   ceilTex: 'droptile' | 'concrete' | 'metal' | 'plaster' | 'rock' | 'sky' | 'tile';
+  /** Daylight for open country. `az` and `el` are the sun's bearing and height in degrees; without a sun the light comes from everywhere. */
+  sky?: { top: number; low: number; stars?: number; far: 'plain' | 'mountains' | 'dunes' | 'pillars'; sun?: { az: number; el: number; color: number; k: number } };
 }
 export interface AmbienceDef {
   hum: number; hvac: number; drip: number; wind: number; machinery: number; water: number; // 0..1 layer gains

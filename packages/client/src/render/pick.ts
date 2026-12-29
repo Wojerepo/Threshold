@@ -1,7 +1,8 @@
 /** Analytic picking in room space, following the ray through open doors. No GPU readback, no mesh raycasts. */
-import { DOOR_H, DOOR_W, cachedColliders, doorPassable, portalTransform, propDef, rayObb, rotY, wrapAngle, type DoorInst, type Obb, type RoomInst, type Target } from '@threshold/shared';
+import { furnitureTop, topAt, DOOR_H, DOOR_W, cachedColliders, doorPassable, portalTransform, propDef, rayObb, rotY, wrapAngle, type DoorInst, type Obb, type RoomInst, type Target } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
-import { propY, furnitureKind } from './shared.ts';
+import { propY, furnitureKind, standing } from './shared.ts';
+import { itemDef } from '@threshold/content';
 import { poolDrop } from './pool.ts';
 import { itemModel } from './items.ts';
 
@@ -36,10 +37,11 @@ export function pick(view: GameView, eye: { x: number; y: number; z: number }, r
     for (const p of room.props) { const d = propDef(p.kind), y = propY(p.kind, p.y) - (/float_ring|buoy/.test(p.kind) ? 0 : poolDrop(room, p.x, p.z, true)); add('prop', p.id, ray3(r, { x: p.x, z: p.z, hw: d.w / 2, hd: d.d / 2, rot: p.rot, h: d.h, y }, d.h < 0.5 ? 0.06 : 0.01), d.h < 0.5 && !d.solid ? 0.12 : 0, d.solid); }
     for (const c of cachedColliders(room).slice(0, room.walls.length)) block = Math.min(block, ray3(r, c));
     if (room.floorId === 'hub' && view.base) {
-      for (const f of view.base.furniture) { const d = propDef(furnitureKind(f.itemId)); add('furniture', f.uid, ray3(r, { x: f.x, z: f.z, hw: d.w / 2, hd: d.d / 2, rot: f.rot, h: Math.max(0.05, d.h), y: 0 }, d.h < 0.5 ? 0.05 : 0.01), 0, d.solid); }
+      const fd = (id: string) => itemDef(id)?.furniture; for (const f of view.base.furniture) { const d = propDef(furnitureKind(f.itemId)), up = furnitureTop(view.base.furniture, fd, fd(f.itemId), f.x, f.z, f.uid); add('furniture', f.uid, ray3(r, { x: f.x, z: f.z, hw: d.w / 2, hd: d.d / 2, rot: f.rot, h: Math.max(0.05, d.h), y: up }, d.h < 0.5 ? 0.05 : 0.01), up ? 0.1 : 0, d.solid && !up); }
       for (const o of view.base.outlets) { let x = o.x, z = o.z; if (o.kind !== 'strip') { x += Math.sign(-x) * 0.02 * +(room.w / 2 - Math.abs(x) < 0.3); z += Math.sign(-z) * 0.02 * +(room.d / 2 - Math.abs(z) < 0.3); } add('outlet', o.id, ray3(r, { x, z, hw: 0.14, hd: 0.14, rot: 0, h: o.kind === 'strip' ? 0.12 : 0.34, y: o.kind === 'strip' ? 0 : 0.16 }), 0.25); }
     }
-    for (const g of view.ground) if (g.room === room.id) { const h = Math.max(0.22, Math.min(1.2, itemModel(g.itemId).h)), big = g.itemId.startsWith('furniture.'); add('ground', g.id, ray3(r, { x: g.x, z: g.z, hw: big ? 0.45 : 0.24, hd: big ? 0.45 : 0.24, rot: 0, h: g.cache ? 0.45 : h, y: -poolDrop(room, g.x, g.z, true) }), 0.3); }
+    const tops = standing(view, room);
+    for (const g of view.ground) if (g.room === room.id) { const h = Math.max(0.22, Math.min(1.2, itemModel(g.itemId).h)), big = g.itemId.startsWith('furniture.'); add('ground', g.id, ray3(r, { x: g.x, z: g.z, hw: big ? 0.45 : 0.24, hd: big ? 0.45 : 0.24, rot: 0, h: g.cache ? 0.45 : h, y: topAt(tops, g.x, g.z) - poolDrop(room, g.x, g.z, true) }), 0.3); }
     for (const p of view.players) if (p.room === room.id && p.id !== view.self.id) { const low = p.state !== 'alive'; add('player', p.id, ray3(r, { x: p.x, z: p.z, hw: low ? 0.5 : 0.3, hd: low ? 0.5 : 0.3, rot: p.yaw, h: low ? 0.5 : p.crouch ? 1.3 : 1.8, y: -poolDrop(room, p.x, p.z) }), 0, true); }
     for (const e of view.entities) if (e.room === room.id) add('entity', e.id, ray3(r, { x: e.x, z: e.z, hw: 0.45, hd: 0.45, rot: e.yaw, h: e.state === 'dead' ? 0.6 : 1.9, y: -poolDrop(room, e.x, e.z) }), 0, true);
     if (w.door && !through && (w.t <= reach - r.t0)) { doorT = w.t; add('door', `${room.id}:${w.door.i}`, Math.max(0, doorT - 0.06)); }

@@ -1,6 +1,6 @@
 import './polyfill.ts';
 import { Client as Colyseus, type Room } from '@colyseus/sdk';
-import { PROTOCOL, type Command, type GameEvent, type HelloOk, type Snapshot } from '@threshold/shared';
+import { PROTOCOL, readInvite, type Command, type GameEvent, type HelloOk, type Snapshot } from '@threshold/shared';
 import type { Session } from '../contracts.ts';
 
 export const DEFAULT_PORT = 2567;
@@ -108,6 +108,20 @@ export async function connectRemote(o: RemoteOptions): Promise<RemoteSession> {
     if (hello.isHost) session.mode = 'host';
   } catch (e) { void session.close(); throw explain(e, origin, code); }
   return session;
+}
+/** Join by invite or by address and code. An invite can hold two ways in (internet and local network): whichever answers first is tried first. */
+export async function joinRemote(o: RemoteOptions & { code: string }): Promise<RemoteSession> {
+  const inv = readInvite(o.code);
+  if (!inv) {
+    if (normaliseCode(o.code).length > 6) throw new ConnectError('That invite has a mistake in it. Ask the host to copy it again from their pause menu.');
+    return connectRemote(o);
+  }
+  const answered: string[] = [];
+  await new Promise<void>(done => { let left = inv.hosts.length; for (const h of inv.hosts) void fetch(`http://${h}/health`, { signal: AbortSignal.timeout(7000) }).then(async r => { if ((await r.json() as { game?: string }).game === 'threshold') { answered.push(h); done(); } }).catch(() => {}).finally(() => { if (!--left) done(); }); });
+  if (!answered.length) throw new ConnectError(`Nobody answered at ${inv.hosts.join(' or ')}. The host's router or firewall is not letting you in. Ask them what their pause menu says under the invite.`);
+  let last: unknown;
+  for (const h of [...answered, ...inv.hosts.filter(x => !answered.includes(x))]) try { return await connectRemote({ ...o, address: h, code: inv.room }); } catch (e) { last ??= e; }
+  throw last;
 }
 /** Events carried by a snapshot that belong to voice chat. */
 export const isVoice = (e: GameEvent): e is Extract<GameEvent, { e: 'voice' }> => e.e === 'voice';

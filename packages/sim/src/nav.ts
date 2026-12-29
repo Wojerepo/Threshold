@@ -4,17 +4,18 @@ import {
 } from '@threshold/shared';
 import type { Rooms } from './worldgen.ts';
 
-const CELL = 0.4;
-interface NavGrid { rev: number; n: number; nx: number; nz: number; free: Uint8Array; reach: Uint8Array }
+/** Fine steps indoors; coarser across open country, where nothing is narrow. */
+const FINE = 0.4, COARSE = 0.6, OPEN = 1600, KEEP = 8;
+interface NavGrid { rev: number; n: number; cell: number; nx: number; nz: number; free: Uint8Array; reach: Uint8Array; paths: Map<number, Int32Array> }
 const grids = new WeakMap<RoomInst, NavGrid>();
 function grid(room: RoomInst): NavGrid {
   const g = grids.get(room);
   if (g && g.rev === room.rev && g.n === room.props.length) return g;
-  const nx = Math.max(1, Math.floor(room.w / CELL)), nz = Math.max(1, Math.floor(room.d / CELL)), free = new Uint8Array(nx * nz);
-  const cols = cachedColliders(room);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = (i + 0.5) * CELL - room.w / 2, z = (j + 0.5) * CELL - room.d / 2;
-    free[j * nx + i] = cols.some(c => pushOut(x, z, 0.32, c)) ? 0 : 1;
+  const CELL = room.w * room.d > OPEN ? COARSE : FINE, nx = Math.max(1, Math.floor(room.w / CELL)), nz = Math.max(1, Math.floor(room.d / CELL)), free = new Uint8Array(nx * nz).fill(1);
+  // each obstacle marks the few cells it can touch, so the cost follows what is in the room and not how big it is
+  for (const c of cachedColliders(room)) {
+    const r = Math.hypot(c.hw, c.hd) + 0.32, i0 = Math.max(0, Math.floor((c.x - r + room.w / 2) / CELL)), i1 = Math.min(nx - 1, Math.ceil((c.x + r + room.w / 2) / CELL)), j0 = Math.max(0, Math.floor((c.z - r + room.d / 2) / CELL)), j1 = Math.min(nz - 1, Math.ceil((c.z + r + room.d / 2) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (free[j * nx + i] && pushOut((i + 0.5) * CELL - room.w / 2, (j + 0.5) * CELL - room.d / 2, 0.32, c)) free[j * nx + i] = 0;
   }
   // flood from the doors: sealed corners and pits are free but nobody can stand there
   const reach = new Uint8Array(nx * nz), q: number[] = [];
@@ -23,12 +24,12 @@ function grid(room: RoomInst): NavGrid {
     for (let j = Math.max(0, j0 - 2); j <= Math.min(nz - 1, j0 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(nx - 1, i0 + 2); i++) { const k = j * nx + i; if (free[k] && !reach[k]) { reach[k] = 1; q.push(k); } }
   }
   for (let h = 0; h < q.length; h++) { const i = q[h]! % nx, j = (q[h]! / nx) | 0; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) { const k = b * nx + a; if (a >= 0 && b >= 0 && a < nx && b < nz && free[k] && !reach[k]) { reach[k] = 1; q.push(k); } } }
-  const out = { rev: room.rev, n: room.props.length, nx, nz, free, reach };
+  const out = { rev: room.rev, n: room.props.length, cell: CELL, nx, nz, free, reach, paths: new Map() };
   grids.set(room, out);
   return out;
 }
 export function freeSpot(room: RoomInst, rnd: () => number): { x: number; z: number } {
-  const g = grid(room);
+  const g = grid(room), CELL = g.cell;
   for (let t = 0; t < 60; t++) {
     const i = Math.floor(rnd() * g.nx), j = Math.floor(rnd() * g.nz);
     const x = (i + 0.5) * CELL - room.w / 2, z = (j + 0.5) * CELL - room.d / 2;
@@ -41,7 +42,7 @@ export function freeSpot(room: RoomInst, rnd: () => number): { x: number; z: num
 export function stepToward(room: RoomInst, ax: number, az: number, bx: number, bz: number): { x: number; z: number } {
   const cols = cachedColliders(room);
   if (clearLine(cols, ax, az, bx, bz, 0.3)) return { x: bx, z: bz };
-  const g = grid(room);
+  const g = grid(room), CELL = g.cell;
   const cell = (x: number, z: number) => {
     let i = Math.floor((x + room.w / 2) / CELL), j = Math.floor((z + room.d / 2) / CELL);
     i = Math.max(0, Math.min(g.nx - 1, i)); j = Math.max(0, Math.min(g.nz - 1, j));
@@ -53,16 +54,19 @@ export function stepToward(room: RoomInst, ax: number, az: number, bx: number, b
     return j * g.nx + i;
   };
   const s = cell(ax, az), t = cell(bx, bz);
-  // flood from the goal so the parent pointers lead forward
-  const par = new Int32Array(g.nx * g.nz).fill(-1); par[t] = t;
-  const q = [t];
-  for (let h = 0; h < q.length && par[s] < 0; h++) {
-    const c = q[h]!, i = c % g.nx, j = (c / g.nx) | 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const a = i + di, b = j + dj, k = b * g.nx + a;
-      if (a < 0 || b < 0 || a >= g.nx || b >= g.nz || par[k]! >= 0 || !g.free[k]) continue;
-      par[k] = c; q.push(k);
+  // flood from the goal so the parent pointers lead forward; whoever heads for the same spot next shares the answer
+  let par = g.paths.get(t);
+  if (par) { g.paths.delete(t); g.paths.set(t, par); }
+  else {
+    par = new Int32Array(g.nx * g.nz).fill(-1); par[t] = t; const { nx, nz, free } = g, q = new Int32Array(nx * nz); let n = 1; q[0] = t;
+    for (let h = 0; h < n; h++) {
+      const c = q[h]!, i = c % nx;
+      if (i + 1 < nx && par[c + 1]! < 0 && free[c + 1]) { par[c + 1] = c; q[n++] = c + 1; }
+      if (i > 0 && par[c - 1]! < 0 && free[c - 1]) { par[c - 1] = c; q[n++] = c - 1; }
+      if (c + nx < nx * nz && par[c + nx]! < 0 && free[c + nx]) { par[c + nx] = c; q[n++] = c + nx; }
+      if (c >= nx && par[c - nx]! < 0 && free[c - nx]) { par[c - nx] = c; q[n++] = c - nx; }
     }
+    g.paths.set(t, par); if (g.paths.size > KEEP) g.paths.delete(g.paths.keys().next().value!);
   }
   if (par[s]! < 0) return { x: bx, z: bz };
   const pos = (c: number) => ({ x: ((c % g.nx) + 0.5) * CELL - room.w / 2, z: (((c / g.nx) | 0) + 0.5) * CELL - room.d / 2 });

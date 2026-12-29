@@ -8,10 +8,9 @@ export class Input {
     this.el = el; this.settings = settings;
     addEventListener('keydown', e => this.key(e, true)); addEventListener('keyup', e => this.key(e, false));
     addEventListener('blur', () => { this.held.clear(); });
-    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (was && !this.locked) { this.held.clear(); this.onUnlock(); } });
-    document.addEventListener('pointerlockerror', () => { this.noLock = true; });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (this.locked) { this.ever = true; this.fails = 0; if (!this.want) this.unlock(); } if (was && !this.locked) { this.want = false; this.held.clear(); this.onUnlock(); } });
     addEventListener('mousemove', e => {
-      if (!this.enabled || !(this.locked || this.noLock)) return;
+      if (!this.enabled || !(this.locked || this.free)) return;
       // without pointer lock the cursor runs out of screen: keep turning while it rests at an edge
       if (this.noLock && !this.locked) this.edge = e.clientX < innerWidth * 0.05 ? 1 : e.clientX > innerWidth * 0.95 ? -1 : 0;
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // browsers sometimes report one huge jump on lock
@@ -21,14 +20,28 @@ export class Input {
     addEventListener('mouseup', e => { if (this.enabled) this.onAction(e.button === 2 ? 'secondary' : 'primary', false); });
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
-  lock() { if (this.noLock || !this.enabled) return; try { const r = this.el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.((e: DOMException) => { if (e.name !== 'SecurityError' && e.name !== 'NotSupportedError' && e.name !== 'WrongDocumentError') return; this.noLock = true; }); } catch { this.noLock = true; } this.el.focus(); }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  /** We want the mouse, whether or not the browser has handed it over yet. */
+  private want = false; private ever = false; private fails = 0; private timer = 0;
+  get free() { return this.noLock || (this.want && !this.locked); }
+  /**
+   * Ask for the mouse and keep asking. Browsers refuse for about a second after Escape, and then may wait for the next
+   * key or click, so one refusal says nothing about the next. Only a page that has never once managed it goes without.
+   */
+  lock() { if (this.noLock || !this.enabled) return; this.want = true; this.fails = 0; this.el.focus(); this.ask(); }
+  private ask() {
+    clearTimeout(this.timer); if (!this.want || this.locked || this.noLock || !this.enabled) return;
+    let said = false; const no = () => { if (said) return; said = true; this.fails++; if (!this.ever && this.fails >= 12) { this.noLock = true; return; } if (this.fails < 14) this.timer = window.setTimeout(() => this.ask(), 200); };
+    try { const r = this.el.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(no); if (!r) this.timer = window.setTimeout(() => { if (!this.locked) no(); }, 200); } catch { no(); }
+  }
+  /** A menu is open: stop asking. */
+  rest() { this.want = false; clearTimeout(this.timer); }
+  unlock() { this.rest(); if (document.pointerLockElement) document.exitPointerLock(); }
   private key(e: KeyboardEvent, down: boolean) {
-    const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !(e.code === 'Escape' && /^(range|checkbox)$/.test((t as HTMLInputElement).type))) return;
     const names = Object.entries(this.settings.keys).filter(([, c]) => c === e.code).map(([a]) => a); if (e.code === 'Escape') names.push('escape');
     if (!down) this.held.delete(e.code);
     if (!this.enabled || e.repeat) { if (this.enabled && names.length) e.preventDefault(); return; }
-    if (down) this.held.add(e.code);
+    if (down) { this.held.add(e.code); if (this.want && !this.locked && e.code !== 'Escape') this.ask(); }
     if (names.length) e.preventDefault();
     if (down && names.includes('crouch') && !this.settings.holdCrouch) this.crouchOn = !this.crouchOn;
     for (const n of names) this.onAction(n, down);

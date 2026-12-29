@@ -167,6 +167,10 @@ void main(){
   vC.a*=uEmK;
 #else
   if(aMat.y>.5) vC.a*=uLv[int(aMat.y+.5)];
+#ifdef USE_INSTANCING
+  { float up=max(p.y,0.); p=(instanceMatrix*vec4(p,1.)).xyz; n=normalize(mat3(instanceMatrix)*n+vec3(0.,1.6,0.)); // growth: lit from above, bent by the wind
+    float gust=vn(p.xz*.11+vec2(uTime*.55,uTime*.2)); p.xz+=vec2(.8,.35)*(gust-.35+.12*sin(uTime*3.1+p.x*2.3+p.z*1.7))*up*up*.55; }
+#endif
 #endif
   vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n;
 #endif
@@ -363,7 +367,7 @@ void main(){ float dist=distance(vP,cameraPosition); int m=int(uMode+.5); float 
 const FILL_V = /* glsl */`out vec2 vUv; out vec3 vP; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 
 const SKY_F = /* glsl */`
-in vec3 vP; out vec4 oC; uniform vec4 uSky; uniform vec3 uSkyTop, uSkyLow; uniform float uYaw;
+in vec3 vP; out vec4 oC; uniform vec4 uSky; uniform vec4 uSun; uniform vec3 uSunC; uniform vec3 uSkyTop, uSkyLow; uniform float uYaw;
 ${COMMON}
 void main(){ vec3 d=normalize(vP); float a=atan(d.x,-d.z)-uYaw, y=d.y; float band=exp(-max(y,0.)*5.);
   vec3 c=mix(uSkyTop,uSkyLow,band); float cl=vn(d.xz/(abs(y)+.12)*1.4+uTime*.012)*.6+vn(d.xz/(abs(y)+.12)*4.+uTime*.02)*.4; c*=.75+.5*smoothstep(.25,.85,cl);
@@ -372,7 +376,11 @@ void main(){ vec3 d=normalize(vP); float a=atan(d.x,-d.z)-uYaw, y=d.y; float ban
   if(k==1){ float u=(a+3.1416)*7.; float i=floor(u),f=fract(u); float bh=.06+h11(i)*.07; hz=f<.86?bh+max(0.,.05-abs(f-.43)*.11):.02; if(y<hz&&f<.86){ vec2 w=vec2(f*5.,(y)*42.); vec2 wi=floor(w), wf=fract(w); float on=step(.86,h21(wi+i*7.))*step(.25,wf.x)*step(wf.x,.75)*step(.3,wf.y)*step(wf.y,.85); c=mix(uSkyLow*.28,vec3(1.5,1.05,.5),on*.8); } }
   else if(k==2){ hz=.05+vn(vec2((a+3.1416)*4.,3.))*.16+vn(vec2((a+3.1416)*17.,1.))*.03; if(y<hz) c=mix(uSkyLow*.75,uSkyLow*.4,smoothstep(0.,.16,y)); }
   else if(k==3){ float u=(a+3.1416)*11.; float i=floor(u); hz=.05+h11(i*3.7)*.22; if(y<hz){ c=uSkyLow*.3; vec2 w=vec2(fract(u)*6.,y*60.); float on=step(.9,h21(floor(w)+i*13.)); c+=vec3(.9,.75,.4)*on*.4*step(.3,fract(w.y)); } }
-  c=mix(c,uFog.rgb,smoothstep(.22,-.02,y)*.8); oC=vec4(c,1.);
+  else if(k==4){ float r=vn(vec2((a+3.1416)*3.,3.))*.11+vn(vec2((a+3.1416)*11.,1.))*.035+vn(vec2((a+3.1416)*37.,7.))*.012; hz=.012+r*.8; if(y<hz&&y>-.01){ float sn=smoothstep(.052,.068,y+vn(vec2(a*60.,y*160.))*.022-.008); float sd=vn(vec2(a*90.+y*220.,y*60.)); vec3 m=mix(uSkyLow*vec3(.40,.44,.55),uSkyLow*vec3(1.02,1.04,1.1),sn*(.55+.45*sd)); c=mix(c,m,.72); } }
+  else if(k==5){ for(int i=0;i<3;i++){ float f=float(i); float r=.075-f*.026+vn(vec2((a+3.1416)*(2.+f*1.6)+f*9.,f))*(.05-f*.012); if(y<r) c=mix(c,uSkyLow*mix(vec3(.93,.80,.62),vec3(.78,.60,.40),f*.5)*(.86+.2*smoothstep(r-.03,r,y)),.55+f*.15); } }
+  else if(k==6){ for(int i=0;i<2;i++){ float f=float(i), u=(a+3.1416)*(7.+f*-3.)/1., q=floor(u), fr=fract(u)-.5-(h11(q+f*31.)-.5)*.5, w=.05+f*.075; if(h11(q*3.+f)>.35){ float in_=smoothstep(w,w-.012,abs(fr)); c=mix(c,uSkyLow*(.72-.14*f)*(1.-.35*smoothstep(-w,w,fr)),in_*(.38+.3*f)*smoothstep(1.05,.3,y)); } } }
+  if(uSun.w>0.){ float m=max(dot(d,uSun.xyz),0.); c+=uSunC*(pow(m,900.)*9.+pow(m,40.)*.22+pow(m,5.)*.07)*uSun.w*smoothstep(-.01,.03,y-hz); }
+  c=mix(c,uFog.rgb,smoothstep(.22,-.02,y)*(k>3?smoothstep(.09,-.01,y):.8)); oC=vec4(c,1.);
 }`;
 const SKY_V = /* glsl */`out vec3 vP; void main(){ vP=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=p.xyww; }`;
 
@@ -395,7 +403,7 @@ export class Materials {
     this.cut = this.reg(mk(UBER_V, this.uberF, {}, { defines: { CUT: 1 }, side: THREE.DoubleSide }));
     this.sprite = this.reg(mk(SPR_V, SPR_F, {}, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide }));
     this.water = this.reg(mk(WATER_V, WATER_F, {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
-    this.sky = this.reg(mk(SKY_V, SKY_F, { uSky: uni(new THREE.Vector4()), uSkyTop: uni(new THREE.Vector3()), uSkyLow: uni(new THREE.Vector3()), uYaw: uni(0) }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky = this.reg(mk(SKY_V, SKY_F, { uSky: uni(new THREE.Vector4()), uSkyTop: uni(new THREE.Vector3()), uSkyLow: uni(new THREE.Vector3()), uYaw: uni(0), uSun: uni(new THREE.Vector4()), uSunC: uni(new THREE.Vector3()) }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.ghost = this.reg(mk(WATER_V, /* glsl */`precision highp float; in vec3 vP; out vec4 oC; uniform vec3 uCol; uniform float uTime; void main(){ float s=.5+.5*sin(vP.y*60.-uTime*6.); float a=.32+.2*s; oC=vec4(uCol*a,a*.6); }`,
       { uCol: uni(new THREE.Vector3()) }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     this.ghostGrid = this.reg(mk(WATER_V, 'precision highp float; in vec3 vP; out vec4 oC; void main(){ oC=vec4(.045,.06,.05,.05); }', {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));

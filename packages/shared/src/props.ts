@@ -160,5 +160,68 @@ export const PROPS = {
   kitchen_unit: p(1.6, 0.65, 0.95),
   shower: p(0.9, 0.9, 2.2),
   radio_station: p(1.4, 0.7, 1.3),
+  // open country
+  road_strip: p(7.4, 10, 0.03, false),
+  dirt_path: p(2.4, 6, 0.03, false),
+  berm: p(9, 4, 1.5),
+  dune: p(14, 7, 3.0),
+  great_pillar: p(9, 9, 60),
+  floating_room: p(8, 6, 3.2, false),
+  yurt: p(5.4, 5.4, 2.9),
+  caravan: p(2.3, 5.4, 2.5, true, { loot: 'kitchen' }),
+  signpost: p(1.2, 0.2, 2.7, false),
+  power_pole: p(0.4, 0.4, 7.5),
+  cairn: p(2.2, 2.2, 2.0),
+  palm: p(0.5, 0.5, 6.5),
+  stone_well: p(1.7, 1.7, 1.1),
+  ruin_column: p(1.1, 1.1, 4.2),
+  ruin_wall: p(4, 0.7, 2.3),
+  stone_wall: p(4, 0.6, 1.0),
+  field_tent: p(3.4, 3.0, 2.1),
+  // fields
+  wheat: p(1.5, 1.5, 1.35, false),
+  hay_bale: p(1.4, 1.2, 1.2),
+  scarecrow: p(1.3, 0.4, 2.1, false),
+  barn_beam: p(3.0, 0.3, 3.2, false),
+  plough: p(1.4, 2.2, 1.0),
+  // hospital
+  hospital_bed: p(0.95, 2.05, 1.05, true, { hide: true }),
+  iv_stand: p(0.5, 0.5, 1.9, false),
+  wheelchair: p(0.65, 1.0, 0.95, false),
+  op_light: p(1.1, 1.1, 0.9, false),
+  // ship
+  ship_console: p(1.6, 0.7, 1.35),
+  shell_rack: p(1.6, 0.5, 1.5, true, { loot: 'crate' }),
+  ship_ladder: p(0.8, 1.6, 2.6),
+  // storage units
+  rollup_door: p(2.4, 0.16, 2.3, false),
+  dust_sheet: p(1.6, 1.0, 1.1, true, { loot: 'suitcase' }),
+  // rink and arcade
+  arcade_cabinet: p(0.7, 0.85, 1.8),
+  rink_rail: p(2.4, 0.12, 1.05),
+  skate_rack: p(1.4, 0.4, 1.4, true, { loot: 'locker' }),
+  mirror_ball: p(0.7, 0.7, 0.9, false),
+  // mall
+  shop_shutter: p(3.0, 0.3, 2.7, false),
+  escalator: p(1.5, 4.4, 2.4),
+  mannequin: p(0.5, 0.4, 1.8, false),
+  shopping_cart: p(0.6, 0.95, 1.0, false, { loot: 'floor' }),
+  planter: p(1.8, 0.8, 1.1),
+  // sewer
+  sluice_gate: p(1.8, 0.3, 2.2, false),
+  sewer_ladder: p(0.5, 0.2, 3.0, false),
+  // airport
+  airport_seats: p(2.4, 0.7, 0.85),
+  departures_board: p(2.6, 0.18, 1.1, false),
+  baggage_carousel: p(4.6, 2.0, 0.55, true, { loot: 'suitcase' }),
+  xray_scanner: p(1.1, 2.4, 1.5),
+  // video rental and school
+  video_shelf: p(1.4, 0.45, 1.6, true, { loot: 'cabinet' }),
+  returns_bin: p(0.7, 0.7, 1.0, true, { loot: 'cabinet' }),
+  standee: p(0.8, 0.3, 1.8, false),
+  school_desk: p(0.65, 0.75, 0.78, false, { loot: 'desk' }),
+  chalkboard: p(2.8, 0.1, 1.3, false),
+  basketball_hoop: p(1.8, 0.9, 1.3, false),
+  bleachers: p(3.6, 1.6, 1.3),
 } satisfies Record<string, PropDef>;
 export const propDef = (k: string): PropDef => (PROPS as Record<string, PropDef>)[k] ?? p(0.8, 0.8, 0.8);

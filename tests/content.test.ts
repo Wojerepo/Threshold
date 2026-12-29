@@ -13,8 +13,8 @@ describe('content pack', () => {
   it('contains every canonical id', () => {
     for (const id of listed(/`((?:item|furniture)\.[a-z0-9_]+\.[a-z0-9_]+)`/g)) expect(ITEMS.has(id), id).toBe(true);
     for (const id of listed(/`(entity\.[a-z0-9_]+)`/g)) expect(ENTITIES.has(id), id).toBe(true);
-    for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 37]) expect(ITEMS.has(`item.key.level_${n}`), `key ${n}`).toBe(true);
-    for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 37]) expect(FLOORS.has(`floor.level_${n}`), `floor ${n}`).toBe(true);
+    for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 16, 17, 20, 31, 33, 34, 36, 37, 40, 46, 52, 80, 128]) expect(ITEMS.has(`item.key.level_${n}`), `key ${n}`).toBe(true);
+    for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 20, 31, 33, 34, 36, 37, 40, 46, 52, 80, 128]) expect(FLOORS.has(`floor.level_${n}`), `floor ${n}`).toBe(true);
     for (const e of ENTITIES.values()) expect(ARCHIVE.has(e.doc.archive), e.id).toBe(true);
   });
   it('is big enough', () => {

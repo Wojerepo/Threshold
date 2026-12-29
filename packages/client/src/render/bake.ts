@@ -11,7 +11,7 @@ export function bakeCore(I: BakeIn): BakeOut {
   const t0 = performance.now(), { W, D, h, boxes, segs, lights } = I, cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
   const B = boxes.map(b => ({ ...b, c: Math.cos(b.rot), s: Math.sin(b.rot) })), dist = (b: { x: number; z: number; hw: number; hd: number; rot: number }, x: number, z: number) => { const c = Math.cos(b.rot), n = Math.sin(b.rot), dx = x - b.x, dz = z - b.z, p = Math.max(0, Math.abs(dx * c - dz * n) - b.hw), q = Math.max(0, Math.abs(dx * n + dz * c) - b.hd); return Math.sqrt(p * p + q * q); };
   // ---- flat atlas
-  const gw = cl(Math.ceil(W / 0.2), 12, 96), gh = cl(Math.ceil(D / 0.2), 12, 96), nl = Math.min(lights.length, 14), rows = nl + 1, px = new Uint8Array(gw * gh * rows * 2).fill(255), cx = W / gw, cz = D / gh;
+  const gw = cl(Math.ceil(W / 0.2), 12, I.outdoor ? 176 : 96), gh = cl(Math.ceil(D / 0.2), 12, I.outdoor ? 176 : 96), nl = Math.min(lights.length, 14), rows = nl + 1, px = new Uint8Array(gw * gh * rows * 2).fill(255), cx = W / gw, cz = D / gh;
   type P = { x: number; z: number };
   const hull = (p: P[]) => { p.sort((a, b) => a.x - b.x || a.z - b.z); const cr = (o: P, a: P, b: P) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x), o: P[] = []; for (const q of p) { while (o.length > 1 && cr(o[o.length - 2]!, o[o.length - 1]!, q) <= 0) o.pop(); o.push(q); } const t = o.length + 1; for (let i = p.length - 2; i >= 0; i--) { const q = p[i]!; while (o.length >= t && cr(o[o.length - 2]!, o[o.length - 1]!, q) <= 0) o.pop(); o.push(q); } o.pop(); return o; };
   const raster = (row: number, ch: number, poly: P[], k: number, soft: number) => {

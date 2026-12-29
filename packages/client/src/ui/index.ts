@@ -1,6 +1,8 @@
+import './textures.css';
 import './styles.css';
+import './objects.css';
 import type { GameEvent, RunSummary, Settings } from '@threshold/shared';
-import type { GameView, IUI, Pick, UIDeps } from '../contracts.ts';
+import type { GameView, IUI, LobbyInfo, Pick, UIDeps } from '../contracts.ts';
 import { btn, clear, h, show, txt } from './dom.ts';
 import { ArchivePanel } from './archive.ts';
 import { onItemArt, probeItemArt } from './art.ts';
@@ -10,15 +12,26 @@ import { Hud } from './hud.ts';
 import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
 import { SettingsPanel } from './settings.ts';
-import { CraftPanel, SelectorPanel, TerminalPanel, type Panel } from './stations.ts';
+import { SelectorPanel } from './console.ts';
+import { CraftPanel, TerminalPanel, type Panel } from './stations.ts';
+import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
 
 type Tab = 'inventory' | 'craft' | 'build' | 'base' | 'archive';
 type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove';
-const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold selector', terminal: 'Requisition terminal', desk: 'Archive', bench: 'Workbench', stove: 'Stove' };
+const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold console', terminal: 'Requisition terminal', desk: 'Archive', bench: 'Workbench', stove: 'Stove' };
 
+/** How friends can get in, said so a host can act on it. */
+const WAY: Record<NonNullable<LobbyInfo['way']>, (fwd: string) => string> = {
+  opening: () => 'Asking your router to let friends in. This takes a few seconds.',
+  open: () => 'Your router is letting friends in. Send this to anyone; no VPN needed.',
+  norouter: f => `Your router did not answer, so only people on your network can join yet. Turn on UPnP in the router, or forward ${f || 'the port'}. The invite stays the same.`,
+  refused: f => `Your router refused to open a way in. Allow UPnP in its settings, or forward ${f || 'the port'}. The invite stays the same.`,
+  cgnat: () => 'Your router opened, but something in front of it shares your address, often the internet provider. Friends elsewhere probably cannot get in: let someone else host, or ask the provider for a public address.',
+  offline: () => 'No internet connection found. People on your network can still join.',
+};
 export function createUI(deps: UIDeps): IUI {
-  let settings = deps.settings, view: GameView | null = null, mode: 'boot' | 'menu' | 'game' = 'boot', info: { roomCode: string | null; address?: string } = { roomCode: null };
+  let settings = deps.settings, view: GameView | null = null, mode: 'boot' | 'menu' | 'game' = 'boot', info: LobbyInfo = { roomCode: null };
   let tab: Tab | null = null, suppressed: string | null = null, peek = false, screen: Screen | null = null, paused: false | 'main' | 'settings' = false, summary: RunSummary | null = null, deathText: string | null = null, deadAt = 0, dead = false, placing: string | null = null;
   const root = h('div', { class: 'ui', style: 'pointer-events:none' }); // inline: only panels may catch the mouse, whatever the host page says
   const ctx: Ctx = {
@@ -98,23 +111,23 @@ export function createUI(deps: UIDeps): IUI {
   // --- modal screens
   function drawModal() {
     show(modal, !!paused || dead || !!summary); modal.className = `modal${dead && !paused ? ' m-dead' : ''}`; if (modal.hidden) return; freeMouse();
-    if (paused === 'settings') { pauseSet.render(); clear(modal, h('div', { class: 'card wide' }, h('div', { class: 'mm-ph' }, h('h2', null, 'Settings'), btn('Back', () => { paused = 'main'; drawModal(); })), pauseSet.el)); return; }
+    if (paused === 'settings') { pauseSet.render(); clear(modal, h('div', { class: 'card wide vcr' }, h('div', { class: 'mm-ph' }, h('h2', null, 'Settings'), btn('Back', () => { paused = 'main'; drawModal(); })), pauseSet.el)); return; }
     if (paused) {
-      const code = info.roomCode, copy = btn('Copy', () => { const t = info.address ? `${info.address} ${code}` : code!; void navigator.clipboard?.writeText(t).then(() => txt(copy, 'Copied'), () => txt(copy, 'Copy failed')); setTimeout(() => txt(copy, 'Copy'), 1500); });
+      const code = info.roomCode, copy = btn('Copy', () => { const t = info.invite ?? (info.address ? `${info.address} ${code}` : code!); void navigator.clipboard?.writeText(t).then(() => txt(copy, 'Copied'), () => txt(copy, 'Copy failed')); setTimeout(() => txt(copy, 'Copy'), 1500); });
       const others = view?.players.length ?? 0;
-      clear(modal, h('div', { class: 'card' }, h('h2', null, code ? 'Menu' : 'Paused'), code ? h('p', { class: 'mut' }, 'The base keeps running while this is open.') : null, h('div', { class: 'stack' }, btn('Resume', () => unpause(), { class: 'pri' }), btn('Settings', () => { paused = 'settings'; drawModal(); })),
-        code ? h('div', { class: 'roomcode' }, h('span', null, 'Room code'), h('b', null, code), copy, info.address ? h('small', { class: 'mut' }, info.address) : null, h('small', { class: 'mut' }, others ? `${others + 1} people here` : 'Nobody else is here yet')) : null,
+      clear(modal, h('div', { class: 'card vcr' }, h('h2', null, code ? 'Menu' : 'Paused'), code ? h('p', { class: 'mut' }, 'The base keeps running while this is open.') : null, h('div', { class: 'stack' }, btn('Resume', () => unpause(), { class: 'pri' }), btn('Settings', () => { paused = 'settings'; drawModal(); }), canFull() ? btn(isFull() ? 'Leave full screen' : 'Full screen', () => { void setFull(!isFull()).then(ok => { if (!ok) hud.toast('This window does not allow full screen', 'warn'); setTimeout(drawModal, 150); }); }) : null),
+        code ? h('div', { class: 'roomcode' }, h('span', null, info.invite ? 'Invite' : 'Room code'), h('b', { class: info.invite ? 'inv' : '' }, info.invite ?? code), copy, info.way ? h('small', { class: `way w-${info.way}` }, WAY[info.way](info.forward ?? '')) : info.address ? h('small', { class: 'mut' }, info.address) : null, info.invite && info.address ? h('small', { class: 'mut' }, `Same network: ${info.address}, room code ${code}`) : null, h('small', { class: 'mut' }, others ? `${others + 1} people here` : 'Nobody else is here yet')) : null,
         view && !inHub(view) && view.run && !dead ? h('p', { class: 'warnline' }, 'You are past the threshold. Leaving now can cost you what you carry.') : null,
         h('div', { class: 'stack' }, btn(code && !view?.self.isHost ? 'Leave lobby' : 'Save and leave', () => { paused = false; drawModal(); loading('Leaving'); void deps.menu.leave().finally(() => loading(null)); }))));
       modal.querySelector<HTMLButtonElement>('.pri')?.focus(); return;
     }
     if (dead) {
       const b = btn('Wake up at the base', () => deps.send({ t: 'respawn' }), { class: 'pri', disabled: true }); setTimeout(() => { b.disabled = false; b.focus(); }, Math.max(0, deadAt + 2300 - performance.now()));
-      clear(modal, h('div', { class: 'death' }, h('h1', null, 'You died'), h('p', null, deathText ?? 'The recording ends here.'), h('p', { class: 'mut' }, 'What you carried is in a cache where you fell, if the level kept that room. Your secure container is still with you.'), b)); return;
+      clear(modal, h('div', { class: 'death' }, h('span', { class: 'd-osd' }, 'End of tape'), h('h1', null, 'You died'), h('p', null, deathText ?? 'The recording ends here.'), h('p', { class: 'mut' }, 'What you carried is in a cache where you fell, if the level kept that room. Your secure container is still with you.'), b)); return;
     }
     const s = summary!, name = (id: string) => id === view?.self.id ? 'You' : view?.players.find(p => p.id === id)?.name ?? id, f = floorOf(s.floorId);
     const row = (k: string, v: string) => [h('dt', null, k), h('dd', null, v)];
-    clear(modal, h('div', { class: 'card sum' }, h('h2', null, s.lost.length && !s.extracted.length ? 'Nobody came back' : 'Threshold sealed'), h('p', null, s.reason), h('dl', { class: 'facts' }, row('Destination', f ? floorTitle(f) : s.floorId), row('Time open', dur(s.seconds)), row('Made it back', s.extracted.map(name).join(', ') || 'Nobody'), s.lost.length ? row('Lost', s.lost.map(name).join(', ')) : null, row('Rooms entered', String(s.rooms)), row('New footage', s.docs ? `${s.docs} ${s.docs === 1 ? 'subject' : 'subjects'}. Develop it at the archive` : 'None')), h('div', { class: 'stack' }, btn('Back to the base', () => { summary = null; drawModal(); if (!isOpen()) deps.resume(); }, { class: 'pri' }))));
+    clear(modal, h('div', { class: 'card sum' }, h('span', { class: 'sum-no' }, 'Form 12, expedition return'), h('span', { class: `sum-st${s.lost.length ? ' bad' : ''}` }, s.lost.length && !s.extracted.length ? 'Lost' : s.lost.length ? 'Incomplete' : 'Returned'), h('h2', null, s.lost.length && !s.extracted.length ? 'Nobody came back' : 'Threshold sealed'), h('p', null, s.reason), h('dl', { class: 'facts' }, row('Destination', f ? floorTitle(f) : s.floorId), row('Time open', dur(s.seconds)), row('Made it back', s.extracted.map(name).join(', ') || 'Nobody'), s.lost.length ? row('Lost', s.lost.map(name).join(', ')) : null, row('Rooms entered', String(s.rooms)), row('New footage', s.docs ? `${s.docs} ${s.docs === 1 ? 'subject' : 'subjects'}. Develop it at the archive` : 'None')), h('div', { class: 'stack' }, btn('Back to the base', () => { summary = null; drawModal(); if (!isOpen()) deps.resume(); }, { class: 'pri' }))));
     modal.querySelector<HTMLButtonElement>('.pri')?.focus();
   }
   function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
@@ -126,6 +139,7 @@ export function createUI(deps: UIDeps): IUI {
   return {
     applySettings: apply,
     showMenu(error) { mode = 'menu'; resetGame(); show(hud.el, false); loading(null); menu.show(error); },
+    lobby(i) { const was = info.way; info = { ...info, ...i }; if (i.way === 'open') hud.toast('Friends can join from anywhere. The invite is in the pause menu', 'good'); else if (i.way && i.way !== 'opening' && i.way !== was) hud.toast('Only your own network can join yet. The pause menu says why', 'warn'); if (paused === 'main') drawModal(); },
     enterGame(i) { info = i; mode = 'game'; resetGame(); menu.hide(); loading(null); show(hud.el, true); if (i.roomCode) hud.toast(`Room code ${i.roomCode}. It is in the pause menu too`, 'info'); },
     update(v, pick) {
       if (mode !== 'game') return;

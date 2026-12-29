@@ -39,7 +39,7 @@ export interface Ground { id: string; room: string; x: number; z: number; item: 
 export interface Patch extends PatchView { owner: string }
 export interface Run {
   floor: FloorDef; seed: number; rooms: Rooms; start: string;
-  phase: 'open' | 'sealing' | 'sealed'; t: number; total: number;
+  phase: 'open' | 'sealing' | 'sealed'; blind: boolean; t: number; total: number;
   blackoutUntil: number; nextBlackout: number; nextSpawn: number; nextShift: number; sealedFor: number;
   entities: Entity[]; ground: Ground[]; boxes: Map<string, LootBox>; patches: Patch[];
   lastSeen: Map<string, number>; shifted: Map<string, number>; visited: Set<string>;

@@ -19,7 +19,7 @@ const FACE_IN: Record<Wall, number> = { n: 0, w: 1, s: 2, e: 3 };
 /** Mounting height for things that hang rather than stand. */
 const HANG: Partial<Record<PropKind, number>> = {
   whiteboard: 0.9, corkboard: 1.1, painting: 1.3, exit_sign: 2.25, electrical_panel: 0.8, vent: 0.25, porthole: 1.2,
-  graffiti: 0.8, meg_banner: 1.5, medkit_wall: 1.2, anomaly_clock: 1.6, neon_sign: 2.4, valve: 0.9,
+  graffiti: 0.8, meg_banner: 1.5, medkit_wall: 1.2, anomaly_clock: 1.6, neon_sign: 2.4, valve: 0.9, departures_board: 2.1, chalkboard: 0.9, op_light: 1.75, mirror_ball: 2.4, basketball_hoop: 2.1,
 };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const footprint = (kind: PropKind, rot: number) => {
@@ -238,3 +238,6 @@ export const BASE = {
   floor: [['junk.paperclips', 9], ['junk.empty_bottle', 9], ['junk.old_newspaper', 8], ['food.spoiled_mush', 4], ['component.scrap', 5]],
 } satisfies Record<LootContainerKind, Loot[]>;
 export const wiki = (n: number) => `https://backrooms.fandom.com/wiki/Level_${n}`;
+/** Everyday tables plus a floor's own finds, for the containers that floor really has. */
+export const stock = (kinds: LootContainerKind[], extra: Partial<Record<LootContainerKind, Loot[]>> = {}): Partial<Record<LootContainerKind, LootEntry[]>> =>
+  Object.fromEntries([...new Set([...kinds, ...Object.keys(extra), 'floor', 'corpse', 'meg'] as LootContainerKind[])].map(k => [k, loot(BASE[k] as Loot[], extra[k] ?? [])]));

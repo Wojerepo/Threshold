@@ -1,5 +1,6 @@
 /** Everything outside the game: first-launch warning, main menu, lobby, saves, credits. */
 import { btn, clear, h, svg } from './dom.ts';
+import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import { SettingsPanel, slider, toggle } from './settings.ts';
 import type { Ctx } from './lib.ts';
 
@@ -54,22 +55,22 @@ export class MenuScreen {
     const m = this.ctx.deps.menu, last = this.saves[0], err = this.error ? h('p', { class: 'mm-err', role: 'alert' }, this.error) : null;
     this.el.classList.toggle('wide', this.page !== 'main');
     const item = (label: string, note: string | null, fn: () => void, disabled = false) => h('button', { type: 'button', class: 'mm-i', disabled, onclick: fn }, h('span', null, label), note ? h('small', null, note) : null);
-    const sub = (title: string, ...kids: Parameters<typeof h>[2][]) => clear(this.body, h('div', { class: 'mm-panel' }, h('div', { class: 'mm-ph' }, h('h2', null, title), btn('Back', () => this.go('main'))), err, kids));
+    const sub = (title: string, ...kids: Parameters<typeof h>[2][]) => clear(this.body, h('div', { class: `mm-panel p-${this.page}` }, h('div', { class: 'mm-ph' }, h('h2', null, title), btn('Back', () => this.go('main'))), err, kids));
     if (this.page === 'main') {
       clear(this.body, err, h('nav', { class: 'mm-list' },
         last ? item('Continue', last.name, () => void this.run('Opening the base', () => m.playSolo(last.id, last.name))) : null, item('New base', null, () => this.go('new')),
-        item('Host lobby', m.canHost ? null : 'Needs the desktop app or a server', () => this.go('host'), !m.canHost), item('Join lobby', null, () => this.go('join')), item('Saves', null, () => this.go('saves')), item('Settings', null, () => this.go('settings')), item('Credits', null, () => this.go('credits')), m.quit ? item('Quit', null, () => m.quit!()) : null));
+        item('Host lobby', m.canHost ? null : 'Needs the desktop app or a server', () => this.go('host'), !m.canHost), item('Join lobby', null, () => this.go('join')), item('Saves', null, () => this.go('saves')), item('Settings', null, () => this.go('settings')), item('Credits', null, () => this.go('credits')), canFull() ? item(isFull() ? 'Leave full screen' : 'Full screen', null, () => void setFull(!isFull()).then(ok => { if (!ok) this.error = 'This window does not allow full screen.'; setTimeout(() => this.render(), 150); })) : null, m.quit ? item('Quit', null, () => m.quit!()) : null));
       this.body.querySelector<HTMLButtonElement>('.mm-i')?.focus({ preventScroll: true });
     } else if (this.page === 'new') {
       const inp = h('input', { type: 'text', id: 'nb', maxlength: '32', value: 'Anchor base' });
       sub('New base', h('form', { class: 'form', onsubmit: (e: Event) => { e.preventDefault(); void this.run('Finding somewhere quiet', () => m.playSolo(null, inp.value.trim() || 'Anchor base')); } }, h('label', { for: 'nb' }, 'Base name'), inp, h('p', { class: 'mut' }, 'You start alone. Host this base from the main menu when you want company.'), h('button', { type: 'submit', class: 'btn pri' }, 'Start'))); inp.select();
     } else if (this.page === 'host') {
       const inp = h('input', { type: 'text', id: 'hb', maxlength: '32', value: 'Anchor base' });
-      sub('Host lobby', h('p', null, 'Up to six people can join with the room code. You will find it in the pause menu.'), this.saves.length ? h('div', { class: 'saves' }, this.saves.map(s => h('div', { class: 'save' }, this.info(s), btn('Host', () => void this.run('Opening the lobby', () => m.hostLobby(s.id, s.name)), { class: 'pri' })))) : null,
+      sub('Host lobby', h('p', null, 'Up to six people can play. The game asks your router to let friends in, then puts an invite to send them in the pause menu. If Windows asks about the firewall, allow it.'), this.saves.length ? h('div', { class: 'saves' }, this.saves.map(s => h('div', { class: 'save' }, this.info(s), btn('Host', () => void this.run('Opening the lobby', () => m.hostLobby(s.id, s.name)), { class: 'pri' })))) : null,
         h('form', { class: 'form inline', onsubmit: (e: Event) => { e.preventDefault(); void this.run('Opening the lobby', () => m.hostLobby(null, inp.value.trim() || 'Anchor base')); } }, h('label', { for: 'hb' }, 'Or a new base'), inp, h('button', { type: 'submit', class: 'btn' }, 'Host new base')));
     } else if (this.page === 'join') {
-      const saved = get('threshold.lastAddress'), addr = h('input', { type: 'text', id: 'ja', value: saved, placeholder: 'Leave blank for this server', spellcheck: 'false' }), code = h('input', { type: 'text', id: 'jc', class: 'code', maxlength: '12', autocomplete: 'off', spellcheck: 'false', required: true });
-      sub('Join lobby', h('form', { class: 'form', onsubmit: (e: Event) => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (!c) return; put('threshold.lastAddress', addr.value.trim()); void this.run('Knocking', () => m.joinLobby(addr.value.trim(), c)); } }, h('label', { for: 'ja' }, 'Address'), addr, h('label', { for: 'jc' }, 'Room code'), code, h('p', { class: 'mut' }, 'The host can copy both from their pause menu.'), h('button', { type: 'submit', class: 'btn pri' }, 'Join'))); code.focus();
+      const saved = get('threshold.lastAddress'), addr = h('input', { type: 'text', id: 'ja', value: saved, placeholder: 'Leave blank for this server', spellcheck: 'false' }), code = h('input', { type: 'text', id: 'jc', class: 'code', maxlength: '60', placeholder: 'Invite', autocomplete: 'off', spellcheck: 'false', required: true });
+      sub('Join lobby', h('form', { class: 'form', onsubmit: (e: Event) => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (!c) return; put('threshold.lastAddress', addr.value.trim()); void this.run('Knocking', () => m.joinLobby(addr.value.trim(), c)); } }, h('label', { for: 'jc' }, 'Invite'), code, h('p', { class: 'mut' }, 'The host copies it from their pause menu. A five-letter room code works too, together with an address.'), h('label', { for: 'ja' }, 'Address, only with a room code'), addr, h('button', { type: 'submit', class: 'btn pri' }, 'Join'))); code.focus();
     } else if (this.page === 'saves') {
       sub('Saves', this.saves.length ? h('div', { class: 'saves' }, this.saves.map(s => h('div', { class: 'save' }, this.info(s), this.confirm === s.id
         ? h('div', { class: 'row' }, h('span', null, 'Delete for good?'), btn('Delete', () => void this.run('Deleting', async () => { await m.deleteSave(s.id); await this.load(); this.confirm = null; this.render(); }), { class: 'danger' }), btn('Keep', () => { this.confirm = null; this.render(); }))
@@ -77,7 +78,7 @@ export class MenuScreen {
     } else if (this.page === 'settings') { this.settings.render(); sub('Settings', this.settings.el); }
     else sub('Credits', h('div', { class: 'cred' }, h('h3', null, 'Source material'), h('p', null, 'The setting, level names and entity names are derived from the Backrooms Wiki on Fandom, by its contributors, used under CC BY-SA 3.0.'), h('p', null, 'backrooms.fandom.com', h('br'), 'creativecommons.org/licenses/by-sa/3.0'), h('p', null, 'Changes were made: descriptions, statistics and behaviours were rewritten for this game. Material derived from the wiki stays under the same licence.'), h('h3', null, 'This game'), h('p', null, 'THRESHOLD is an unofficial fan work. It is not affiliated with or endorsed by Fandom or the wiki.'), h('p', null, 'Built with three.js and Colyseus, both under the MIT licence.')));
   }
-  private info(s: SaveRow) { return h('div', { class: 'save-i' }, h('b', null, s.name), h('span', { class: 'mut' }, `Tier ${s.tier}, ${hours(s.hours)} played, saved ${when(s.updatedAt)}`)); }
+  private info(s: SaveRow) { return h('div', { class: 'save-i' }, h('i', { class: 'reel', 'aria-hidden': 'true' }), h('b', null, s.name), h('span', { class: 'mut' }, `Tier ${s.tier}, ${hours(s.hours)} played, saved ${when(s.updatedAt)}`)); }
 }
 const msg = (e: unknown) => e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.';
 const get = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };

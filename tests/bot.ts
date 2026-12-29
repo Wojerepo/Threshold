@@ -42,7 +42,7 @@ export class Bot {
 }
 export function playRun(w: World, bot: Bot, floorId: string, turnFrac = 0.55, dt = 0.05): BotStats {
   if (!w.save.research.unlocked.includes(floorId)) w.save.research.unlocked.push(floorId); w.power.stored = 100; const p = bot.p; let minSanity = 100, reason = '', ex = false, left = 0;
-  const before = w.save.stats.deaths ?? 0; bot.cmd({ t: 'select', floorId }); bot.cmd({ t: 'open' }); if (!w.run) throw new Error(`could not open ${floorId}`);
+  const before = w.save.stats.deaths ?? 0; w.selected = floorId; bot.cmd({ t: 'open' }); if (!w.run) throw new Error(`could not open ${floorId}`);
   const run = w.run; bot.visited.clear(); bot.done.clear(); bot.goal = null; let snaps = 0, wt = 0;
   while (w.run && run.t < run.total + 60) {
     if (!ex) bot.step(dt, run.total * turnFrac); w.tick(dt); minSanity = Math.min(minSanity, p.g.sanity); if (p.inRun) wt = w.weight(p);

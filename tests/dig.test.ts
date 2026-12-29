@@ -40,7 +40,7 @@ describe('digging', () => {
     b.cmd({ t: 'reinforce' }); run(w, 0.2); expect(w.save.base.tier).toBe(1); expect(w.save.base.dug).toEqual(['4,4', '4,5']); for (const f of before) { const n = w.save.base.furniture.find(q => q.uid === f.uid)!; expect([n.x, n.z]).toEqual([f.x, f.z]); expect(n.cable?.outlet).toBe(f.cable?.outlet); }
     for (const o of w.save.base.outlets) expect(nearestWall(w.save.base, o.x, o.z).dist).toBeLessThan(0.07);
   });
-  it('does not drop an open threshold', () => { const w = fresh(), b = new Bot(w); scrap(w, 9); w.power.stored = 100; b.cmd({ t: 'select', floorId: 'floor.level_4' }); b.cmd({ t: 'open' }); expect(w.run).not.toBeNull(); const to = structuredClone(w.hub.doors[0]!.to); digAt(w, b, 3, 4); expect(w.save.base.dug).toEqual(['3,4']); expect(w.hub.doors[0]!.to).toEqual(to); });
+  it('does not drop an open threshold', () => { const w = fresh(), b = new Bot(w); scrap(w, 9); w.power.stored = 100; w.selected = 'floor.level_4'; b.cmd({ t: 'open' }); expect(w.run).not.toBeNull(); const to = structuredClone(w.hub.doors[0]!.to); digAt(w, b, 3, 4); expect(w.save.base.dug).toEqual(['3,4']); expect(w.hub.doors[0]!.to).toEqual(to); });
 });
 describe('finishes', () => {
   const rich = (w: World) => { w.save.stash.h = 60; for (const c of ['scrap', 'wood', 'fasteners', 'cloth', 'tape', 'glass']) for (let i = 0; i < 4; i++) w.save.stash.items.push(w.make(`item.component.${c}`, 10)); };

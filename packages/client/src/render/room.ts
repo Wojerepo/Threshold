@@ -1,8 +1,7 @@
 /** Turns a RoomInst into GPU resources: merged geometry, light list, shadow atlas and bounce light. */
 import * as THREE from 'three';
 import {
-  DOOR_H, DOOR_W, Rng, clamp, coreRect, DIG, nearestWall, hubOpen, cellRect, zoneOfFinish, type FinishDef, type Rect, type Shape, type Surface, type Zone, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall,
-} from '@threshold/shared';
+  DOOR_H, DOOR_W, Rng, doorPos, propDef, clamp, coreRect, DIG, nearestWall, hubOpen, cellRect, zoneOfFinish, type FinishDef, type Rect, type Shape, type Surface, type Zone, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall, furnitureTop } from '@threshold/shared';
 import * as Content from '@threshold/content';
 import { Geo } from './geo.ts';
 import { POOL_SURFACE, basin, poolDrop, surfaceY } from './pool.ts';
@@ -37,7 +36,9 @@ export function paletteOf(floorId: string): FloorPalette {
 const lighten = (h: number, t: number) => [16, 8, 0].reduce((o, s) => o | (Math.round(lerp((h >> s) & 255, 215, t)) << s), 0);
 /** Outdoor floors have houses on them: same colours, but papered walls, boards underfoot and a real ceiling. */
 function indoors(p: FloorPalette): FloorPalette {
-  if (p.ceilTex !== 'sky') return p; const street = p.wallTex === 'siding' || p.wallTex === 'brick';
+  if (p.ceilTex !== 'sky') return p; const street = p.wallTex === 'siding' || p.wallTex === 'brick'; if (p.wallTex === 'field' && p.sky?.far === 'dunes') return { ...p, wallTex: 'brick', ceilTex: 'plaster', wall: 0xc2a878, wall2: 0x9a8056, ceiling: 0xb59b6c, floorTex: 'rock', floor: 0xa88f62, trim: 0x8a7248, ambient: 0.3, fog: 0x4a3a24, fogDensity: 0.02 };
+  if (p.wallTex === 'field' && p.sky?.far === 'pillars') return { ...p, wallTex: 'wallpaper', ceilTex: 'droptile', wall: 0xb8a868, wall2: 0x9a8a50, ceiling: 0xc8c2a8, floorTex: 'carpet', floor: 0x8a7a50, fog: 0x5a5234, fogDensity: 0.02, ambient: 0.35, light: 0xfff0c4 };
+  if (p.wallTex === 'field') return { ...p, wallTex: 'panel', ceilTex: 'plaster', wall: 0x7a5a3a, wall2: 0x5a4028, ceiling: 0x5d4128, floorTex: 'wood', floor: 0x8a6a44, fogDensity: p.fogDensity * 0.5 };
   return { ...p, ceilTex: 'plaster', ceiling: lighten(p.wall, 0.4), wallTex: p.wallTex === 'siding' ? 'wallpaper' : p.wallTex === 'void' || p.wallTex === 'rock' ? 'brick' : p.wallTex, wall: lighten(p.wall, 0.25), wall2: lighten(p.wall2, 0.15), floorTex: p.floorTex === 'asphalt' ? (street ? 'wood' : 'carpet') : p.floorTex === 'snow' || p.floorTex === 'rock' ? 'concrete' : p.floorTex, floor: lighten(p.floor, 0.25), trim: lighten(p.trim, 0.1), fogDensity: p.fogDensity * 0.4 };
 }
 /** sRGB hex -> the renderer's gamma-2 linear space. */
@@ -45,7 +46,7 @@ export const lin = (hex: number): [number, number, number] => { const c = (s: nu
 /** Lamp colours are softened: a hex tint read literally would drive saturated light and crush neighbouring hues. */
 export const lampLin = (hex: number): [number, number, number] => { const c = lin(hex), m = Math.max(...c, 0.01); return c.map(v => lerp(v, m, 0.38)) as [number, number, number]; };
 const tex = (k: string) => mid(`${k}.0`);
-const WT: Record<FloorPalette['wallTex'], number> = { wallpaper: tex('wall.wallpaper'), concrete: tex('wall.concrete'), metal: tex('wall.metal'), panel: tex('wall.panel'), tile: tex('wall.tile'), rock: tex('wall.rock'), brick: tex('wall.brick'), hotel: tex('wall.hotel'), siding: tex('wall.siding'), void: tex('wall.concrete') };
+const WT: Record<FloorPalette['wallTex'], number> = { wallpaper: tex('wall.wallpaper'), concrete: tex('wall.concrete'), metal: tex('wall.metal'), panel: tex('wall.panel'), tile: tex('wall.tile'), rock: tex('wall.rock'), brick: tex('wall.brick'), hotel: tex('wall.hotel'), siding: tex('wall.siding'), void: tex('wall.concrete'), field: tex('wall.panel') };
 const FT: Record<FloorPalette['floorTex'], number> = { carpet: tex('floor.carpet'), concrete: tex('floor.concrete'), tile: tex('floor.tile'), wood: tex('floor.wood'), rock: tex('floor.rock'), asphalt: tex('floor.asphalt'), hotelcarpet: tex('floor.hotelcarpet'), grate: tex('floor.grate'), snow: tex('floor.snow'), water: tex('floor.rock') };
 const CT: Record<FloorPalette['ceilTex'], number> = { droptile: tex('ceil.droptile'), concrete: tex('ceil.concrete'), metal: tex('ceil.metal'), plaster: tex('ceil.plaster'), rock: tex('ceil.rock'), sky: tex('ceil.plaster'), tile: tex('ceil.tile') };
 /** [dampness, decay, dust] by finish: how hard a place has been neglected. */
@@ -72,12 +73,12 @@ export interface RoomBuild {
 }
 
 /** Furniture installed in the base, normalised for drawing. */
-export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean } | null; seed: number }
+export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean } | null; seed: number; /** height of whatever it stands on */ up: number }
 export function hubItems(base: BaseView | null): HubItem[] {
   if (!base) return [];
   return base.furniture.map(f => {
     const def = itemDef(f.itemId), o = f.cable ? base.outlets.find(q => q.id === f.cable!.outlet) : undefined;
-    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged } : null, seed: hashString(f.uid) };
+    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged } : null, seed: hashString(f.uid), up: furnitureTop(base.furniture, id => itemDef(id)?.furniture, def?.furniture, f.x, f.z, f.uid) };
   });
 }
 const GUESS: [RegExp, string][] = [[/desk/, 'desk'], [/chair\.office/, 'office_chair'], [/armchair/, 'armchair'], [/chair/, 'chair'], [/cabinet/, 'filing_cabinet'], [/cooler/, 'water_cooler'], [/vending/, 'vending_machine'], [/plant/, 'plant'], [/shelf/, 'shelf'], [/locker/, 'locker'], [/generator/, 'generator'], [/workbench/, 'workbench'], [/table/, 'table'], [/bed/, 'bed'], [/mattress/, 'mattress'], [/couch/, 'couch'], [/lamp\.desk/, 'desk_lamp'], [/lamp/, 'floor_lamp'], [/rug/, 'rug'], [/tv/, 'tv'], [/fridge/, 'fridge'], [/freezer/, 'freezer'], [/stove/, 'stove'], [/hydroponics/, 'hydroponics'], [/radio/, 'radio_set'], [/battery/, 'battery_bank'], [/purifier/, 'purifier_unit'], [/compost/, 'compost_bin']];
@@ -105,7 +106,9 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   let pal = outdoor || hub ? paletteOf(inst.floorId) : indoors(paletteOf(inst.floorId));
   if (hub) { const t = (d: FinishDef | undefined, v: number) => (d ? (d.tint === 0xffffff ? parseInt((manifests.materials?.[d.mat] as { avg?: string } | undefined)?.avg?.slice(1) ?? 'b0a890', 16) : d.tint) : v); pal = { ...pal, wall: t(fin('core', 'wall'), pal.wall), floor: t(fin('core', 'floor'), pal.floor), ceiling: t(fin('core', 'ceiling'), pal.ceiling) }; } // light bounces off what is really there
   const rng = new Rng((inst.seed ?? 0) ^ hashString(inst.id)), g = new Geo(), W = inst.w, Dp = inst.d;
-  const rocky = pal.wallTex === 'rock', h = outdoor ? (rocky ? clamp(inst.h, 3, 5.5) : pal.wallTex === 'void' ? 6 : clamp(inst.h, 2.7, 3.2)) : Math.max(inst.h, 2.35);
+  /** Fields have no walls to look at: only doors standing in the crop. */
+  const open = outdoor && pal.wallTex === 'field';
+  const rocky = pal.wallTex === 'rock', h = outdoor ? (rocky ? clamp(inst.h, 3, 5.5) : pal.wallTex === 'void' || open ? 6 : clamp(inst.h, 2.7, 3.2)) : Math.max(inst.h, 2.35);
   const wl = WT[pal.wallTex] ?? WT.concrete, fl = FT[pal.floorTex] ?? FT.concrete, cl = CT[pal.ceilTex] ?? CT.plaster;
   const wallPaint = (alt = false) => g.finish(wl, pal.wallTex === 'void' ? 0x0c0c10 : alt ? pal.wall2 : pal.wall, pal.wallTex === 'tile' ? 0.35 : pal.wallTex === 'void' ? 0 : 0.8);
   const glows: [number, number, number] = [0, 0, 0], lights: RLight[] = [], steam: RoomBuild['steam'] = [], thresholds: RoomBuild['thresholds'] = [], sparks: RoomBuild['sparks'] = [], fires: RoomBuild['fires'] = [];
@@ -124,6 +127,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     side([x0, z0], [x1, z0]); side([x1, z1], [x0, z1]); side([x1, z0], [x1, z1]); side([x0, z1], [x0, z0]);
     if (!rockFloor) { g.paint(tiled ? T.tile : T.concrete, tiled ? pal.trim : 0x8a8a80, { gloss: 0.5 }); const c = 0.26, y = 0; if (z0 > -Dp / 2 + c) g.box((x0 + x1) / 2, y, z0 - c / 2, x1 - x0 + c * 2, 0.022, c, 0.006); if (z1 < Dp / 2 - c) g.box((x0 + x1) / 2, y, z1 + c / 2, x1 - x0 + c * 2, 0.022, c, 0.006); if (x0 > -W / 2 + c) g.box(x0 - c / 2, y, (z0 + z1) / 2, c, 0.022, z1 - z0, 0.006); if (x1 < W / 2 - c) g.box(x1 + c / 2, y, (z0 + z1) / 2, c, 0.022, z1 - z0, 0.006); }
   }
+  if (open) { const F = 380, a = -W / 2, b = W / 2, c = -Dp / 2, e = Dp / 2; g.finish(fl, pal.floor, pal.floorTex === 'snow' ? 0.1 : 0.7); slab(-F, -F, F, c); slab(-F, e, F, F); slab(-F, c, a, e); slab(b, c, F, e); } // the ground does not stop where the map does
   if (!outdoor) {
     if (pal.ceilTex === 'rock') rockSheet(g, W, Dp, (x, z) => { const e = Math.min(W / 2 - Math.abs(x), Dp / 2 - Math.abs(z)); return h + 0.3 - 0.75 * noise3(x * 0.6, 3, z * 0.6, 7) * clamp(e * 0.6 + 0.25) - 0.18 * noise3(x * 1.9, 1, z * 1.9, 3); }, pal.ceiling);
     else { g.finish(cl, pal.ceiling, 0.7); if (hub) { for (const [q, z] of [[core, 'core'], ...shape.dug.map(k => { const [i, j] = k.split(',').map(Number); return [cellRect(i!, j!), 'dug']; })] as [Rect, Zone][]) if (!fin(z, 'ceiling')) g.quad([q.x0, h, q.z0], [q.x1, h, q.z0], [q.x1, h, q.z1], [q.x0, h, q.z1], [q.x0, q.z0, q.x1, q.z1]); } else g.quad([-W / 2, h, -Dp / 2], [W / 2, h, -Dp / 2], [W / 2, h, Dp / 2], [-W / 2, h, Dp / 2], uvm(cl, W, Dp)); if (!hub) ceilingWorks(g, pal, W, Dp, h, rng); else if (!fin('core', 'ceiling')) { g.push(0, 0, (core.z0 + core.z1) / 2); ceilingWorks(g, pal, core.x1 - core.x0, core.z1 - core.z0, h, rng); g.pop(); } }
@@ -133,7 +137,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     const L = wallLen(inst, w), ds = doorsOn(w); g.push(...wpos(inst, w), wallYaw[w]);
     if (rocky) rockWall(g, L, h, ds.map(q => q.X), pal, inst.seed + w.charCodeAt(0), outdoor);
     else {
-      const seg = (a: number, b: number, y0: number, y1: number) => { if (b - a < 0.01 || y1 - y0 < 0.01) return; const k = uvs(wl); wallPaint(); g.quad([a, y0, 0], [b, y0, 0], [b, y1, 0], [a, y1, 0], [(a + 50) * k, y0 * k, (b + 50) * k, y1 * k]); };
+      const seg = (a: number, b: number, y0: number, y1: number) => { if (open || b - a < 0.01 || y1 - y0 < 0.01) return; const k = uvs(wl); wallPaint(); g.quad([a, y0, 0], [b, y0, 0], [b, y1, 0], [a, y1, 0], [(a + 50) * k, y0 * k, (b + 50) * k, y1 * k]); };
       let x = -L / 2; const spans: [number, number][] = [];
       for (const { X } of ds) { spans.push([x, X - DOOR_W / 2]); x = X + DOOR_W / 2; if (!hub) seg(X - DOOR_W / 2, X + DOOR_W / 2, DOOR_H, h); }
       spans.push([x, L / 2]);
@@ -144,8 +148,8 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
       }
       else for (const [a, b] of spans) seg(a, b, 0, h);
       if (!outdoor && !hub && (pal.wallTex === 'wallpaper' || pal.wallTex === 'panel' || pal.wallTex === 'hotel')) { const k = pal.wallTex === 'hotel' ? 0.12 : 0.05; g.paint(T.wood, pal.trim, { gloss: 0.3 }).box(0, h - k, k / 5, L, k, k * 0.6, 0.008); }
-      if (!hub) for (const [a, b] of spans) trim(g, pal, a, b, h, outdoor, hub, rng);
-      if (!hub) wallDecor(g, pal, spans, h, outdoor, rng);
+      if (!hub && !open) for (const [a, b] of spans) trim(g, pal, a, b, h, outdoor, hub, rng);
+      if (!hub && !open) wallDecor(g, pal, spans, h, outdoor, rng);
     }
     for (const { d, X } of ds) { g.push(X, 0, 0); doorFrame(g, inst, d, pal, wl, wallPaint, hub, outdoor, rng); g.pop(); if (d.kind === 'threshold') { const p = rotY(X, 0, wallYaw[w]), o = wpos(inst, w); thresholds.push({ i: d.i, x: o[0] + p.x, z: o[2] + p.z, yaw: wallYaw[w], live: !!d.to }); } }
     g.pop();
@@ -170,6 +174,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     return lv;
   };
   const panels: RoomBuild['panels'] = [];
+  const sun = outdoor ? pal.sky?.sun : undefined; if (sun) { const D = 1500, d = sunDir(sun); addLight({ x: d[0] * D, y: d[1] * D, z: d[2] * D, color: sun.color, intensity: (sun.k * (1 + D * D)) / 5.5, range: 1e5, flicker: 0, broken: false, halo: 0, kind: 2 }); } // so far off that its rays are parallel
   for (const l0 of inst.lights) {
     const l = { ...l0 };
     const kind = l.kind ?? (outdoor ? 'street' : hub ? 'bulb' : pal.ceilTex === 'droptile' ? 'panel' : 'bulb'), col = l.color ?? (kind === 'sodium' ? 0xffa850 : kind === 'pool' ? 0x9fe8e4 : pal.light), dead = !!l.broken || !!f.dark;
@@ -182,6 +187,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     if (kind === 'panel') { g.push(0, h, 0, turn ? 0 : Math.PI / 2); g.paint(T.paintmetal, 0xd8d6c8, { gloss: 0.4 }).box(0, -0.035, 0.29, 1.2, 0.04, 0.035).box(0, -0.035, -0.29, 1.2, 0.04, 0.035).box(0.585, -0.035, 0, 0.035, 0.04, 0.56).box(-0.585, -0.035, 0, 0.035, 0.04, 0.56); on(0.95); g.box(0, -0.018, 0, 1.14, 0.02, 0.55, 0); g.bone = 0; g.paint(T.paintmetal, 0xc8c6b8).box(0, -0.028, 0, 1.14, 0.012, 0.015, 0); if (l.broken) { g.push(0.2, -0.02, 0, 0, 0, -0.5); g.paint(T.flat, 0xb8b6a8, { gloss: 0.7 }).cyl(0, -0.5, 0.12, 0.016, 0.016, 0.5, 6).pop(); } g.pop(); }
     else if (kind === 'bulb' || kind === 'sodium') { if (!outdoor || kind === 'bulb') g.paint(T.flat, 0x1c1a18, { gloss: 0.2 }).tube([[0, Math.max(y + 0.12, h), 0], [0, y + 0.1, 0]], 0.008, 4); if (kind === 'sodium') { g.paint(T.paintmetal, 0x55584f, { gloss: 0.5 }).lathe(0, y - 0.05, 0, [[0.24, 0], [0.2, 0.1], [0.07, 0.2], [0.05, 0.26], [0, 0.26]], 16); on(1); g.ball(0, y, 0, 0.09, 0.07, 0.09, 10, 6); } else { g.paint(T.flat, 0x2a2622).cyl(0, y + 0.05, 0, 0.022, 0.02, 0.07, 8); on(1); g.ball(0, y, 0, 0.045, 0.06, 0.045, 10, 7); } }
     else if (kind === 'chandelier') { g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).cyl(0, y, 0, 0.012, 0.012, Math.max(0.1, h - y), 6).lathe(0, y - 0.12, 0, [[0, 0], [0.05, 0.03], [0.09, 0.1], [0.04, 0.2], [0.02, 0.3], [0, 0.3]], 12); for (let i = 0; i < 8; i++) { const a = i * 0.785, c = Math.cos(a), s = Math.sin(a); g.bone = 0; g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).tube([[c * 0.05, y, s * 0.05], [c * 0.28, y - 0.1, s * 0.28], [c * 0.46, y + 0.03, s * 0.46]], 0.011, 5); g.paint(T.flat, 0xe8e0c8).cyl(c * 0.46, y + 0.03, s * 0.46, 0.014, 0.014, 0.08, 6); on(1); g.ball(c * 0.46, y + 0.14, s * 0.46, 0.02, 0.035, 0.02, 7, 5); g.bone = 0; g.paint(T.flat, 0xdfe6e8, { gloss: 1 }).ball(c * 0.3, y - 0.17, s * 0.3, 0.018, 0.035, 0.018, 5, 4); } }
+    else if (kind === 'street' && open && y > 5) { /* daylight, from nowhere in particular */ }
     else if (kind === 'street') { const near = inst.props.some(p => p.kind === 'street_lamp' && Math.hypot(p.x - l.x, p.z - l.z) < 1.6); if (!near) { g.push(0, y - 4.3, 0); buildProp(g, 'street_lamp', { r: rng, accent: 0, wall: 0, roomH: h, powered: !dead }); g.pop(); } }
     else if (kind === 'pool') { g.push(0, y, 0); on(0.9); g.ball(0, 0, 0, 0.13, 0.13, 0.05, 12, 8); g.pop(); }
     else { on(0.55); g.ball(0, y, 0, 0.07, 0.07, 0.07, 10, 7); }
@@ -190,7 +196,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   // ---- props
   for (const p of inst.props) {
     const r = new Rng(hashString(p.id) ^ (inst.seed ?? 0)), py = propY(p.kind, p.y), y = pool && poolDrop(inst, p.x, p.z, true) > 0 ? (/float_ring|buoy/.test(p.kind) ? POOL_SURFACE - 0.06 : py - pool.depth) : py, c: PropCtx = { r, accent: pal.accent, wall: rocky || pal.floorTex === 'rock' ? pal.wall : 0x8f8a80, roomH: h - y, looted: p.looted, locked: p.locked, condition: p.condition };
-    if (p.kind === 'pillar') c.wall = pal.wall;
+    if (p.kind === 'pillar' || open) c.wall = pal.wall;
     const lampy = p.kind === 'floor_lamp' || p.kind === 'desk_lamp'; if (lampy) { c.lit = r.chance(f.dark ? 0 : 0.6); if (c.lit) addLight({ x: p.x, y: y + (p.kind === 'floor_lamp' ? 1.45 : 0.34), z: p.z, color: 0xffca86, intensity: p.kind === 'floor_lamp' ? 0.7 : 0.4, range: 5.5, flicker: 0, broken: false, halo: 0.55 }); }
     const gl = PROP_GLOW[p.kind]; if (gl) { const q = rotY(0, p.kind === 'street_lamp' ? 0.8 : 0.3, p.rot); addLight({ x: p.x + q.x, y: y + gl[0], z: p.z + q.z, color: gl[1], intensity: gl[2] * 1.3 * (gl[0] > 3 ? 1.9 : 1), range: gl[3], flicker: p.kind === 'campfire' ? 0.3 : 0, broken: false, halo: 0.8 }); }
     if (p.kind === 'campfire') fires.push({ x: p.x, y, z: p.z });
@@ -206,9 +212,9 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   const items = hub ? hubItems(base) : [];
   for (const it of items) {
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
-    const iy = hangY(it.kind, h); g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.pop();
+    const iy = hangY(it.kind, h) || it.up; g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.pop();
     const L = fd?.light ?? (/lamp/.test(it.kind) ? { color: 0xffc27a, intensity: 1, range: 6.5 } : it.kind === 'tv' ? { color: 0x9ab8e0, intensity: 0.45, range: 4 } : it.kind === 'hydroponics' ? { color: 0xff9ae0, intensity: 0.45, range: 3.5 } : it.kind === 'fridge' ? { color: 0xbfe4ff, intensity: 0.12, range: 2.2 } : null);
-    if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: /lamp|tv|stove|hydro/.test(it.kind), halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
+    if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? it.up + 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? it.up + 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: /lamp|tv|stove|hydro/.test(it.kind), halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
     if (it.cable) { cable(g, it, r); if (it.cable.damaged) { const t = 0.5; sparks.push({ x: lerp(it.x, it.cable.x, t), y: 0.05, z: lerp(it.z, it.cable.z, t) }); } }
   }
   if (hub) for (const o of base?.outlets ?? []) outlet(g, inst, o, base!);
@@ -222,8 +228,9 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   }
   for (const [buf, m] of [[g.solid, mats.solid], [g.cut, mats.cut]] as const) if (buf.n) { const q = buf.toGeometry(); geos.push(q); const me = new THREE.Mesh(q, m); me.matrixAutoUpdate = false; me.frustumCulled = false; opaque.add(me); }
 
-  let n = 0; for (const l of lights) if (!l.broken) { glows[0] += l.r; glows[1] += l.g; glows[2] += l.b; n++; }
-  const k = n ? 1.9 / Math.max(6, (W * Dp) / 7) : 0; glows[0] *= k; glows[1] *= k; glows[2] *= k;
+  if (open && f.cover) for (const m of grow(inst, f.cover, pal, mats)) { opaque.add(m); insts.push(m); }
+  let n = 0; for (const l of lights) if (!l.broken && l.kind !== 2) { glows[0] += l.r; glows[1] += l.g; glows[2] += l.b; n++; }
+  const k = n ? 1.9 / Math.max(6, (W * Dp) / 7) : 0; glows[0] *= k; glows[1] *= k; glows[2] *= k; if (sun) { const c = lampLin(sun.color); for (const i of [0, 1, 2] as const) glows[i] += c[i] * sun.k * 0.5; }
   for (const { glb: q, m, em } of inst3.values()) for (const p of q.parts) { const geo = new THREE.InstancedBufferGeometry(); geo.index = p.geo.index; for (const k of ['position', 'normal', 'uv']) if (p.geo.attributes[k]) geo.setAttribute(k, p.geo.attributes[k]!); const par = new Float32Array(m.length * 4); m.forEach((_, i) => par.set([0, 0, 0, em[i]!], i * 4)); geo.setAttribute('iPar', new THREE.InstancedBufferAttribute(par, 4)); const me = new THREE.InstancedMesh(geo, mats.textured(p.mat), m.length); m.forEach((x, i) => me.setMatrixAt(i, x.clone().multiply(p.matrix))); me.computeBoundingSphere(); me.matrixAutoUpdate = false; opaque.add(me); insts.push(me); }
   const one = (d: Uint8Array | Uint16Array, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as unknown as Uint8Array<ArrayBuffer>, 1, 1, f, t); x.needsUpdate = true; return x; }, hf = THREE.DataUtils.toHalfFloat, ng = NEGLECT[pal.wallTex] ?? [0.3, 0.4, 0.4], sd = new Rng((inst.seed ?? 0) + 91), vary = (v: number, a: number) => clamp(v + sd.range(-a, a));
   const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, marks: scatter(inst, pal, h, outdoor, hub, (x, y, z) => { if (!hub) return true; const s: Surface = y < 0.1 ? 'floor' : y > h - 0.1 ? 'ceiling' : 'wall', k = s === 'wall' ? 0.3 : 0, ix = x - Math.sign(x) * k, iz = z - Math.sign(z) * k; return !fin(ix > core.x0 && ix < core.x1 && iz > core.z0 && iz < core.z1 ? 'core' : 'dug', s); }), used: 0,
@@ -232,6 +239,30 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   const bk = bakeRoom(bakeInput(inst, lights, items, h, pal, outdoor)); b.bakeId = bk.id;
   void bk.then(o => { if (b.dead) return; b.atlas.dispose(); const a = new THREE.DataTexture(o.px as Uint8Array<ArrayBuffer>, o.gw, o.gh * o.rows, THREE.RGFormat, THREE.UnsignedByteType); a.minFilter = a.magFilter = THREE.LinearFilter; a.needsUpdate = true; b.atlas = a; b.rows = o.rows; b.gh = o.gh; b.volN = o.n; b.vol = o.vol.map(v => { const t = new THREE.Data3DTexture(v as Uint16Array<ArrayBuffer>, ...o.n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }); });
   return b;
+}
+export const sunDir = (s: { az: number; el: number }): [number, number, number] => { const a = (s.az * Math.PI) / 180, e = (s.el * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; };
+// ------------------------------------------------------------------------------------------------ growth
+const TUFTS = new Map<string, THREE.BufferGeometry[]>();
+/** Two-metre squares of blades, shared by every room and drawn many at a time. */
+function tufts(kind: NonNullable<RoomInst['features']['cover']>): THREE.BufferGeometry[] {
+  let t = TUFTS.get(kind); if (t) return t; const r = new Rng(hashString(kind));
+  const [n, tall, wide, cols] = { grass: [34, 0.62, 0.022, [0x6f8a4a, 0x7f9552, 0x5d7a42, 0x98a062]], steppe: [8, 0.26, 0.011, [0x9a8c60, 0x857950, 0xa3966c]], dune: [2, 0.42, 0.012, [0x8f8a52, 0xa39a62]] }[kind] as [number, number, number, number[]];
+  t = [0, 1, 2].map(() => { const g = new Geo(); for (let i = 0; i < n; i++) { const x = r.range(-1.05, 1.05), z = r.range(-1.05, 1.05); g.paint(T.flat, r.pick(cols), { gloss: 0.05, grime: 0.15 }); for (let k = 0; k < 4; k++) { const a = r.next() * 6.28, h = tall * r.range(0.6, 1.1), l = h * r.range(0.15, 0.5), dx = Math.cos(a), dz = Math.sin(a), ox = x + dx * 0.05, oz = z + dz * 0.05, px = -dz * wide, pz = dx * wide, mx = ox + dx * l * 0.35, mz = oz + dz * l * 0.35, tx = ox + dx * l, tz = oz + dz * l; g.quad([ox - px * 0.35, -0.03, oz - pz * 0.35], [ox + px * 0.35, -0.03, oz + pz * 0.35], [mx + px * 0.8, h * 0.6, mz + pz * 0.8], [mx - px * 0.8, h * 0.6, mz - pz * 0.8], [0, 0, 0.1, 0.5], true); g.quad([mx - px * 0.8, h * 0.6, mz - pz * 0.8], [mx + px * 0.8, h * 0.6, mz + pz * 0.8], [tx + px * 0.1, h, tz + pz * 0.1], [tx - px * 0.1, h, tz - pz * 0.1], [0, 0.5, 0.1, 1], true); } } const q = (g.cut.n ? g.cut : g.solid).toGeometry(); q.userData.shared = true; return q; });
+  TUFTS.set(kind, t); return t;
+}
+function grow(inst: RoomInst, kind: NonNullable<RoomInst['features']['cover']>, pal: FloorPalette, mats: Materials): THREE.InstancedMesh[] {
+  const r = new Rng((inst.seed ?? 0) ^ 0x6a55), geos = tufts(kind), out: THREE.InstancedMesh[] = [], P = 2, M = 24, C = 16, no: { x: number; z: number; hw: number; hd: number; rot: number }[] = [], w = inst.features.water?.rect; void pal;
+  for (const p of inst.props) { const d = propObb(p), low = /road|rug|papers|path/.test(p.kind); if ((low || propDef(p.kind).solid) && (p.y ?? 0) < 1) no.push({ x: d.x, z: d.z, hw: d.hw + (low ? 0.7 : 0.15), hd: d.hd + (low ? 0.7 : 0.15), rot: d.rot }); }
+  if (w) no.push({ x: w.x, z: w.z, hw: w.w / 2 + 0.9, hd: w.d / 2 + 0.9, rot: 0 });
+  const cells = new Map<string, THREE.Matrix4[]>(), m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion();
+  for (let x = -inst.w / 2 - M; x < inst.w / 2 + M; x += P) for (let z = -inst.d / 2 - M; z < inst.d / 2 + M; z += P) {
+    const X = x + 1 + r.range(-0.4, 0.4), Z = z + 1 + r.range(-0.4, 0.4), s = r.range(0.75, 1.25), v = r.int(0, geos.length - 1), a = r.next() * 6.28; if (kind !== 'grass' && r.chance(0.35)) continue;
+    if (no.some(b => { const c = Math.cos(b.rot), n = Math.sin(b.rot), dx = X - b.x, dz = Z - b.z; return Math.abs(dx * c - dz * n) < b.hw + 0.35 && Math.abs(dx * n + dz * c) < b.hd + 0.35; })) continue;
+    if (inst.doors.some(d => { const o = doorPos(inst, d); return Math.hypot(o.x - X, o.z - Z) < 1.3; })) continue;
+    const k = `${Math.floor(X / C)},${Math.floor(Z / C)},${v}`; let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(m.compose(new THREE.Vector3(X, 0, Z), q.setFromEuler(e.set(0, a, 0)), new THREE.Vector3(s, s * r.range(0.8, 1.2), s)).clone());
+  }
+  for (const [k, l] of cells) { const me = new THREE.InstancedMesh(geos[Number(k.split(',')[2])]!, mats.cut, l.length); l.forEach((x, i) => me.setMatrixAt(i, x)); me.computeBoundingSphere(); me.matrixAutoUpdate = false; out.push(me); }
+  return out;
 }
 const PLANE = new THREE.PlaneGeometry(1, 1);
 /** Add marks whose pictures have loaded since the room was built. */
@@ -252,7 +283,7 @@ function scatter(inst: RoomInst, pal: FloorPalette, h: number, outdoor: boolean,
   const cl = of('ceiling', /crack/); if (cl.length && !outdoor && pal.ceilTex !== 'rock' && pal.ceilTex !== 'droptile') for (let i = 0; i < (inst.w * inst.d) / 30; i++) at(r.pick(cl), new THREE.Vector3(r.range(-inst.w / 2 + 0.7, inst.w / 2 - 0.7), h - 0.005, r.range(-inst.d / 2 + 0.7, inst.d / 2 - 0.7)), new THREE.Euler(Math.PI / 2, 0, r.next() * 6.3), r.range(0.9, 1.6));
   return [...out].map(([name, m]) => ({ name, m }));
 }
-export function disposeRoom(b: RoomBuild) { b.dead = true; cancelBake(b.bakeId); for (const m of b.insts) { m.geometry.dispose(); m.dispose(); } for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
+export function disposeRoom(b: RoomBuild) { b.dead = true; cancelBake(b.bakeId); for (const m of b.insts) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose(); } for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
 
 const wpos = (r: { w: number; d: number }, w: Wall): [number, number, number] => (w === 'n' ? [0, 0, -r.d / 2] : w === 's' ? [0, 0, r.d / 2] : w === 'e' ? [r.w / 2, 0, 0] : [-r.w / 2, 0, 0]);
 const uvs = (l: number) => (l >= MAT0 || STUFF_OF[l] !== undefined ? 1 : 1 / (TILE[l] ?? 1));
@@ -366,7 +397,7 @@ function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, shape: Shape, floo
   g.pop();
 }
 function cable(g: Geo, it: HubItem, r: Rng) {
-  const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(10, Math.round(L * 9)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, 0.32, az], [ax, 0.12, az]];
+  const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(10, Math.round(L * 9)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, it.up + (it.up ? 0.05 : 0.32), az], [ax, it.up ? it.up * 0.5 : 0.12, az]]; if (it.up) pts.push([ax, 0.04, az]);
   for (let i = 1; i < n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * (0.16 * Math.sin(t * 7 + p) + 0.1 * Math.sin(t * 15 + p * 2)); pts.push([lerp(ax, o.x, t) + nx * s, 0.014, lerp(az, o.z, t) + nz * s]); }
   pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : r.pick([0xc4622a, 0x2a2a2a, 0xd8cfb0]), { gloss: 0.35 }).tube(pts, 0.011, 6);
   if (o.damaged) { const m = pts[Math.floor(pts.length / 2)]!; g.paint(T.flat, 0xc87a4a, { gloss: 0.9 }); for (let i = 0; i < 4; i++) g.tube([[m[0], 0.02, m[2]], [m[0] + r.range(-0.06, 0.06), 0.05, m[2] + r.range(-0.06, 0.06)]], 0.003, 3); }
@@ -379,9 +410,9 @@ function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string 
 // ------------------------------------------------------------------------------------------------ baking
 function bakeInput(inst: RoomInst, lights: RLight[], items: HubItem[], h: number, pal: FloorPalette, outdoor: boolean) {
   const boxes: BakeBox[] = inst.walls.map(w => ({ x: (w.x1 + w.x2) / 2, z: (w.z1 + w.z2) / 2, hw: Math.hypot(w.x2 - w.x1, w.z2 - w.z1) / 2 + 0.08, hd: 0.09, rot: -Math.atan2(w.z2 - w.z1, w.x2 - w.x1), y0: 0, y1: Math.min(w.h ?? h, h), k: 1, wall: true }));
-  const SKIP = /street_lamp|floor_lamp|desk_lamp|curtain|web|crystal|mushroom|snow_drift|campfire|traffic|rug|papers|drain|graffiti|ceiling_lamp|wall_lamp|string_lights|build_floor|mesh/;
+  const SKIP = /street_lamp|floor_lamp|desk_lamp|curtain|web|crystal|mushroom|snow_drift|campfire|traffic|rug|papers|drain|graffiti|ceiling_lamp|wall_lamp|string_lights|build_floor|mesh|berm|dune/;
   for (const p of [...inst.props, ...items.map(i => ({ kind: i.kind, x: i.x, y: 0, z: i.z, rot: i.rot }))]) { const o = propObb(p), y = propY(p.kind, p.y); if (SKIP.test(p.kind) || o.h < 0.22 || y > 0.4) continue; boxes.push({ x: o.x, z: o.z, hw: o.hw * 0.95, hd: o.hd * 0.95, rot: o.rot, y0: y, y1: y + o.h, k: /table|desk$|bench|chair|scaffold|slide|fence|tree|bus|pallet|door|window/.test(p.kind) ? 0.62 : 0.9, wall: false }); }
-  const segs: BakeBox[] = []; for (const w of ['n', 'e', 's', 'w'] as const) { const L = wallLen(inst, w), o = wpos(inst, w); let x = -L / 2; const ds = inst.doors.filter(d => d.wall === w && doorPassable(d)).map(d => d.at * wallSign[w]).sort((a, b) => a - b); for (const X of [...ds.map(q => [q - DOOR_W / 2, q + DOOR_W / 2]), [L / 2, L / 2]]) { const a = x, b = X[0]!; x = X[1]!; if (b - a < 0.02) continue; const p = rotY((a + b) / 2, 0, wallYaw[w]); segs.push({ x: o[0] + p.x, z: o[2] + p.z, hw: (b - a) / 2, hd: 0.001, rot: wallYaw[w], y0: 0, y1: h, k: 1, wall: true }); } }
+  const segs: BakeBox[] = []; if (!(outdoor && pal.wallTex === 'field')) for (const w of ['n', 'e', 's', 'w'] as const) { const L = wallLen(inst, w), o = wpos(inst, w); let x = -L / 2; const ds = inst.doors.filter(d => d.wall === w && doorPassable(d)).map(d => d.at * wallSign[w]).sort((a, b) => a - b); for (const X of [...ds.map(q => [q - DOOR_W / 2, q + DOOR_W / 2]), [L / 2, L / 2]]) { const a = x, b = X[0]!; x = X[1]!; if (b - a < 0.02) continue; const p = rotY((a + b) / 2, 0, wallYaw[w]); segs.push({ x: o[0] + p.x, z: o[2] + p.z, hw: (b - a) / 2, hd: 0.001, rot: wallYaw[w], y0: 0, y1: h, k: 1, wall: true }); } }
   const soft = (c: number) => lin(c).map(v => clamp(v * 0.9, 0.04, 0.7));
   return { W: inst.w, D: inst.d, h, outdoor, boxes, segs, lights: lights.map(l => ({ x: l.x, y: l.y, z: l.z, r: l.r, g: l.g, b: l.b, range: l.range, on: !l.broken, panel: l.kind === 0 })), floor: soft(pal.floor), wall: soft(pal.wall), ceil: soft(pal.ceiling), rays: inst.w * inst.d > 420 ? 32 : 48 };
 }

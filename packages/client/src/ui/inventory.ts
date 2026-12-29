@@ -151,7 +151,7 @@ export class InventoryPanel {
     clear(this.packs, self.carrying ? h('p', { class: 'carrying' }, `Both hands on the ${itemName(self.carrying.itemId)}`) : null, this.section('Pockets', 'pockets', inv.pockets), inv.rig ? this.section('Rig', 'rig', inv.rig) : null, inv.backpack ? this.section('Backpack', 'backpack', inv.backpack) : null,
       this.section('Secure container', 'secure', inv.secure, 'Kept when you die'), !inv.rig && !inv.backpack ? h('p', { class: 'mut' }, 'No rig or backpack. Wear one to carry more') : null);
     requestAnimationFrame(() => this.drawLines());
-    show(this.right, !!ref);
+    show(this.right, !!ref); this.right.dataset['kind'] = ref === 'c:stash' ? 'trunk' : ref?.startsWith('loot:') ? 'bin' : 'shelf';
     if (ref) {
       const title = view.inv?.openContainer?.title ?? (ref === 'c:stash' ? 'Stash' : 'Container'); txt(this.rightHead, title.charAt(0).toUpperCase() + title.slice(1));
       show(this.tools, ref.startsWith('c:'));

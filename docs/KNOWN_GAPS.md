@@ -7,6 +7,8 @@
 - Windows and macOS packages were built on Linux and never launched. They are unsigned, so both systems will warn.
 - Installers (NSIS, DMG), the GitHub workflow and the Dockerfile have never been run.
 - Joining from a second physical machine, and voice between different networks. There is no TURN server, so voice can fail behind strict routers.
+- Automatic port opening on a real router. It was tested against imitation routers, including ones that refuse, only allow permanent openings, or sit behind a shared address.
+- How the open levels run on real graphics hardware. Grass is drawn in batches and skipped when out of view, but only software rendering was available.
 
 - Run length and level size were just raised (15 to 30 minutes, about 60% more rooms). Loot, danger and hunger have not been rebalanced for it by people yet.
 
@@ -17,11 +19,15 @@
 - On the plan, the shortest cable that reaches is used. By hand, R swaps between the cables you own.
 - Anti-cheat is limited to host authority, rate limits, input checks and movement budgets.
 - No controller or touch support. No custom app icon.
-- Rooms take 30 to 170 ms to build (315 ms worst, in software) and can cause a hitch when a new one appears.
+- A new room can cause a short hitch when it first appears. Building its models is now about twice as fast (36 ms at worst for the models alone, in software).
+- Players behind a shared provider address (CGNAT) cannot host for friends elsewhere. That needs a relay server, which costs money to run.
+- Open levels are flat, and the edge of a map is a row of dunes, banks or field walls.
+- The doors between open fields are visible frames standing in the landscape, on purpose.
 - Dug-out ground cannot be filled in again; build a wall instead.
 - First-person swings, eating, treating, pouring and work motions are posed in code, with one motion per kind of item. The recorded first-person clips in `anims.glb` are not used yet.
 - Water is still the older, simpler shader. Windows (the creature) and false puddles are drawn by code, not modelled.
 - Clothes can still clip slightly at the hip and knee in extreme poses.
 - Unlit rooms on Levels 6, 8 and 9 are very dark by design. The brightness setting helps.
 - Content packs can be registered in code (`registerPack`), but there is no in-game mod loader.
-- Wiki pages for Levels 9 and 11 did not load; those floors rest on the spec's own table.
+- Wiki pages for Levels 9 and 11 did not load; those floors rest on the spec's own table. Levels 16, 20, 40 and 52 were designed from their titles alone, because their pages did not load either.
+- Levels 80 and 128 follow the Wikidot versions, not Fandom's.

@@ -14,7 +14,7 @@ Starter / systems: `item.food.canned_beans` `item.food.crackers` `item.water.cle
 `item.cable.short` `item.cable.extension` `item.cable.outlet_strip`
 `item.pack.rig_basic` `item.pack.rig_meg` `item.pack.backpack_school` `item.pack.backpack_hiker` `item.pack.backpack_meg`
 `item.research.document_page` `item.research.entity_sample` `item.research.water_sample`
-Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 11 37 (Level 4 needs none).
+Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128 (Level 4 needs none).
 Blueprints: `item.blueprint.<slug>`.
 
 ## Furniture (carry items)
@@ -24,7 +24,7 @@ Blueprints: `item.blueprint.<slug>`.
 Anomalous: `furniture.fridge.anomalous` `furniture.lamp.anomalous` `furniture.locker.anomalous` `furniture.generator.anomalous`
 
 ## Floors
-`floor.level_0 _1 _2 _3 _4 _5 _6 _7 _8 _9 _11 _37`. Module ids: `room.level_<n>.<slug>`; the entry module of each floor is `room.level_<n>.threshold` with role `threshold`.
+`floor.level_0 _1 _2 _3 _4 _5 _6 _7 _8 _9 _10 _11 _16 _17 _20 _31 _33 _34 _36 _37 _40 _46 _52 _80 _128`. Module ids: `room.level_<n>.<slug>`; the entry module of each floor is `room.level_<n>.threshold` with role `threshold`.
 
 ## Entities
 `entity.smiler` `entity.deathmoth_male` `entity.deathmoth_female` `entity.mortisdoptera` `entity.troglosidae` `entity.clump` `entity.duller` `entity.hound` `entity.faceling` `entity.faceling_hostile` `entity.skin_stealer` `entity.partygoer` `entity.neighborhood_watch` `entity.the_thing_on_level_7` `entity.mangled` `entity.observer` `entity.window` `entity.false_puddle` `entity.stalker`
