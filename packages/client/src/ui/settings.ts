@@ -7,7 +7,7 @@ import { inHub, keyLabel, type Ctx } from './lib.ts';
 const KEY_LABELS: [string, [string, string][]][] = [
   ['Movement', [['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['sprint', 'Sprint'], ['crouch', 'Crouch']]],
   ['Hands', [['interact', 'Interact'], ['alt', 'Haul or pick up'], ['drop', 'Drop or put down'], ['reload', 'Reload'], ['rotate', 'Rotate item or furniture'], ['light', 'Flashlight'], ['camera', 'Raise camera'], ['slot1', 'Hotbar 1'], ['slot2', 'Hotbar 2'], ['slot3', 'Hotbar 3'], ['slot4', 'Hotbar 4'], ['slot5', 'Hotbar 5'], ['slot6', 'Hotbar 6']]],
-  ['Team and screens', [['inventory', 'Inventory'], ['archive', 'Archive'], ['build', 'Build menu'], ['chat', 'Chat'], ['talk', 'Push to talk'], ['ping', 'Ping'], ['showId', 'Show ID']]],
+  ['Team and screens', [['inventory', 'Inventory'], ['archive', 'Archive'], ['build', 'Build menu'], ['cord', 'Plug in, unplug'], ['chat', 'Chat'], ['talk', 'Push to talk'], ['ping', 'Ping'], ['showId', 'Show ID']]],
 ];
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];

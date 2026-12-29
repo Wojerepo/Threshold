@@ -27,12 +27,12 @@ Then open http://localhost:2567. That one process serves the game, hosts lobbies
 1. The console by the sealed door is the **selector**. Lock Level 4 and open the threshold.
 2. Take food, water, a light and the camera from the stash. Walk through the door.
 3. Search things (E). Carry furniture (F). Raise the camera (C or right mouse) and take pictures (left mouse).
-4. Go back the way the compass points. Routes in and routes out are not the same. When the door's light races, it is about to seal for good.
+4. Go back the way the compass points. It only works near the door: plant signal extenders to carry it further, or leave rope, chalk and glowsticks. Hold one and click to use it. When the door's light races, it is about to seal for good.
 5. At home: stash your loot, develop footage at the **Archive**, sell junk at the **terminal**, keep the generator fuelled.
 
 6. Press B at home to build, or pick **Dig out** and face an outer wall to open up more room.
 
-Default keys: WASD, Shift sprint, Ctrl crouch, Tab inventory, E use, F haul or place, L light, C camera, R reload or rotate, G drop, I show ID, Q ping, T chat, V talk, J archive, B build, 1 to 6 hotbar. All rebindable.
+Default keys: WASD, Shift sprint, Ctrl crouch, Tab inventory, E use, F haul or place, L light, C camera, R reload or rotate, G drop, I show ID, Q ping, T chat, V talk, J archive, B build, X plug in or unplug, 1 to 6 hotbar. All rebindable.
 
 ## Playing together
 

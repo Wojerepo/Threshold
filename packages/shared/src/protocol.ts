@@ -29,6 +29,7 @@ export type Command =
   | { t: 'putdown'; x?: number; z?: number; rot?: number }   // release carried furniture; position used in the hub
   | { t: 'furniture'; uid: string; op: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug' | 'upgrade' }
   | { t: 'build'; itemId: string; x: number; z: number; rot: number }   // put up a buildable piece in place
+  | { t: 'cord'; target: Target | null; next?: boolean }            // take a machine's plug in hand, push it into an outlet, pull it out, or (next) swap to another length
   | { t: 'nudge'; uid: string; x: number; z: number; rot: number } // re-place installed furniture
   | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
   | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
@@ -56,6 +57,7 @@ export interface PlayerView {
   state: 'alive' | 'downed' | 'dead';
   hands: string | null; light: boolean; radio: boolean; camera: boolean;
   carrying: string | null;             // furniture item id
+  cord?: string;                       // uid of the machine whose plug they are holding
   carryHelper: boolean;
   wear: string[];                      // worn item ids, respirator always present
   look: Look;
@@ -91,6 +93,8 @@ export interface SelfView {
   /** compass: bearing (yaw in room space) of the next door toward the threshold; strength 0..1; jitter 0..1. null in the hub. */
   signal: { yaw: number; strength: number; jitter: number; rope?: boolean } | null;
   action: { label: string; start: number; dur: number } | null;
+  /** holding the plug of a machine: which one, on which cable, and how long that is */
+  cord: { uid: string; cable: string; length: number } | null;
   hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;
   light: boolean; camera: boolean; recording: number; // seconds of current take
   /** live framing feedback while the camera is up */

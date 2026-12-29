@@ -24,7 +24,7 @@ function findDoor(view: GameView, id: string): DoorInst | undefined {
 }
 /** Crosshair prompt for whatever is being looked at. */
 export function describe(t: Target, view: GameView, s: Settings): Prompt | null {
-  const E = keyLabel(s.keys['interact']), F = keyLabel(s.keys['alt']);
+  const E = keyLabel(s.keys['interact']), F = keyLabel(s.keys['alt']), X = keyLabel(s.keys['cord'] ?? 'KeyX');
   const all = carried(view), can = (k: 'pry' | 'breach') => all.some(c => defs(c.s.itemId)?.weapon?.[k]);
   switch (t.kind) {
     case 'ground': {
@@ -64,6 +64,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (st === 'map') lines.push({ key: E, text: 'Study the map' });
       else if (st === 'purifier') lines.push({ key: E, text: 'Filter dirty water' });
       else if (d?.draw || d?.light) lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
+      if (view.self.cord) return { title: itemName(f.itemId), lines: [{ key: X, text: view.self.cord.uid === f.uid ? 'Let go of the plug' : 'Drop the plug' }] };
+      if (d?.draw || d?.generation || d?.capacity) lines.push({ key: X, text: f.cable?.damaged ? 'Splice the burnt cord (1 wiring)' : f.cable ? 'Pull out the plug' : 'Take the plug' });
       lines.push({ key: F, text: `Pick up${d?.twoPlayer ? ' (two carriers)' : ''}` });
       const state = d?.draw ? (!f.on ? 'off' : !f.cable ? 'not plugged in' : f.powered ? '' : 'no power') : '';
       return { title: itemName(f.itemId) + (f.condition <= 0 ? ', broken' : state ? `, ${state}` : ''), lines };
@@ -71,7 +73,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
     case 'outlet': {
       const o = view.base?.outlets.find(x => x.id === t.id);
       if (!o || !view.base) return null;
-      return { title: `Outlet, ${view.base.furniture.filter(f => f.cable?.outlet === o.id).length} of ${OUTLET_PLUGS[o.kind]} sockets used`, lines: [] };
+      const n = view.base.furniture.filter(f => f.cable?.outlet === o.id).length, max = OUTLET_PLUGS[o.kind], c = view.self.cord, m = c && view.base.furniture.find(f => f.uid === c.uid), far = !!m && Math.hypot(m.x - o.x, m.z - o.z) > c!.length;
+      return { title: `Outlet, ${n} of ${max} sockets used`, lines: c ? [{ key: X, text: n >= max ? 'No free socket' : far ? 'The cord will not reach' : 'Plug it in' }] : [] };
     }
     case 'player': {
       const p = view.players.find(x => x.id === t.id);
@@ -287,7 +290,11 @@ export class Hud {
     this.heldItem(self.hands, items.map(i => i.s), self.light);
 
     // --- carrying furniture
-    show(this.carry, !!self.carrying);
+    show(this.carry, !!self.carrying || !!self.cord);
+    if (self.cord && !self.carrying) {
+      const f = view.base?.furniture.find(q => q.uid === self.cord!.uid), run = f ? Math.hypot(f.x - self.x, f.z - self.z) : 0, sig = `cord${self.cord.uid}${self.cord.cable}${run.toFixed(1)}`;
+      if (this.carry.dataset['sig'] !== sig) { this.carry.dataset['sig'] = sig; clear(this.carry, h('b', null, `Holding the plug of the ${itemName(f?.itemId ?? '').toLowerCase()}`), h('span', { class: run > self.cord.length - 0.5 ? 't-bad' : 'osd-dim' }, `${Math.min(run, self.cord.length).toFixed(1)} of ${self.cord.length} m`), h('span', null, h('kbd', null, keyLabel(s.keys['cord'] ?? 'KeyX')), ' at an outlet to plug in ', h('kbd', null, keyLabel(s.keys['reload'])), ' other cable')); }
+    }
     if (self.carrying) {
       const d2 = defs(self.carrying.itemId)?.furniture, sig = `${self.carrying.itemId}|${hub}`;
       if (this.carry.dataset['sig'] !== sig) { this.carry.dataset['sig'] = sig; clear(this.carry, h('b', null, `Carrying ${itemName(self.carrying.itemId)}`), d2?.twoPlayer ? h('span', { class: 'osd-dim' }, 'Heavy. A second carrier makes this much faster') : null, h('span', null, h('kbd', null, keyLabel(s.keys['drop'])), hub ? ' Place here' : ' Put down', hub ? [' ', h('kbd', null, keyLabel(s.keys['rotate'])), ' Rotate'] : null)); }

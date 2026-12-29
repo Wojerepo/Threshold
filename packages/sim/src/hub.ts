@@ -163,7 +163,34 @@ export function fixture(w: World, p: Player, kind: string) {
   p.station = s; if (s === 'stash') { p.open = 'c:stash'; w.touchInv(p); } w.emit(p, { e: 'sound', key: s === 'terminal' ? 'terminal' : s === 'archive' ? 'page' : 'click' });
 }
 const at = (p: Player, x: number, z: number, m = 2.9) => dist(p.m.x, p.m.z, x, z) < m;
+const wired = (d: ReturnType<typeof fdef>) => !!(d?.draw || d?.generation || d?.capacity);
+const cables = (w: World, p: Player) => [...ITEMS.values()].filter(i => i.cable && have(w, p, i.id) > 0).sort((a, b) => a.cable!.length - b.cable!.length);
+const used = (w: World, o: OutletSave) => w.save.base.furniture.filter(f => f.cable?.outlet === o.id).length;
+/** Wiring by hand: take the plug at the machine, walk it to an outlet, push it in. */
+export function cord(w: World, p: Player, t: Target | null, next = false) {
+  if (p.m.room !== 'hub' || p.state !== 'alive' || p.carrying) return; const B = w.save.base, say = (s: string, tone: 'info' | 'good' | 'warn' = 'info') => w.toast(p, s, tone), snd = (x: number, z: number) => w.sound('plug', 'hub', x, z);
+  if (p.cord) {
+    const f = B.furniture.find(f => f.uid === p.cord!.uid); if (!f) { p.cord = null; return; }
+    if (next) { const l = cables(w, p), c = l[(l.findIndex(i => i.id === p.cord!.cable) + 1) % Math.max(1, l.length)]; if (c && c.id !== p.cord.cable) { p.cord = { uid: f.uid, cable: c.id, length: c.cable!.length }; say(`${c.name}, ${c.cable!.length} metres.`); } else say('That is the only cable you have.'); return; }
+    if (!t || (t.kind !== 'outlet' && !(t.kind === 'furniture' && t.id === f.uid))) { const o = [...B.outlets].sort((a, b) => dist(a.x, a.z, p.m.x, p.m.z) - dist(b.x, b.z, p.m.x, p.m.z))[0]; if (o && dist(o.x, o.z, p.m.x, p.m.z) < 1.6) t = { kind: 'outlet', id: o.id }; } // close enough counts
+    if (t?.kind === 'outlet') {
+      const to = t.id, o = B.outlets.find(o => o.id === to); if (!o || !at(p, o.x, o.z)) return; if (used(w, o) >= OUTLET_PLUGS[o.kind]) return say('Every socket here is taken.', 'warn');
+      if (dist(f.x, f.z, o.x, o.z) > p.cord.length) return say('The cord is a little too short.', 'warn'); if (!spend(w, p, { [p.cord.cable]: 1 })) { p.cord = null; return say('That cable is gone.', 'warn'); }
+      f.cable = { itemId: p.cord.cable, outlet: o.id, length: p.cord.length, damaged: false }; f.on = true; p.cord = null; tickPower(w, 0); w.touchBase(); snd(o.x, o.z); const d = fdef(f), live = w.powered.get(f.uid); say(d?.generation ? 'Plugged in. It feeds the base now.' : live?.powered ? (live.volt < 0.7 ? 'It runs, but the long cord is costing it.' : 'It hums into life.') : 'Plugged in. No power yet.', live?.powered || d?.generation ? 'good' : 'warn'); return;
+    }
+    p.cord = null; snd(p.m.x, p.m.z); return;
+  }
+  if (t?.kind !== 'furniture') return; const f = B.furniture.find(f => f.uid === t.id), d = f && fdef(f); if (!f || !wired(d) || !at(p, f.x, f.z, 3.6)) return;
+  if ([...w.players.values()].some(q => q.cord?.uid === f.uid)) return say('Someone already has that plug.', 'warn');
+  if (f.cable?.damaged) { if (!spend(w, p, { 'item.component.wiring': 1 })) return say('The cord is burnt through. Splicing it takes 1 wiring.', 'warn'); f.cable.damaged = false; tickPower(w, 0); w.touchBase(); snd(f.x, f.z); return say('Spliced.', 'good'); }
+  let c = f.cable ? itemDef(f.cable.itemId) : undefined; if (f.cable) { unplug(w, f); tickPower(w, 0); w.touchBase(); }
+  if (!c?.cable) { const l = cables(w, p), gap = Math.min(...B.outlets.filter(o => used(w, o) < OUTLET_PLUGS[o.kind]).map(o => dist(o.x, o.z, f.x, f.z))); c = l.find(i => i.cable!.length >= gap) ?? l.at(-1); }
+  if (!c?.cable) return say('You need a cable. The terminal sells them.', 'warn'); p.cord = { uid: f.uid, cable: c.id, length: c.cable.length }; snd(f.x, f.z);
+}
+/** The plug slips out of your hand when you walk further than the cord goes. */
+export function tickCord(w: World, p: Player) { const f = w.save.base.furniture.find(f => f.uid === p.cord!.uid); if (!f || p.m.room !== 'hub' || p.state !== 'alive' || p.carrying) { p.cord = null; return; } if (dist(p.m.x, p.m.z, f.x, f.z) > p.cord!.length + 0.9) { p.cord = null; w.toast(p, 'The cord runs out and pulls from your hand.', 'warn'); w.sound('drop', 'hub', p.m.x, p.m.z); } }
 export function interact(w: World, p: Player, t: Target, alt: boolean) {
+  if (p.cord) { cord(w, p, t); return; }
   if (t.kind === 'outlet') { w.toast(p, `Outlet. ${w.save.base.furniture.filter(f => f.cable?.outlet === t.id).length} plugged in.`); return; }
   if (t.kind !== 'furniture') return;
   const f = w.save.base.furniture.find(f => f.uid === t.id), d = f && fdef(f); if (!f || !d || !at(p, f.x, f.z, 3.6)) return;
@@ -257,6 +284,7 @@ export function command(w: World, p: Player, c: Command) {
       if (!f || ![c.x, c.z, c.rot].every(Number.isFinite)) return; const old = { x: f.x, z: f.z, rot: f.rot }; Object.assign(f, { x: c.x, z: c.z, rot: c.rot }); if (!settle(w, f)) { Object.assign(f, old); return bad('It will not fit there.'); }
       if (f.cable) { const o = S.base.outlets.find(o => o.id === f.cable!.outlet); if (o && dist(f.x, f.z, o.x, o.z) > f.cable.length) { unplug(w, f); w.toast(p, 'The cable came out.', 'warn'); } } refresh(w); tickPower(w, 0); w.touchBase(); return;
     }
+    case 'cord': cord(w, p, c.target, c.next); return;
     case 'plug': {
       const o = S.base.outlets.find(o => o.id === c.outlet), len = itemDef(c.cable)?.cable?.length; if (!f || !o || !len) return;
       if (S.base.furniture.filter(q => q.cable?.outlet === o.id && q !== f).length >= OUTLET_PLUGS[o.kind]) return bad('That outlet is full.');

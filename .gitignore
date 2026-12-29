@@ -7,3 +7,4 @@ test-output
 threshold-solo.html
 __pycache__
 *.pyc
+tests/e2e/ui/dist/

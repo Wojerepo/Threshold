@@ -68,7 +68,7 @@ export class World {
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
-      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null,
+      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null,
     };
     Gear.issue(this, p, !!this.save.players[key]);
     if (g.health <= 0) g.health = 40;
@@ -801,7 +801,7 @@ export class World {
   // ---------------------------------------------------------------- tick
   tick(dt: number) {
     dt = clamp(dt, 0, 0.25); this.time += dt; this.slow += dt;
-    for (const p of this.players.values()) { this.tickPlayer(p, dt); if (p.rope) Trail.payOut(this, p); }
+    for (const p of this.players.values()) { this.tickPlayer(p, dt); if (p.rope) Trail.payOut(this, p); if (p.cord) Hub.tickCord(this, p); }
     if (this.run) this.tickRun(this.run, dt);
     if (this.breach.length) { const ghost = { entities: this.breach } as unknown as Run; const b = [...this.breach]; tickEntities(this, { ...(this.run ?? { rooms: new Map(), patches: [], ground: [] }), ...ghost } as Run, dt); for (const e of b) if ((e.ttl ?? 1) <= 0) this.breach = this.breach.filter(q => q !== e); }
     if (this.slow >= 1) { Hub.tickPower(this, this.slow); this.slow = 0; }
@@ -956,12 +956,12 @@ export class World {
         id, ack: p.ack, room: m.room, x: m.x, z: m.z, yaw: m.yaw, pitch: m.pitch, vx: m.vx, vz: m.vz, crouch: m.crouch, state: p.state, bleedout: p.bleedout,
         health: g.health, food: g.food, water: g.water, stamina: p.stamina, weight: w, cap: WEIGHT_CAP, speed: this.speed(p), canSprint: this.canSprint(p), sick: g.sick > 0, breath: p.breath,
         corruption: { sanity: clamp((62 - g.sanity) / 62), stability, proximity: clamp(p.prox), health: clamp((45 - g.health) / 45), base: hubSide && this.power.state !== 'ok' ? (this.power.state === 'blackout' ? 0.35 : 0.12) : 0 },
-        signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur } : null, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
+        signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur } : null, cord: p.cord, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
         wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, hiding: !!p.hiding, isHost: p.isHost,
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
         id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, state: o.state, hands: o.g.hands?.itemId ?? null, light: o.light,
-        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
+        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],
       ground: [

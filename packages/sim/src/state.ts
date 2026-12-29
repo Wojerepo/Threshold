@@ -23,6 +23,7 @@ export interface Player {
   field: Field | null; fieldAt: number;
   prox: number; waterTime: number; lastHurt: number; unsealed: boolean;
   rope: { chain: string; seq: number; uid: string; x: number; z: number } | null;
+  cord: { uid: string; cable: string; length: number } | null;
   bad: number;                          // 0..1 how foul the air here is
   phantoms: { until: number; players: PlayerView[]; entities: EntityView[]; ground: GroundView[] };
 }
