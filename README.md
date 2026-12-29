@@ -26,7 +26,7 @@ Then open http://localhost:2567. That one process serves the game, hosts lobbies
 
 1. Throw the big lever on the console by the sealed door. The first trip always goes to Level 4. After that it goes **somewhere random**. To pick a level, open the rack behind the lever and tune it by hand: the deeper the level, the harder it is to hold.
 2. Take food, water, a light and the camera from the stash. Walk through the door.
-3. Search things (E). Carry furniture (F). Raise the camera (C or right mouse) and take pictures (left mouse).
+3. Search things (E). Carry furniture (F). Raise the camera (C or right mouse) and take pictures (left mouse). The wheel zooms. Bodies count, but only as a partial record.
 4. Go back the way the compass points. It only works near the door: plant signal extenders to carry it further, or leave rope, chalk and glowsticks. Hold one and click to use it. You can go in and out as often as you like. The door stays open until you press **Close** at the console, or until its time limit runs out (15 to 30 minutes; the host can switch the limit off under Settings, Difficulty). When the door's light races, it is about to seal.
 5. At home: stash your loot, develop footage at the **Archive**, sell junk at the **terminal**, keep the generator fuelled.
 

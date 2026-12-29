@@ -26,7 +26,7 @@ function start(code: string | null = null) {
 function step(dt: number) {
   if (!world) return; world.tick(dt); const s = world.snapshot('me'), rooms = view?.rooms ?? new Map(); for (const r of s.rooms ?? []) rooms.set(r.id, r); for (const r of s.dropRooms ?? []) rooms.delete(r);
   const self = { ...s.self, ...patchSelf };
-  view = { t: s.t, dt, self, pose: { room: self.room, x: self.x, z: self.z, yaw: self.yaw, pitch: 0, eye: 1.62, y: 0, air: false, speed: 0, crouch: false, sprinting: false }, players: s.players, entities: s.entities, ground: s.ground, patches: s.patches, rooms, run: s.run, inv: s.inv ?? view?.inv ?? null, base: s.base ?? view?.base ?? null, uiOpen: ui.open, ...patchView };
+  view = { t: s.t, dt, self, pose: { room: self.room, x: self.x, z: self.z, yaw: self.yaw, pitch: 0, eye: 1.62, y: 0, air: false, zoom: 1, speed: 0, crouch: false, sprinting: false }, players: s.players, entities: s.entities, ground: s.ground, patches: s.patches, rooms, run: s.run, inv: s.inv ?? view?.inv ?? null, base: s.base ?? view?.base ?? null, uiOpen: ui.open, ...patchView };
   for (const e of s.events) ui.onEvent(e, view);
   ui.update(view, pick);
 }

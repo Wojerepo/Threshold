@@ -41,7 +41,7 @@ export type Command =
   | { t: 'develop' }                                         // analyse all footage carried or stashed
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
-  | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'seal' } // threshold console
+  | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'zoom'; v: number } | { t: 'seal' } // threshold console
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
@@ -89,6 +89,7 @@ export interface RouteView {
   lock: number; held: number;          // 0..1 towards catching, then seconds until it slips
   ghost: number[] | null; crossed: boolean; slack: number; // where the signal is, if one answers; wrong jack; tolerance
 }
+export type FrameFault = 'far' | 'off' | 'dark' | 'moving';
 export interface SelfView {
   route?: RouteView;
   id: string; ack: number;
@@ -106,7 +107,8 @@ export interface SelfView {
   hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;
   light: boolean; camera: boolean; recording: number; // seconds of current take
   /** live framing feedback while the camera is up */
-  frame: { subject: string; title: string; q: number } | null;
+  /** what the viewfinder has, how well, and what is holding it back */
+  frame: { subject: string; title: string; q: number; why?: FrameFault; dead?: boolean; /** a still will only ever be partial */ film?: boolean } | null;
   open: ContainerRef | null;           // container currently open
   station: string | null;              // hub fixture/furniture UI to show: 'selector' | 'terminal' | 'archive' | 'stash' | 'bench' | 'stove'
   hiding: boolean;

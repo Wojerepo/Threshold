@@ -74,6 +74,19 @@ export function stepToward(room: RoomInst, ax: number, az: number, bx: number, b
   for (let k = 0; k < 14 && c !== t; k++) { c = par[c]!; const p = pos(c); if (clearLine(cols, ax, az, p.x, p.z, 0.3)) best = p; else break; }
   return best;
 }
+/** The closest place in a room where something can stand. */
+export function nearestFree(room: RoomInst, x: number, z: number): { x: number; z: number } {
+  const g = grid(room), C = g.cell, i0 = Math.max(0, Math.min(g.nx - 1, Math.floor((x + room.w / 2) / C))), j0 = Math.max(0, Math.min(g.nz - 1, Math.floor((z + room.d / 2) / C))); let best = -1, bd = Infinity;
+  for (let R = 0; R < Math.max(g.nx, g.nz) && (best < 0 || R * C < bd + C); R++) for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i += Math.abs(j - j0) === R ? 1 : Math.max(1, 2 * R)) { if (i < 0 || j < 0 || i >= g.nx || j >= g.nz || !g.reach[j * g.nx + i]) continue; const d = dist((i + 0.5) * C - room.w / 2, (j + 0.5) * C - room.d / 2, x, z); if (d < bd) { bd = d; best = j * g.nx + i; } }
+  return best < 0 ? { x, z } : { x: ((best % g.nx) + 0.5) * C - room.w / 2, z: (((best / g.nx) | 0) + 0.5) * C - room.d / 2 };
+}
+/** Keep a body of this size out of walls and furniture. Doorways are left alone, or nothing could use them. */
+export function keepClear(room: RoomInst, m: { x: number; z: number }, r: number, props = r): void {
+  if (room.doors.some(d => { if (!doorPassable(d)) return false; const p = doorPos(room, d); return dist(p.x, p.z, m.x, m.z) < 1.1 + r * 0.5; })) return;
+  const edge = () => { const a = Math.max(0, room.w / 2 - r - 0.08), b = Math.max(0, room.d / 2 - r - 0.08); m.x = Math.max(-a, Math.min(a, m.x)); m.z = Math.max(-b, Math.min(b, m.z)); }, cols = cachedColliders(room); edge();
+  for (let i = 0; i < 2; i++) for (let k = 0; k < cols.length; k++) { const p = pushOut(m.x, m.z, k < room.walls.length ? r : props, cols[k]!); if (p) { m.x = p.x; m.z = p.z; } }
+  edge(); if (cols.some(c => pushOut(m.x, m.z, 0.12, c))) Object.assign(m, nearestFree(room, m.x, m.z));
+}
 export type DoorOk = (r: RoomInst, d: DoorInst) => boolean;
 export const anyDoor: DoorOk = (_r, d) => doorPassable(d) && d.kind !== 'threshold';
 

@@ -128,7 +128,7 @@ export class Hud {
   private place = h('div', { class: 'placing', hidden: true }); private placeSig = '';
   private pingLayer = h('div', { class: 'pings' }); private pings: { el: HTMLElement; d: HTMLElement; room: string; x: number; z: number; until: number }[] = [];
   private hurtEl = h('div', { class: 'hurt' }); private hurtV = 0;
-  private finder: HTMLElement; private fTitle = h('div', { class: 'f-title' }); private fHint = h('div', { class: 'f-hint' }); private fQ = h('b'); private fMode = h('span'); private fLeft = h('span'); private fRec = h('span', { class: 'f-rec' });
+  private finder: HTMLElement; private fTitle = h('div', { class: 'f-title' }); private fHint = h('div', { class: 'f-hint' }); private fQ = h('b'); private fMode = h('span'); private fZoom = h('span'); private fLeft = h('span'); private fRec = h('span', { class: 'f-rec' });
   private carry = h('div', { class: 'carry', hidden: true });
   private chatLog = h('div', { class: 'chat-log' }); private chatIn: HTMLInputElement; private chatBox: HTMLElement; chatOpen = false; private chatLines: { el: HTMLElement; until: number }[] = [];
   private clickHint = h('div', { class: 'click-hint', hidden: true }, 'Click to look around'); private unlockedFor = 0;
@@ -158,7 +158,7 @@ export class Hud {
     this.ring = h('div', { class: 'ring', hidden: true }, rs, this.ringTxt);
     this.finder = h('div', { class: 'finder', hidden: true },
       ...['tl', 'tr', 'bl', 'br'].map(c => h('i', { class: `fc ${c}` })), h('i', { class: 'f-ret' }, h('i')),
-      h('div', { class: 'f-top' }, this.fRec, this.fMode, this.fLeft),
+      h('div', { class: 'f-top' }, this.fRec, this.fMode, this.fZoom, this.fLeft),
       h('div', { class: 'f-bot' }, this.fTitle, h('div', { class: 'f-q' }, h('span', null, 'Framing'), h('div', { class: 'bar' }, this.fQ)), this.fHint));
     this.chatIn = h('input', { type: 'text', class: 'chat-in', maxlength: '200', 'aria-label': 'Chat message', placeholder: 'Message your team' });
     this.chatIn.addEventListener('keydown', e => {
@@ -376,10 +376,12 @@ export class Hud {
     txt(this.fMode, kind === 'video' ? 'Video' : kind === 'scanner' ? 'Scan' : 'Photo');
     txt(this.fLeft, garble(kind === 'video' ? `Tape left ${Math.floor((self.hands?.dur ?? 0) / 60)}:${String(Math.floor((self.hands?.dur ?? 0) % 60)).padStart(2, '0')}` : w?.label ?? '', 5));
     cls(this.fRec, 'on', self.recording > 0); txt(this.fRec, self.recording > 0 ? `REC ${self.recording.toFixed(1)}s` : 'Standby');
-    const lvl = !f ? 0 : f.q < 0.3 ? 1 : f.q < 0.6 ? 2 : 3;
-    attr(this.finder, 'data-q', String(lvl)); txt(this.fTitle, f?.title ?? 'Nothing to document');
+    const lvl = !f ? 0 : f.q < 0.12 ? 1 : f.q < 0.45 || f.dead || f.film ? 2 : 3;
+    attr(this.finder, 'data-q', String(lvl)); txt(this.fTitle, f ? `${f.title}${f.dead ? ', remains' : ''}` : 'Nothing to document');
     sty(this.fQ, 'width', `${clamp(f?.q ?? 0) * 100}%`);
-    txt(this.fHint, !f ? 'Point at something unusual' : ['', 'Too small in frame. Get closer or centre it', 'Usable. Hold steadier for full documentation', 'Good framing'][lvl]!);
+    const FIX = { far: 'Too small in frame. Zoom in with the wheel, or get closer', off: 'Centre it', dark: 'Too dark. Put a light on it', moving: 'Hold still' };
+    txt(this.fHint, !f ? 'Point at something unusual' : f.dead ? 'Dead. Remains only make a partial record' : f.film && f.q >= 0.12 ? 'A photo is only a partial record. This one needs video' : f.q >= 0.45 ? 'Good. This is enough for full documentation' : `${f.q >= 0.12 ? 'Partial record. ' : ''}${f.why ? FIX[f.why] : 'Hold it there'}`);
+    txt(this.fZoom, view.pose.zoom > 1.04 ? `Zoom ${view.pose.zoom.toFixed(1)}x` : '');
   }
   private teammates(view: GameView) {
     const seen = new Set<string>();

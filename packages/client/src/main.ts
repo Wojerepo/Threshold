@@ -163,7 +163,9 @@ function cycle(dir: number) {
   const v = state.view, inv = v?.inv; if (!v || !inv || ui.open || v.self.state !== 'alive' || performance.now() - wheelAt < 90) return; wheelAt = performance.now();
   const bar = inv.hotbar, now = bar.findIndex(u => !!u && u === v.self.hands?.uid), n = bar.length; for (let i = 1; i <= n; i++) { const k = (((now < 0 ? (dir > 0 ? -1 : 0) : now) + dir * i) % n + n) % n; if (bar[k] && k !== now) { send({ t: 'slot', slot: k, hold: true }); return; } }
 }
-addEventListener('wheel', e => { if (!building && !state.view?.self.carrying) { if (e.deltaY) cycle(Math.sign(e.deltaY)); return; } ghostRot += Math.sign(e.deltaY) * (building && itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12); }, { passive: true });
+/** With the camera up, the wheel is the lens. */
+function lens(dir: number) { const v = state.view!, z = Math.min(3, Math.max(1, v.pose.zoom * (dir < 0 ? 1.18 : 1 / 1.18))); v.pose.zoom = z < 1.05 ? 1 : z; send({ t: 'zoom', v: v.pose.zoom }); }
+addEventListener('wheel', e => { if (state.view?.self.camera && !ui.open && e.deltaY) { lens(Math.sign(e.deltaY)); return; } if (!building && !state.view?.self.carrying) { if (e.deltaY) cycle(Math.sign(e.deltaY)); return; } ghostRot += Math.sign(e.deltaY) * (building && itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12); }, { passive: true });
 
 // Some hosts sandbox the page without form submission. Raise the submit event ourselves so buttons and Enter always work.
 const submit = (e: Event, f: HTMLFormElement | null | undefined) => { if (!f) return; e.preventDefault(); if (f.checkValidity()) f.dispatchEvent(new Event('submit', { cancelable: true })); else f.reportValidity(); };

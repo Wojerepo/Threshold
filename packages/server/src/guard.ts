@@ -42,7 +42,7 @@ const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
   plug: c => id(c.uid) && id(c.outlet) && id(c.cable),
   terminal: c => c.op === 'submit' ? uids(c.uids) : c.op === 'buy' ? slot(c.slot) : c.op === 'refresh',
   craft: c => id(c.recipe), reinforce: () => true, develop: () => true,
-  unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, power: c => id(c['id']) && bool(c['on']), seal: () => true,
+  unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, zoom: c => num(c['v'], 10), power: c => id(c['id']) && bool(c['on']), seal: () => true,
   showid: () => true, ping: c => c.target === undefined || target(c.target),
   chat: c => typeof c.text === 'string',
   sort: c => ref(c.ref),

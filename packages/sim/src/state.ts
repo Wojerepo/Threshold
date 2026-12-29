@@ -1,4 +1,5 @@
 import type {
+  SelfView,
   ContainerRef, EntityDef, EntityView, FurnitureSave, GameEvent, InputCmd, ItemStack, MoveState, PatchView, PlayerSave, PlayerView, Container, FloorDef, Look, Target, GroundView,
 } from '@threshold/shared';
 import type { Rooms } from './worldgen.ts';
@@ -11,8 +12,8 @@ export interface Player {
   state: 'alive' | 'downed' | 'dead'; bleedout: number; deadAt: number; downCause: string;
   g: PlayerSave;                        // vitals and gear, exactly what is saved
   stamina: number; breath: number;
-  light: boolean; camera: boolean; recording: { subject: string; t: number; q: number; total: number } | null;
-  frame: { subject: string; title: string; q: number } | null;
+  light: boolean; camera: boolean; zoom: number; recording: { subject: string; t: number; q: number; total: number } | null;
+  frame: SelfView['frame'];
   action: Action | null; open: ContainerRef | null; station: string | null;
   hiding: string | null;
   carrying: { itemId: string; condition: number; fuel?: number; stock?: number; contents?: Container } | null; helper: string | null; helping: string | null;

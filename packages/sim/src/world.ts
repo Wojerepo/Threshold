@@ -2,12 +2,12 @@ import { topAt, type Standing,
   BASE_CAPACITY, MAX_PLAYERS, Rng, SCHEMA_VERSION, SPOIL, WEIGHT_CAP, WEIGHT_COMFORT, canPlace, canStack, clamp, dist, doorPassable, doorPos,
   forward, hubMid, freshness, insert, loadSave, mergeSpoil, propDef, setSpoilMult, sizeOf, stepMovement, waterDepthAt, weightOf, wrapAngle, yawTo, clearLine, cachedColliders,
   type BaseView, type Command, type Container, type ContainerRef, type DoorInst, type FloorDef, type GameEvent, type InputCmd, type ItemStack, type LootContainerKind, type MoveEnv, type Obb, type PlayerSave,
-  type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone,
+  type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone, type FrameFault,
 } from '@threshold/shared';
 import { ARCHIVE, CONTENT_VERSION, FLOORS, ITEMS, itemDef } from '@threshold/content';
 import type { Action, Entity, Ground, LootBox, Player, Run } from './state.ts';
 import { generate, isAsymmetric, reshape, rewire, wayBack, type Rooms } from './worldgen.ts';
-import { field, fieldDist, freeSpot, offAxis, sees } from './nav.ts';
+import { field, fieldDist, freeSpot, offAxis, sees, keepClear } from './nav.ts';
 import { damageEntity, hearNoise, spawn, stun, tickEntities } from './ai.ts';
 import * as Hub from './hub.ts';
 import * as Trail from './trail.ts';
@@ -25,6 +25,10 @@ let uidN = 0;
 /** Animation key for a timed action, from its label. */
 const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear|dig/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
 
+/** A picture of a body is worth this share of what full documentation asks for, so it can only ever be partial. */
+const REMAINS = 0.9;
+const NEEDS_VIDEO = new Set([...ENTITIES.values()].filter(e => e.doc.needsVideo).map(e => e.doc.archive));
+interface Framed { subject: string; title: string; q: number; alerts?: Entity; why?: FrameFault; dead?: boolean }
 export class World {
   save: SaveGame; time: number; rng: Rng; route: Route.RouteState;
   players = new Map<string, Player>();
@@ -69,7 +73,7 @@ export class World {
     const p: Player = {
       id, key, name, hue: (this.players.size * 67 + 28) % 360, isHost, online: true,
       m: { room: 'hub', x: -0.8 + this.players.size * 0.5, z: hubMid(this.save.base.tier) + 0.6, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, sprinting: false }, ack: 0, queue: [], budget: 0.3,
-      state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
+      state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, zoom: 1, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
       phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null,
@@ -155,11 +159,11 @@ export class World {
     // facing a table, it goes on the table, beside whatever is there already
     const tops: Standing[] = p.m.room === 'hub' ? this.save.base.furniture.flatMap(q => { const d = itemDef(q.itemId)?.furniture; return d ? [{ kind: d.prop, x: q.x, z: q.z, rot: q.rot }] : []; }) : r.props;
     const spot = p.state === 'alive' ? [0.75, 0.9, 1.05, 1.2].flatMap(k => [0, 0.28, -0.28].map(s => ({ x: p.m.x + f.x * k + f.z * s, z: p.m.z + f.z * k - f.x * s }))).find(q => topAt(tops, q.x, q.z, 0.1) > 0 && !this.groundOf(p.m.room).some(g => g.room === p.m.room && Math.hypot(g.x - q.x, g.z - q.z) < 0.2)) : undefined;
-    const x = spot?.x ?? clamp(p.m.x + f.x * 0.6, -r.w / 2 + 0.3, r.w / 2 - 0.3), z = spot?.z ?? clamp(p.m.z + f.z * 0.6, -r.d / 2 + 0.3, r.d / 2 - 0.3);
+    const at = spot ?? { x: p.m.x + f.x * 0.6, z: p.m.z + f.z * 0.6 }; if (!spot) keepClear(r, at, 0.25); const { x, z } = at;
     this.groundOf(p.m.room).push({ id: `g${it.uid}`, room: p.m.room, x, z, item: it });
     this.sound('drop', p.m.room, x, z, 0.5);
   }
-  dropNew(run: Run, itemId: string, count: number, room: string, x: number, z: number) { if (ITEMS.has(itemId)) { const item = this.make(itemId, count); run.ground.push({ id: `g${item.uid}`, room, x, z, item }); } }
+  dropNew(run: Run, itemId: string, count: number, room: string, x: number, z: number) { if (ITEMS.has(itemId)) { const item = this.make(itemId, count); const at = { x, z }, r = run.rooms.get(room); if (r) keepClear(r, at, 0.25); run.ground.push({ id: `g${item.uid}`, room, ...at, item }); } }
   weight(p: Player): number {
     const g = p.g; let w = 0;
     for (const c of this.packs(p)) w += weightOf(c, defs);
@@ -226,6 +230,7 @@ export class World {
     if (p.hiding && c.t === 'interact') { p.hiding = null; return; }
     switch (c.t) {
       case 'interact': this.interact(p, c.target, !!c.alt); return;
+      case 'zoom': p.zoom = p.camera ? clamp(c.v, 1, 3) : 1; return;
       case 'move': this.moveItem(p, c); return;
       case 'equip': this.equip(p, c.uid); return;
       case 'unequip': this.unequip(p); return;
@@ -235,7 +240,7 @@ export class World {
       case 'attack': this.attack(p); return;
       case 'reload': this.reload(p); return;
       case 'light': this.toggleLight(p, c.on); return;
-      case 'camera': p.camera = c.raised && !!p.g.hands && ['camera', 'video', 'scanner'].includes(defs(p.g.hands.itemId)?.device?.kind ?? ''); if (!p.camera) this.stopRecording(p); return;
+      case 'camera': p.zoom = 1; p.camera = c.raised && !!p.g.hands && ['camera', 'video', 'scanner'].includes(defs(p.g.hands.itemId)?.device?.kind ?? ''); if (!p.camera) this.stopRecording(p); return;
       case 'capture': this.capture(p, c.on); return;
       case 'showid': p.idShown = this.time + 5; return;
       case 'sort': { const box = this.container(p, c.ref); if (box) { this.sort(box); this.touchInv(p); this.touchBase(); } return; }
@@ -669,23 +674,26 @@ export class World {
   }
 
   // ---------------------------------------------------------------- documentation
-  private subjectFor(p: Player): { subject: string; title: string; q: number; alerts?: Entity } | null {
+  private subjectFor(p: Player): Framed | null {
     const run = this.run, h = p.g.hands; if (!run || !h) return null;
     const r = run.rooms.get(p.m.room); if (!r) return null;
     const kind = defs(h.itemId)?.device?.kind, lit = this.roomLit(r) || p.light;
+    let fault: FrameFault | undefined;
+    // full marks from most of a room away; a zoomed lens reaches further but has to be pointed better
     const score = (vx: number, vz: number, d: number, size: number, bright: boolean) => {
-      const off = offAxis(p.m.yaw, p.m.x, p.m.z, vx, vz); if (off > 0.4) return 0;
-      const fill = clamp(size / Math.max(0.6, d) * 2.2), near = d < 1 ? 0.6 : 1;
-      return clamp(fill * near * (1 - off / 0.55) * (bright ? 1 : 0.35) * (p.moving === 2 ? 0.4 : p.moving ? 0.8 : 1));
+      const zoom = p.zoom, off = offAxis(p.m.yaw, p.m.x, p.m.z, vx, vz) * (1 + (zoom - 1) * 0.6); if (off > 0.5) return 0;
+      const fill = clamp((size / Math.max(0.6, d)) * 5 * zoom), aim = 1 - (off / 0.62) ** 2, lit = bright ? 1 : 0.55, still = p.moving === 2 ? 0.55 : p.moving ? 0.92 : 1;
+      const parts: [FrameFault, number][] = [['far', fill], ['off', aim], ['dark', lit], ['moving', still]], worst = parts.sort((x, y) => x[1] - y[1])[0]!; fault = worst[1] < 0.9 ? worst[0] : undefined; return clamp(fill * aim * lit * still);
     };
-    let best: { subject: string; title: string; q: number; alerts?: Entity } | null = null;
-    const offer = (subject: string | undefined, q: number, alerts?: Entity) => { if (!subject || q < 0.08) return; const a = ARCHIVE.get(subject); if (a && (!best || q > best.q)) best = { subject, title: a.title, q, ...(alerts ? { alerts } : {}) }; };
+    let best: Framed | null = null;
+    const offer = (subject: string | undefined, q: number, alerts?: Entity, dead = false) => { const why = fault; fault = undefined; if (!subject || q < 0.08) return; const a = ARCHIVE.get(subject); if (a && (!best || q > best.q)) best = { subject, title: a.title, q, ...(alerts ? { alerts } : {}), ...(why ? { why } : {}), ...(dead ? { dead } : {}) }; };
     if (kind === 'scanner') {
       for (const g of run.ground) if (g.room === r.id) offer(`archive.resource.${g.item.itemId.replace(/^item\./, '')}`, dist(p.m.x, p.m.z, g.x, g.z) < 3.5 ? score(g.x, g.z, 1.5, 1, true) : 0);
     } else for (const e of run.entities) {
-      if (e.state === 'dead') continue;
-      const v = sees(run.rooms, p.m.room, p.m.x, p.m.z, e.room, e.x, e.z, 1.2); if (!v || v.d > 26) continue;
-      const er = run.rooms.get(e.room)!; offer(e.def.doc.archive, score(v.x, v.z, v.d, Math.max(1.6, e.def.height) * 1.25, this.roomLit(er) || p.light || !!e.def.look.glow) * (e.disguise ? 0.5 : 1), e);
+      const v = sees(run.rooms, p.m.room, p.m.x, p.m.z, e.room, e.x, e.z, 1.2); if (!v || v.d > 26 + 14 * (p.zoom - 1)) continue;
+      const er = run.rooms.get(e.room)!;
+      if (e.state === 'dead') { if (e.def.doc.archive) offer(e.def.doc.archive, Math.min(REMAINS * (e.def.doc.minQuality || 0.45), score(v.x, v.z, v.d, 1.6, this.roomLit(er) || p.light)), undefined, true); continue; } // a body tells you what it was, not what it does
+      offer(e.def.doc.archive, score(v.x, v.z, v.d, Math.max(1.6, e.def.height) * 1.25, this.roomLit(er) || p.light || !!e.def.look.glow) * (e.disguise ? 0.5 : 1), e);
     }
     if (best) return best;
     for (const pr of r.props) if (pr.subject) offer(pr.subject, score(pr.x, pr.z, dist(p.m.x, p.m.z, pr.x, pr.z), 2.2, true));
@@ -870,7 +878,7 @@ export class World {
     if (p.light) { const lampOn = Gear.lamp(p), l = lampOn ?? this.lightItem(p); if (!l || this.dead(run?.floor)) { p.light = false; this.toast(p, l ? 'Your light goes out. So does everything else.' : 'The flashlight dies.', 'eerie'); this.touchInv(p); } else if (!lampOn) { l.dur = Math.max(0, (l.dur ?? 0) - dt); } }
     for (const c of this.packs(p)) for (const it of c.items) if (it.on && it.itemId === 'item.tech.radio') { it.dur = Math.max(0, (it.dur ?? 0) - dt); if (!it.dur) { it.on = false; this.touchInv(p); } }
     if (p.camera && !p.g.hands) p.camera = false;
-    if (this.time - p.fieldAt > 0.25 || p.field?.room !== p.m.room) { p.field = field(this.roomMap(), p.m.room, p.m.x, p.m.z, 60, (_r, d) => doorPassable(d)); p.fieldAt = this.time; p.frame = p.camera ? this.subjectFor(p) : null; if (p.frame) p.frame = { subject: p.frame.subject, title: (this.save.research.archive[p.frame.subject]?.level ?? 0) > 0 ? p.frame.title : 'Unknown subject', q: p.frame.q }; }
+    if (this.time - p.fieldAt > 0.25 || p.field?.room !== p.m.room) { p.field = field(this.roomMap(), p.m.room, p.m.x, p.m.z, 60, (_r, d) => doorPassable(d)); p.fieldAt = this.time; p.frame = p.camera ? this.subjectFor(p) : null; if (p.frame) p.frame = { subject: p.frame.subject, title: (this.save.research.archive[p.frame.subject]?.level ?? 0) > 0 ? p.frame.title : 'Unknown subject', q: p.frame.q, ...(p.frame.why ? { why: p.frame.why } : {}), ...(p.frame.dead ? { dead: true } : {}), ...(!p.frame.dead && NEEDS_VIDEO.has(p.frame.subject) && defs(p.g.hands?.itemId ?? '')?.device?.kind !== 'video' ? { film: true } : {}) }; }
     if (p.recording && p.g.hands) {
       const h = p.g.hands; h.dur = Math.max(0, (h.dur ?? 0) - dt); p.recording.total += dt; const s = this.subjectFor(p);
       if (s && s.subject !== p.recording.subject && s.q > 0.2) { if (p.recording.t > 1.5) { const total = p.recording.total; this.stopRecording(p); p.recording = { subject: s.subject, t: 0, q: 0, total }; } else Object.assign(p.recording, { subject: s.subject, t: 0, q: 0 }); }

@@ -1,10 +1,10 @@
 /** Entity state machines: idle/patrol -> alerted -> hunting -> lost, with per-behaviour rules layered on top. */
-import { clamp, dist, forward, wrapAngle, yawTo, type EntityDef } from '@threshold/shared';
+import { clamp, dist, forward, wrapAngle, yawTo, type EntityDef, type RoomInst } from '@threshold/shared';
 import { ENTITIES } from '@threshold/content';
 import type { Entity, Player, Run } from './state.ts';
 import type { World } from './world.ts';
 import { worn } from './gear.ts';
-import { anyDoor, field, fieldDist, freeSpot, inWater, offAxis, sees, travel } from './nav.ts';
+import { anyDoor, field, fieldDist, freeSpot, inWater, offAxis, sees, travel, keepClear, nearestFree } from './nav.ts';
 
 /** Seconds after the threshold opens before anything in there notices you. Dread needs a run-up. */
 const QUIET = 45;
@@ -26,8 +26,18 @@ export function spawn(w: World, run: Run, defId: string, room: string, at?: { x:
     const dress = (q: Player) => ({ wear: worn(q), look: q.g.look }), faces = [...w.players.values()].map(q => ({ name: q.name, hue: q.hue, ...dress(q) }));
     e.disguise = faces.length > 1 ? { ...w.rng.pick(faces) } : { name: w.rng.pick(['Mara', 'Ellis', 'Joon', 'Petra', 'Sam', 'Ines']), hue: w.rng.int(0, 359), wear: w.rng.pick(STRANGERS).map(m => `item.gear.${m}`), look: { body: w.rng.chance(0.5) ? 'a' : 'b', skin: w.rng.next(), height: 0.5 } };
   }
-  run.entities.push(e);
+  settle(r, e); run.entities.push(e);
   return e;
+}
+/** Things that are part of the wall, the water or nothing much, and may be where bodies cannot. */
+const SPECTRAL = new Set<string>(['duller', 'window', 'false_puddle', 'the_thing', 'observer']);
+/** Nothing with a body stands inside a wall. `r` overrides its size, for something lying full length. */
+function settle(room: RoomInst, e: Entity, r?: number) { if (!SPECTRAL.has(e.def.behavior)) keepClear(room, e, r ?? Math.min(e.def.radius, 0.6), Math.min(r ?? e.def.radius, (e.mem.squeeze ?? 0) > 0 ? 0.28 : 0.42)); }
+/** Notice when something is trying to get somewhere and is not, and let it think again. */
+function unstick(w: World, room: RoomInst, e: Entity, dt: number) {
+  const M = e.mem; if ((M.squeeze ?? 0) > 0) M.squeeze! -= dt; const going = !!e.goal || e.state === 'hunting' || e.state === 'alerted'; if (!going || e.def.behavior === 'clump') { M.still = 0; return; }
+  if (M.ax === undefined || Math.abs(e.x - M.ax) + Math.abs(e.z - M.az!) > 0.35) { M.ax = e.x; M.az = e.z; M.still = 0; return; }
+  if ((M.still = (M.still ?? 0) + dt) < 3) return; M.still = 0; M.squeeze = 4; e.goal = null; const near = w.run && [...w.players.values()].some(p => p.m.room === e.room && dist(p.m.x, p.m.z, e.x, e.z) < 2.2); if (!near) Object.assign(e, nearestFree(room, e.x + w.rng.range(-0.8, 0.8), e.z + w.rng.range(-0.8, 0.8)));
 }
 export function hearNoise(w: World, room: string, x: number, z: number, radius: number, by: string | null) {
   const run = w.run;
@@ -56,7 +66,7 @@ function setState(w: World, e: Entity, s: Entity['state']) {
 export function stun(w: World, e: Entity, seconds: number, from?: { x: number; z: number }) {
   if (e.def.hp >= 9000 && seconds < 90) seconds *= 0.5;
   e.stun = Math.max(e.stun, seconds); e.state = 'stunned'; e.target = null; e.known = null; delete e.disguise;
-  if (from) { const y = yawTo(from.x, from.z, e.x, e.z), f = forward(y); e.x += f.x * 1.2; e.z += f.z * 1.2; }
+  if (from) { const y = yawTo(from.x, from.z, e.x, e.z), f = forward(y); e.x += f.x * 1.2; e.z += f.z * 1.2; const room = w.run?.rooms.get(e.room) ?? (e.room === 'hub' ? w.hub : undefined); if (room) settle(room, e); }
   w.sound('e_screech', e.room, e.x, e.z, 0.8);
 }
 export function damageEntity(w: World, run: Run, e: Entity, dmg: number, by: Player | null) {
@@ -66,7 +76,7 @@ export function damageEntity(w: World, run: Run, e: Entity, dmg: number, by: Pla
   if (by) { e.target = by.id; e.known = { room: by.m.room, x: by.m.x, z: by.m.z }; if (e.state !== 'stunned') setState(w, e, 'hunting'); }
   if (e.def.behavior === 'faceling') e.mem.hostile = 1;
   if (e.hp <= 0 && e.def.hp < 9000) {
-    e.state = 'dead'; e.timer = 20;
+    e.state = 'dead'; e.timer = 300; const at = run.rooms.get(e.room); if (at) settle(at, e, 0.85); /* long enough to photograph */
     for (const d of e.def.drops ?? []) if (w.rng.chance(d.chance)) w.dropNew(run, d.id, w.rng.int(d.min ?? 1, d.max ?? 1), e.room, e.x, e.z);
     w.sound('e_screech', e.room, e.x, e.z, 1);
   } else if (w.rng.chance(0.25) && e.def.hp < 150) e.stun = 0.6;
@@ -100,8 +110,9 @@ export function tickEntities(w: World, run: Run, dt: number) {
       if (p.kind === 'gas') { damageEntity(w, run, e, 9 * dt, null); flee = p; }
       if (p.kind === 'salt' && e.def.repelledBy.includes('firesalt')) flee = p;
     }
-    if (flee && e.def.hp < 9000) { const y = yawTo(flee.x, flee.z, e.x, e.z), f = forward(y); step(run, e, e.x + f.x * 3, e.z + f.z * 3, e.def.speed.hunt, dt); continue; }
+    if (flee && e.def.hp < 9000) { const y = yawTo(flee.x, flee.z, e.x, e.z), f = forward(y); step(run, e, e.x + f.x * 3, e.z + f.z * 3, e.def.speed.hunt, dt); settle(r, e); continue; }
     (BEHAVIOR[e.def.behavior] ?? stalker)(w, run, e, seen, dt);
+    const here = run.rooms.get(e.room); if (here) { unstick(w, here, e, dt); settle(here, e); }
     e.heat += ((e.state === 'hunting' ? 1 : e.state === 'alerted' ? 0.5 : 0.15) - e.heat) * Math.min(1, dt * 2);
   }
 }

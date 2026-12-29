@@ -13,7 +13,7 @@ export class ClientState {
   private env(): MoveEnv { const v = this.view!; return { rooms: v.rooms, speed: v.self.speed, canSprint: v.self.canSprint, canJump: v.self.canJump, extra: id => (id === 'hub' ? this.cols : []), canPass: (r, d) => d.kind !== 'threshold' || r.id !== 'hub' || !v.run || v.run.phase !== 'sealed' }; }
   apply(s: Snapshot, now: number) {
     let v = this.view;
-    if (!v) v = this.view = { t: s.t, dt: 0, self: s.self, pose: { room: s.self.room, x: s.self.x, z: s.self.z, yaw: s.self.yaw, pitch: s.self.pitch, eye: EYE_STAND, y: 0, air: false, speed: 0, crouch: false, sprinting: false }, players: [], entities: [], ground: [], patches: [], rooms: new Map(), run: null, inv: null, base: null, uiOpen: false };
+    if (!v) v = this.view = { t: s.t, dt: 0, self: s.self, pose: { room: s.self.room, x: s.self.x, z: s.self.z, yaw: s.self.yaw, pitch: s.self.pitch, eye: EYE_STAND, y: 0, air: false, zoom: 1, speed: 0, crouch: false, sprinting: false }, players: [], entities: [], ground: [], patches: [], rooms: new Map(), run: null, inv: null, base: null, uiOpen: false };
     for (const r of s.rooms ?? []) v.rooms.set(r.id, r); for (const id of s.dropRooms ?? []) v.rooms.delete(id);
     if (s.inv) v.inv = s.inv;
     if (s.base) { v.base = s.base; this.cols = s.base.furniture.flatMap(f => { const d = itemDef(f.itemId)?.furniture; return d && furnitureSolid(d) ? furnitureObbs(f, d) : []; }); }
@@ -48,7 +48,7 @@ export class ClientState {
     if (!clear && room && !room.doors.some(d => doorPassable(d) && Math.hypot(s.x, s.z) > Math.min(room.w, room.d) / 2 - DOOR_W)) this.err = { x: 0, z: 0 };
     // in the air the eye follows the feet exactly; stepping up or down a ledge is eased
     const y = s.y ?? 0, air = Math.abs(s.vy ?? 0) > 0.01; this.lift = air ? y : lerp(this.lift, y, Math.min(1, dt * 16)); this.stand = lerp(this.stand, eye, Math.min(1, dt * 9));
-    Object.assign(P, { room: s.room, x: s.x + (clear ? this.err.x : 0), z: s.z + (clear ? this.err.z : 0), yaw: s.yaw, pitch: s.pitch, eye: this.stand + this.lift, y: this.lift, air, speed: this.speed, crouch: s.crouch, sprinting: s.sprinting });
+    Object.assign(P, { room: s.room, x: s.x + (clear ? this.err.x : 0), z: s.z + (clear ? this.err.z : 0), yaw: s.yaw, pitch: s.pitch, eye: this.stand + this.lift, y: this.lift, air, zoom: v.self.camera ? P.zoom : 1, speed: this.speed, crouch: s.crouch, sprinting: s.sprinting });
     this.smooth(v.players, dt); this.smooth(v.entities, dt);
     return cmd;
   }

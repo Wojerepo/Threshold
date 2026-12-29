@@ -164,7 +164,7 @@ class Renderer implements IRenderer {
     this.gl.setRenderTarget(t); if (!last) t.samples = 0;
   }
   private drawScene(view: GameView, start: RoomInst, dt: number) {
-    const { q, pos } = this.camera(view, dt); this.fovNow += (lerp(this.set.fov * (view.pose.sprinting ? 1.05 : 1), Math.min(38, this.set.fov * 0.55), this.camK) - this.fovNow) * Math.min(1, dt * 12 + (this.frame < 3 ? 1 : 0));
+    const { q, pos } = this.camera(view, dt); this.fovNow += (lerp(this.set.fov * (view.pose.sprinting ? 1.05 : 1), Math.min(52, this.set.fov * 0.72) / view.pose.zoom, this.camK) - this.fovNow) * Math.min(1, dt * 12 + (this.frame < 3 ? 1 : 0));
     const b0 = this.room(view, start), root: Node = { b: b0, cam: this.node(b0, 0, pos, q, 0), dyaw: 0, level: 0, ref: 0, parent: null, door: -1, back: -1, rect: { x0: -1, y0: -1, x1: 1, y1: 1 }, pos, fills: [] };
     const levels = this.walkPortals(view, root), all = levels.flat(), shown = new Set(all.map(n => n.b));
     if (all.length < 9) for (const r of view.rooms.values()) if (!this.builds.has(r.id) || (this.builds.get(r.id)!.rev !== r.rev && !shown.has(this.builds.get(r.id)!))) { this.room(view, r); break; } // one background build per frame
