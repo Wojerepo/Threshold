@@ -1,5 +1,60 @@
 /** Furniture and landmarks for level set D. Same shape as PROPS in props.ts; ids must be new. */
 import type { PropDef } from './props.ts';
 const p = (w: number, d: number, h: number, solid = true, extra: Omit<PropDef, 'w' | 'd' | 'h' | 'solid'> = {}): PropDef => ({ w, d, h, solid, ...extra });
-void p;
-export const PROPS_D = {} satisfies Record<string, PropDef>;
+export const PROPS_D = {
+  // a kitchen, thirty times too large
+  lino_square: p(8, 8, 0.02, false),
+  lino_pale: p(8, 8, 0.02, false),
+  chair_leg_vast: p(1.3, 1.3, 12.6),
+  chair_seat_vast: p(12, 12, 10, false),
+  table_leg_vast: p(2, 2, 20),
+  cupboard_vast: p(9, 0.7, 18, false),
+  matchbox_vast: p(1.9, 1.3, 0.6, true, { loot: 'crate' }),
+  sugar_cube: p(0.75, 0.75, 0.65),
+  washing_sponge: p(3.4, 2.2, 0.95),
+  cook_book: p(5.6, 4.4, 0.85),
+  crumb_rock: p(1.5, 1.3, 0.75),
+  spoon_vast: p(1.4, 5.4, 0.3),
+  tin_vast: p(2.4, 2.4, 3.4),
+  cotton_reel: p(1.2, 1.2, 1.15),
+  dust_bunny: p(1.9, 1.7, 1.2, true, { hide: true }),
+  bottle_cap: p(1.0, 1.0, 0.2, false),
+  lost_pea: p(0.3, 0.3, 0.3, false),
+  // a supermarket with one line
+  duck_shelf: p(1.8, 0.6, 1.75, true, { loot: 'crate' }),
+  duck_chiller: p(2.4, 1.1, 0.9, true, { loot: 'fridge' }),
+  duck_deli: p(2.4, 0.9, 1.25, true, { loot: 'kitchen' }),
+  till_lane: p(1.0, 2.6, 0.9, true, { loot: 'desk' }),
+  duck_pyramid: p(1.9, 1.9, 1.8),
+  duck_vast: p(3.8, 5.0, 4.6),
+  duck_carton: p(1.1, 1.1, 0.65, true, { loot: 'crate' }),
+  aisle_sign: p(2.0, 0.06, 0.6, false),
+  // a waiting room
+  number_board: p(3.0, 0.2, 0.9, false),
+  ticket_post: p(0.35, 0.35, 1.35, false),
+  ticket_drift: p(2.8, 2.2, 0.6),
+  service_window: p(2.4, 0.8, 2.4, true, { loot: 'desk' }),
+  bucket_seats: p(2.3, 0.6, 0.46),
+  queue_belt: p(2.0, 0.3, 0.9),
+  magazine_stack: p(0.8, 0.7, 0.5, true, { loot: 'cabinet' }),
+  // a car park, with wildlife
+  herd_trolley: p(0.6, 1.0, 0.85, true, { loot: 'floor' }),
+  trolley_calf: p(0.4, 0.62, 0.5),
+  trolley_bull: p(1.1, 2.2, 0.35),
+  trolley_line: p(0.6, 3.3, 0.85),
+  trolley_bay: p(2.8, 5.0, 2.4, false),
+  bay_lines: p(10, 5, 0.02, false),
+  great_puddle: p(14, 10, 0.02, false),
+  lamp_mast: p(0.5, 0.5, 9),
+  // a lawn
+  garden_gnome: p(0.42, 0.42, 0.8),
+  gnome_vast: p(3.2, 3.0, 7.4),
+  toadstool: p(1.3, 1.3, 0.6),
+  toadstool_high: p(1.6, 1.6, 1.2),
+  gnome_house: p(3.2, 3.2, 3.8, true, { loot: 'dresser', hide: true }),
+  clipped_hedge: p(8, 1.2, 2.1),
+  lawn_band: p(5, 10, 0.02, false),
+  lawn_dark: p(5, 10, 0.02, false),
+  stepping_slab: p(0.9, 0.9, 0.05, false),
+  barrow: p(0.75, 1.5, 0.7, true, { loot: 'crate' }),
+} satisfies Record<string, PropDef>;

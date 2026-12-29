@@ -1,0 +1,42 @@
+import type { FloorDef } from '@threshold/shared';
+import { anomaly, roomsFor, stock, type Loot } from '../../floors/helpers.ts';
+import { WIKI } from './common.ts';
+
+const room = roomsFor(333);
+const strip = { range: 13, intensity: 1.25 };
+/** Every shelf, till and freezer in the building holds the same thing. */
+const DUCK: Loot = ['junk.pool_toy', 60, 0, 1, 3];
+export const level_333: FloorDef = {
+  id: 'floor.level_333', number: 333, name: 'Level 333', subtitle: 'The One Article', status: 'active',
+  summary: 'A large, bright, well run supermarket. It stocks one thing. The staff are attentive. Safe enough to bring somebody new, if they can be got out again.',
+  danger: 1, techEra: 'Self-service retail',
+  palette: { wall: 0xf8f0d8, wall2: 0xe8c23a, floor: 0xe6e4da, ceiling: 0xf4f3ec, trim: 0xd8342a, accent: 0xf6c71e, light: 0xfffaec, fog: 0xe6e2d2, fogDensity: 0.008, ambient: 0.75, pristine: true, grade: { tint: 0xfffdf4, sat: 1.12, contrast: 1.03 }, wallTex: 'tile', floorTex: 'tile', ceilTex: 'tile' },
+  ambience: { hum: 0.5, hvac: 0.5, drip: 0, wind: 0, machinery: 0.1, water: 0, tone: 66, reverb: 0.5, footstep: 'tile', oneshots: ['phone', 'elevator', 'distant_steps', 'knock'] },
+  quirks: [], rooms: { min: 16, max: 24 }, runSeconds: 1200, powerCost: 20,
+  modules: [
+    room('threshold', 'Entrance and Trolleys', [18, 14, 4], 'n0 s0 w2', b => b.row('shopping_cart', 7, -4, 0, 0.7, 7, 3).row('shopping_cart', 5.4, -4, 0, 0.7, 5, 3).put('duck_pyramid', -4.6, -3.6).put('aisle_sign', 0, -3, 0, { y: 2.8 }).wall('n', 'duck_shelf', [5, 7]).wall('s', 'planter', -5).put('trash_can', 2.4, 5.6).put('till_lane', 4, 3.4).lit(3, 2, strip), { role: 'threshold' }),
+    room('aisles', 'Aisles 1 to 9', [22, 26, 4.4], 'n-9 s9 e0 w0', b => { for (const x of [-8, -4, 0, 4, 8]) for (const z of [-7.6, -5.8, 5.8, 7.6]) if (!(x === 0 && z === 5.8) && !(Math.abs(x) === 8 && Math.abs(z) === 7.6)) b.put('duck_shelf', x, z, 1); for (const x of [-6, 2]) b.put('aisle_sign', x, -9, 0, { y: 2.9 }); for (const x of [-2, 6]) b.put('aisle_sign', x, 9, 0, { y: 2.9 }); return b.put('shopping_cart', 1.6, 0.4).put('duck_pyramid', -4, 0).lit(4, 4, { range: 11 }); }, { weight: 2, doc: true }),
+    room('chilled', 'Chilled', [20, 16, 4], 'w0 e0 s-6', b => b.grid('duck_chiller', [-5, -2.5, 0, 2.5, 5], [-3, 3], 0).wall('n', 'duck_chiller', [-6, -3.5, -1, 1.5, 4]).put('aisle_sign', 0, -1, 0, { y: 2.7 }).put('shopping_cart', 8, -5, 1).wall('s', 'duck_shelf', [0, 1.9, 3.8]).lit(4, 3, { range: 11, color: 0xe8f6ff }), { weight: 1.4 }),
+    room('deli', 'The Counter', [18, 12, 3.8], 'n-7 s6', b => b.row('duck_deli', -3.4, -1.6, 2.44, 0, 4).wall('n', 'kitchen_counter', [-1, 0.7, 2.4]).wall('n', 'fridge', 4.2).put('mannequin', 0, -3).put('ticket_post', -5.4, 0.6).wall('w', 'duck_shelf', 1.6).put('aisle_sign', 0, -1.4, 0, { y: 2.6 }).put('duck_chiller', -4, 4).wall('e', 'duck_shelf', -1).lit(3, 2, strip), { weight: 1.2, doc: true }),
+    room('tills', 'Tills 1 to 12', [26, 16, 4.4], 'n-11 s0 e0', b => b.row('till_lane', -9.4, 0.4, 2.3, 0, 9).wall('n', 'duck_shelf', [-6, -4.1, -2.2, 0, 1.9, 3.8, 6, 7.9]).row('shopping_cart', -7, 5.4, 4.4, 0, 4).put('duck_pyramid', 11, 6).put('duck_pyramid', -10.6, 6).put('aisle_sign', 0, -3.4, 0, { y: 2.8 }).lit(4, 3, { range: 11 }), { weight: 1.4 }),
+    room('promotion', 'This Week Only', [28, 26, 9], 'n0 s0 e0 w0', b => { b.put('duck_vast', 0, 0); for (const [x, z] of [[-7, -7], [7, -7], [-7, 7], [7, 7]] as const) b.put('duck_pyramid', x, z); for (let i = 0; i < 6; i++) b.put('duck_carton', -11 + (i % 3) * 1.15, 10.6 - Math.floor(i / 3) * 1.15); return b.put('duck_carton', -11, 10.6, 0, { y: 0.65 }).put('bench', 10.4, -4, 3).put('bench', 10.4, 4, 3).put('duck_shelf', -13.6, -6, 1).put('duck_shelf', -13.6, -8, 1).light(-8, -8, { range: 24, intensity: 1.7, y: 7.4 }).light(8, -8, { range: 24, intensity: 1.7, y: 7.4 }).light(-8, 8, { range: 24, intensity: 1.7, y: 7.4 }).light(8, 8, { range: 24, intensity: 1.7, y: 7.4 }); }, { weight: 1.1, doc: true }),
+    room('stockroom', 'Stock on Hand', [24, 20, 5], 'n-9 s9 w-3', b => { const at = (x: number, z: number, n: number) => b.stack('duck_carton', x, z, n); at(-6.5, 6, 1); at(-4.4, 6, 2); at(-2, 6, 1); at(-2, 4.2, 2); at(-2, 2, 2); at(0.2, 1, 1); at(2.4, 1, 2); at(4.6, 0, 2); at(6.8, -1, 1); at(6.8, -3.2, 2); at(6.8, -5.6, 2); at(-7, -2, 3); at(-7, -3.2, 3); at(-5.8, -3.2, 3); at(-5.8, -2, 1); at(0, -6.4, 3); at(1.2, -6.4, 3); at(1.2, -5.2, 2); at(9.6, 3, 4); at(9.6, 4.2, 4); return b.put('toolbox', 6.8, -5.6, 0, { y: 1.3 }).put('forklift', -1.5, -2.4, 1).wall('e', 'shelf', [-6, -4.6]).wall('s', 'workbench', 0).lit(4, 3, { range: 11 }); }, { weight: 1.4, minDepth: 1, doc: true }),
+    room('staff_corridor', 'Staff Only', [3.4, 18, 3], 'n0 s0 w3', b => b.wall('e', 'locker', [-6, -5.4, -4.8, -4.2]).wall('w', 'duck_carton', [-4, -2.8]).wall('w', 'corkboard', -7).wall('e', 'bench', 1).wall('e', 'duck_carton', 5).lit(1, 4), { weight: 1.5 }),
+    room('manager', 'The Manager\'s Office', [10, 8, 3], 'e0 s-2', b => b.desk(-1, -2, 0).wall('n', 'filing_cabinet', [1, 1.6, 2.2]).wall('w', 'bookshelf', 0).put('armchair', 2.6, 2.6, 2).wall('n', 'whiteboard', -1).put('plant', 4.4, -3.4).put('duck_carton', -3.6, 2.8).put('rug', 0, 1.2).lit(2, 1, strip), { weight: 0.8 }),
+    room('customer_service', 'Returns', [14, 11, 3.6], 'n4 w0', b => b.put('reception_desk', -1.6, -2.4).put('reception_desk', -4.7, -2.4).wall('n', 'duck_carton', [-6, -4.8, -3.6, -2.4, -1.2]).wall('n', 'duck_carton', [-6, -4.8, -2.4], { y: 0.65 }).put('queue_belt', -4, 1.4).put('queue_belt', -1.8, 1.4).put('mannequin', -2.6, 0.2, 2).put('bench', 4, 3.4, 2).wall('e', 'duck_shelf', [-1, 1]).lit(2, 2, strip), { weight: 1 }),
+    room('outpost_stocktake', 'Outpost Stock Take', [14, 12, 3.6], 'n0 s3', b => b.put('meg_table', -4, -2).put('meg_table', -4, 0.4).put('meg_crate', 4.6, -4).put('meg_crate', 4.6, -2.8).put('meg_crate', 4.6, -4, 0, { y: 0.7 }).put('meg_banner', -6.96, 0, 1).put('duck_carton', 5.4, 1).put('duck_carton', 5.4, 2.2).put('duck_carton', 5.4, 1, 0, { y: 0.65 }).put('chalkboard', -4, -5.92).put('sleeping_bag', 0, 1).put('sleeping_bag', 1.4, 1).put('water_cooler', -6.6, 4).lit(2, 2, strip), { role: 'outpost', minDepth: 2 }),
+    room('other_article', 'The Other Article', [16, 16, 4], 'w0 e0', b => b.row('duck_shelf', -5, -7.5, 1.85, 0, 7).row('duck_shelf', -5, 7.5, 1.85, 0, 7, 2).put('tile_plinth', 0, 0).put('chair', 0, 0, 0, { ...anomaly('orb'), y: 0.85 }).put('queue_belt', 0, -2.4).put('queue_belt', 0, 2.4).light(0, 0, { range: 12, intensity: 1.6 }), { role: 'anomaly', minDepth: 3 }),
+    room('night_shift', 'After Closing', [30, 28, 5], 'n-8 s8', b => { b.put('duck_vast', 0, -8); for (const x of [-10, -5.4, 5.4, 10]) for (const z of [-4.2, 3, 4.8]) b.put('duck_shelf', x, z, 1); return b.put('duck_pyramid', 0, 4).put('corpse', 2.6, 1).put('corpse', -3, 8, 1).put('nest', 9, 10).put('shopping_cart', -3, 2, 2).light(0, -3, { intensity: 0.55, range: 12 }).light(-9, 8, { intensity: 0.25, flicker: 0.5 }); }, { role: 'deep', minDepth: 5, doc: true, features: { fog: 0.3 } }),
+  ],
+  loot: stock(['crate', 'fridge', 'kitchen', 'desk', 'locker', 'toolbox', 'cabinet', 'nest', 'medkit'], {
+    crate: [DUCK], fridge: [DUCK], kitchen: [DUCK], desk: [DUCK, ['junk.wallet', 5]], floor: [['junk.pool_toy', 30]], locker: [['component.cloth', 12, 0, 1, 2], ['food.sandwich', 7], ['junk.pool_toy', 8]], cabinet: [['junk.pool_toy', 20]], corpse: [['junk.pool_toy', 14, 0, 1, 2]], nest: [['junk.pool_toy', 16, 0, 2, 4]],
+  }),
+  spawns: [
+    { entity: 'entity.shop_assistant', weight: 5, minDepth: 1, max: 4, when: 'always' }, { entity: 'entity.faceling', weight: 1.2, minDepth: 2, max: 1, when: 'always' }, { entity: 'entity.deathmoth_male', weight: 1.2, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.smiler', weight: 1, minDepth: 5, max: 1, when: 'dark' },
+  ],
+  unlock: { key: 'item.key.level_333', docs: 2, hint: 'A till key on a yellow coil. They turn up on Levels 0, 1 and 4, in the pockets of people who only went in for one thing.' },
+  killEvent: { id: 'kill.level_333', text: 'The tannoy thanks you for your custom and announces that the shop is now closing. On every shelf, very quietly, they turn round.' },
+  radio: 'clear', megCache: 0.35, outpost: 0.5, scarcity: 0.1,
+  canonNote: 'Not canon. An invention of THRESHOLD: a supermarket whose buyer made one decision and stood by it.',
+  wikiUrl: WIKI,
+};
