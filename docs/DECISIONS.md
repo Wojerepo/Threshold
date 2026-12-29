@@ -14,3 +14,7 @@
 12. **"Short reservations"** means an item being picked up is held for that player, and an opened container belongs to one person at a time.
 13. **Unlocks count fully documented subjects**, plus a key and research points.
 14. **The clock only runs while the base is open.** Food does not rot while nobody is playing.
+15. **The threshold wall is the origin of the base.** Its room has a fixed depth measured from that wall, so the base can grow in any other direction without anything already built moving. Schema 5 shifts older saves by one constant to match.
+16. **Dug ground becomes ordinary inner walls.** Movement, light, sound and sight already understood those, so a bunker of any outline needed no special cases.
+17. **Everyone goes in with a respirator.** The head slot is issued if it is empty. Better masks trade weight, noise and comfort for protection.
+18. **Worn, not photoreal.** Real scans, graded together and pushed toward grime and age, with a camcorder grade on top. Readability in the dark wins over fine detail.

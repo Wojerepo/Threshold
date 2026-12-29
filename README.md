@@ -30,6 +30,8 @@ Then open http://localhost:2567. That one process serves the game, hosts lobbies
 4. Go back the way the compass points. Routes in and routes out are not the same. When the door's light races, it is about to seal for good.
 5. At home: stash your loot, develop footage at the **Archive**, sell junk at the **terminal**, keep the generator fuelled.
 
+6. Press B at home to build, or pick **Dig out** and face an outer wall to open up more room.
+
 Default keys: WASD, Shift sprint, Ctrl crouch, Tab inventory, E use, F haul or place, L light, C camera, R reload or rotate, G drop, I show ID, Q ping, T chat, V talk, J archive, B build, 1 to 6 hotbar. All rebindable.
 
 ## Playing together
