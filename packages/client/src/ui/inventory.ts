@@ -14,7 +14,7 @@ const away = (f: From) => /^(c|loot|worn):/.test(f);
 interface Drag { uid: string; from: From; s: ItemStack; rot: 0 | 1; gx: number; gy: number; count: number | undefined; ghost: HTMLElement; mark: HTMLElement; x: number; y: number }
 type Drop = { kind: 'cell'; ref: ContainerRef; grid: HTMLElement; x: number; y: number; ok: boolean; stack: boolean } | { kind: 'hands' | 'wear'; ok: boolean; why?: string } | { kind: 'hot'; slot: number; ok: boolean } | { kind: 'out'; ok: boolean } | null;
 
-const CATS: [string, ItemCategory[]][] = [
+export const CATS: [string, ItemCategory[]][] = [
   ['All', []], ['Food and water', ['food', 'water']], ['Medical', ['medical']], ['Weapons and ammo', ['weapon', 'ammo']], ['Gear and packs', ['gear', 'pack']], ['Tools and tech', ['tool', 'tech', 'power']],
   ['Building', ['component', 'cable', 'furniture', 'blueprint']], ['Research and keys', ['research', 'key']], ['Junk', ['junk']],
 ];
