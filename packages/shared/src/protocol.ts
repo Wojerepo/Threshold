@@ -55,7 +55,7 @@ export interface PlayerView {
   carryHelper: boolean;
   wear: string[];                      // worn item ids, respirator always present
   look: Look;
-  /** current upper-body action for animation, e.g. 'search' 'revive' 'drink' 'reload' 'use' */
+  /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
   act: string | null;
   hiding: boolean;
   moving: 0 | 1 | 2;                   // still / walk / sprint

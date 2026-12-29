@@ -18,7 +18,7 @@ const SEALING_AT = 90;                   // seconds before the seal when the thr
 const REENTRY_GRACE = 60;
 let uidN = 0;
 /** Animation key for a timed action, from its label. */
-const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
+const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
 
 export class World {
   save: SaveGame; time: number; rng: Rng;

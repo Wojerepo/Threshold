@@ -1,6 +1,6 @@
 /** Shaders. One forward uber-shader lights everything in the coordinate space of the room being drawn. */
 import * as THREE from 'three';
-import { MAT0, MAX_MATS } from './pbr.ts';
+import { MAT0 } from './pbr.ts';
 
 export const MAX_L = 12, MAX_D = 8, MAX_S = 4, MAX_LV = 17, MAX_BONES = 28;
 const v4s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4());
@@ -9,22 +9,20 @@ const uni = <V>(value: V) => ({ value });
 /** Shared uniform objects: set once per room pass, referenced by every material. */
 export const U = {
   uTex: uni<THREE.Texture | null>(null), uTime: uni(0), uTick: uni(0),
-  uPA: uni<THREE.Texture | null>(null), uPB: uni<THREE.Texture | null>(null), uMT: uni(v4s(MAX_MATS)), uMA: uni(v4s(MAX_MATS)),
+  uPA: uni<THREE.Texture | null>(null), uPB: uni<THREE.Texture | null>(null), uMT: uni<THREE.Texture | null>(null),
   uAtlas: uni<THREE.Texture | null>(null), uBounce: uni<THREE.Texture | null>(null),
   uGrid: uni(new THREE.Vector4(10, 10, 1, 1)),      // w, d, rows, grid height
   uRoom: uni(new THREE.Vector4(10, 3, 10, 0)),      // w, h, d, outdoor
   uAmb: uni(new THREE.Vector3(0.2, 0.2, 0.2)), uPower: uni(1),
-  uNL: uni(0), uLP: uni(v4s(MAX_L)), uLC: uni(v4s(MAX_L)), uLA: uni(v4s(MAX_L)),   // xyz range | rgb row | half extents, kind, shadow layer
+  uNL: uni(0), uLP: uni(v4s(MAX_L)), uLC: uni(v4s(MAX_L)), uLA: uni(v4s(MAX_L)),   // xyz range | rgb row | half extents, kind
   uND: uni(0), uDP: uni(v4s(MAX_D)), uDC: uni(v4s(MAX_D)),
   uNS: uni(0), uSP: uni(v4s(MAX_S)), uSD: uni(v4s(MAX_S)), uSC: uni(v4s(MAX_S)),
   uLv: uni(new Float32Array(MAX_LV)),
   uVR: uni<THREE.Texture | null>(null), uVG: uni<THREE.Texture | null>(null), uVB: uni<THREE.Texture | null>(null), uVN: uni(new THREE.Vector4(1, 1, 1, 0)), // probe counts, w = ready
-  uSh: uni<THREE.Texture | null>(null), uShK: uni(0),                                 // baked fixture shadows (variance), 0 = not ready
-  uDynS: uni<THREE.Texture | null>(null), uDynL: uni(-1),                             // moving things in the strongest fixture's light
+  uDynS: uni<THREE.Texture | null>(null), uDynL: uni(-1),                             // shadow map of the strongest fixture, and which light that is
   uSpot: uni<THREE.Texture | null>(null), uSpotM: uni(new THREE.Matrix4()), uSpotK: uni(0),
   uProbe: uni<THREE.Texture | null>(null), uProbeP: uni(new THREE.Vector4(0, 1.5, 0, 0)), // centre, w = strength
-  uWear: uni(new THREE.Vector4(0, 0, 0, 0)),        // dampness, dust, decay, seed
-  uUnder: uni(new THREE.Vector4(-1, 0, 0, 0)),      // wall: layer under the finish, amount; floor: same
+  uWear: uni(new THREE.Vector4(0, 0.4, 0.4, 0)),    // dampness, dust (negative: gridded ceiling tiles), decay, seed
   uFog: uni(new THREE.Vector4(0.1, 0.1, 0.1, 0.05)),
   uWater: uni(new THREE.Vector4(-99, 0, 0, 0)),     // surface height (or -99), dark, currentX, currentZ
   uWDepth: uni(0),
@@ -49,17 +47,14 @@ float caus(vec2 p,float t){ vec2 i=p; float c=1.; for(int n=0;n<4;n++){ float s=
 `;
 /** Shadow and light evaluation shared by surfaces and the haze pass. */
 export const SHADOW = /* glsl */`
-uniform sampler2DArray uSh; uniform sampler2D uDynS; uniform sampler2DShadow uSpot; uniform mat4 uSpotM; uniform float uShK, uDynL, uSpotK;
+uniform sampler2DShadow uDynS, uSpot; uniform mat4 uSpotM; uniform float uDynL, uSpotK;
 float win(float d2,float r){ float x=d2/(r*r); x=max(1.-x*x,0.); return x*x; }
-float vsm(vec2 m, float d){ if(d<=m.x) return 1.; float v=max(m.y-m.x*m.x,2.5e-5), q=d-m.x; float p=v/(v+q*q); return smoothstep(.22,1.,p); }
-/** Fixture i seen from P: a wide downward shadow map, flat occluder atlas where it cannot see. */
+const vec2 PD[6]=vec2[6](vec2(.0,.0),vec2(.8,.3),vec2(-.4,.8),vec2(-.7,-.5),vec2(.3,-.9),vec2(.1,.5));
+/** Fixture i seen from P: soft occluder atlas for all of them, a real wide-angle shadow map for the strongest. */
 float fixSh(int i, vec3 P, vec2 sp, float hy, bool top){
-  vec3 q=P-uLP[i].xyz; float r=uLP[i].w; float s;
-  float dn=-q.y; vec2 uv=q.xz/max(dn,.001)/3.7*.5+.5; float in_=dn>.08?smoothstep(.0,.05,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))):0.;
-  if(uShK<.5||in_<1.||uLA[i].w<0.){ vec2 a=atl(uLC[i].w,sp); s=top?1.:mix(a.x,a.y,hy); } else s=1.;
-  if(uShK>.5&&uLA[i].w>=0.&&in_>0.) s=mix(s,vsm(texture(uSh,vec3(uv,uLA[i].w)).rg,(dn-.012)/r),in_);
+  vec2 a=atl(uLC[i].w,sp); float s=top?1.:mix(a.x,a.y,hy);
 #if QUAL>0
-  if(uDynL>=0.&&int(uDynL+.5)==i&&in_>0.) s*=mix(1.,vsm(texture(uDynS,uv).rg,(dn-.02)/r),in_);
+  if(int(uDynL+.5)==i&&uDynL>=0.){ vec3 q=P-uLP[i].xyz; float dn=-q.y; if(dn>.08){ vec2 uv=q.xz/dn/3.7; uv=vec2(uv.x,-uv.y)*.5+.5; float in_=smoothstep(.0,.05,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))); if(in_>0.){ float z=(20.*(dn-.05))/(dn*19.95)-.0006*dn; float an=h21(gl_FragCoord.xy)*6.283,ca=cos(an),sa=sin(an),t=0.; float rd=.0045+.004*uLA[i].x; for(int k=0;k<6;k++){ vec2 o=PD[k]; o=vec2(o.x*ca-o.y*sa,o.x*sa+o.y*ca)*rd; t+=texture(uDynS,vec3(uv+o,z)); } s=mix(s,t/6.,in_); } } }
 #endif
   return s; }
 float spotCone(float c0,float w){ float a=acos(clamp(c0,-1.,1.))/w; return a>1.6?0.:smoothstep(1.,.5,a)*.8+smoothstep(.4,0.,a)*1.0+smoothstep(.99,.9,a)*smoothstep(.8,.9,a)*.1+smoothstep(1.6,.9,a)*.05; }
@@ -173,11 +168,11 @@ void main(){
 
 const UBER_F = /* glsl */`
 in vec3 vP, vN; in vec2 vUv; in vec4 vC; flat in vec3 vM; in vec3 vO; out vec4 oC;
-uniform sampler2DArray uTex; uniform vec4 uClip, uWear, uUnder;
+uniform sampler2DArray uTex; uniform vec4 uClip, uWear;
 #ifdef TEXSET
 uniform sampler2D uMap,uNrm,uOrm; uniform vec4 uFac; uniform vec3 uCol; uniform vec3 uEmi; uniform float uHasN; uniform sampler2D uEmap;
 #else
-uniform sampler2DArray uPA,uPB; uniform vec4 uMT[${MAX_MATS}], uMA[${MAX_MATS}];
+uniform sampler2DArray uPA,uPB; uniform sampler2D uMT;
 #endif
 #if defined(CHAR)||defined(SKIN)
 uniform vec4 uGl; uniform vec4 uRim; uniform vec3 uTint;
@@ -188,8 +183,8 @@ vec3 perturb(vec3 N, vec2 uv, vec3 t){ vec3 q0=dFdx(vP),q1=dFdy(vP); vec2 a=dFdx
 #ifndef TEXSET
 /** One scanned surface at a metre-space uv. Irregular surfaces blend two offset copies so the tile never reads. */
 void scan(int id, vec2 uv, vec3 tint, out vec3 alb, out vec3 tn, out vec3 orm){
-  vec4 T=uMT[id], A=uMA[id]; vec4 a,b;
-  if(T.x<0.){ vec4 t=texture(uTex,vec3(uv/T.y,-T.x-1.)); alb=sq(t.rgb)*tint; tn=vec3(0.,0.,1.); orm=vec3(1.,A.x*(.8+.3*t.a),A.y); return; }
+  vec4 T=texelFetch(uMT,ivec2(id,0),0), A=texelFetch(uMT,ivec2(id,1),0); vec4 a,b;
+  if(T.x<0.){ vec4 t=texture(uTex,vec3(uv/T.y,-T.x-1.)); alb=sq(t.rgb)*tint; tn=vec3(0.,0.,1.); orm=vec3(1.,A.y*(.8+.3*t.a),A.z); return; }
   vec2 q=uv/T.y; float s=T.x;
   if(T.z>.5){ float k=texture(uTex,vec3(q*.137,34.)).r*8.; float i=floor(k),f=fract(k); vec2 oa=sin(vec2(3.,7.)*i), ob=sin(vec2(3.,7.)*(i+1.)); vec2 dx=dFdx(q),dy=dFdy(q); vec4 a0=textureGrad(uPA,vec3(q+oa,s),dx,dy),a1=textureGrad(uPA,vec3(q+ob,s),dx,dy); float w=smoothstep(.2,.8,f-.25*dot(a0.rgb-a1.rgb,vec3(1.)));
     a=mix(a0,a1,w); b=mix(textureGrad(uPB,vec3(q+oa,s),dx,dy),textureGrad(uPB,vec3(q+ob,s),dx,dy),w); }
@@ -198,7 +193,7 @@ void scan(int id, vec2 uv, vec3 tint, out vec3 alb, out vec3 tn, out vec3 orm){
 #if QUAL>1
   float dist=distance(vP,cameraPosition); if(dist<3.5){ vec2 m=texture(uPB,vec3(q*5.3+.37,s)).xy*2.-1.; tn.xy+=m*.45*smoothstep(3.5,1.,dist); }
 #endif
-  vec3 base=sq(a.rgb); float tl=max(L3(tint),.02); alb=A.w>.5?base*tint*1.25:base*mix(vec3(1.),clamp(tint/tl,0.,2.),T.w)*mix(1.,clamp(tl/.32,.45,1.5),T.w*.7); orm=vec3(a.a,b.z,b.w);
+  vec3 base=sq(a.rgb); alb=mix(base,min(tint*base/A.x,vec3(.92)),T.w); orm=vec3(a.a,b.z,b.w);
 }
 #endif
 void main(){
@@ -227,11 +222,12 @@ void main(){
 #ifndef CHAR
     vec2 wq=an>.6?vP.xz:vec2(vP.x+vP.z*1.03,vP.y); vec3 g1=texture(uTex,vec3(wq*.11+uWear.w,34.)).rgb,g2=texture(uTex,vec3(wq*.031+uWear.w*3.1,34.)).rgb,g3=texture(uTex,vec3(wq*.43+.17,34.)).rgb;
     vec2 wd0=uRoom.xz*.5-abs(vP.xz);
-    if(shell){ // finish failing over what is underneath
-      bool wall=an<.5; float uL=wall?uUnder.x:uUnder.z, uA=wall?uUnder.y:uUnder.w;
-      if(uL>=0.&&uA>0.){ float low=wall?smoothstep(.9,.0,vP.y)*.16+smoothstep(.5,0.,uRoom.y-vP.y)*.12:smoothstep(.8,0.,min(wd0.x,wd0.y))*.1; float m=g2.r*.55+g1.g*.3+g3.r*.15+low+uA*.42-(1.-ao)*.05; float k=smoothstep(.785,.80,m), lip=smoothstep(.755,.785,m)*(1.-k);
-        if(k>0.){ vec3 a2,t2,o2; scan(int(uL+.5)-${MAT0},uv,vec3(.42),a2,t2,o2); a2*=.55+.45*smoothstep(.80,.84,m); alb=mix(alb,a2,k); tn=mix(tn,t2,k); rough=mix(rough,o2.y,k); metal=mix(metal,o2.z,k); ao=mix(ao,o2.x,k); }
-        alb*=1.-.35*lip; tn.xy+=lip*vec2(.0,.55); }
+    if(shell){ // the same finish in better and worse repair, blended across the surface; ceiling tiles fail one at a time
+      float w1=texelFetch(uMT,ivec2(id+1,1),0).w, w2=texelFetch(uMT,ivec2(id+2,1),0).w; float m=g2.r*.55+g1.g*.3+g3.r*.15+(uWear.z-.5)*.5;
+      if(G.y<-.5&&uWear.y<0.){ vec2 c=floor(vUv/.6); float q=h21(c+uWear.w*7.); m=q>.93?1.:q>.93-uWear.z*.35?.66:0.; } else if(an<.5) m+=smoothstep(.8,0.,vP.y)*.07+smoothstep(.6,0.,uRoom.y-vP.y)*.08; else m+=smoothstep(.9,0.,min(wd0.x,wd0.y))*.08;
+      float k1=w1*smoothstep(.50,.62,m), k2=w2*smoothstep(.715,.74,m+(orm.x-.8)*.05);
+      if(k1>0.&&k2<1.){ vec3 a2,t2,o2; scan(id+1,uv,tint,a2,t2,o2); alb=mix(alb,a2,k1); tn=mix(tn,t2,k1); rough=mix(rough,o2.y,k1); metal=mix(metal,o2.z,k1); ao=mix(ao,o2.x,k1); }
+      if(k2>0.){ vec3 a2,t2,o2; scan(id+2,uv,tint,a2,t2,o2); alb=mix(alb,a2,k2); tn=mix(tn,t2,k2); rough=mix(rough,o2.y,k2); metal=mix(metal,o2.z,k2); ao=mix(ao,o2.x,k2); }
     }
     N=perturb(N,uv,tn);
     // use and age: broad stains, rising and falling damp, scuffs, dust
@@ -242,10 +238,10 @@ void main(){
     float wet=clamp(damp*dirt,0.,1.); rough=mix(rough,rough*(G.y>.5?.28:.72),wet); if(G.y>.5&&wet>.55){ float pud=smoothstep(.6,.85,wet); N=normalize(mix(N,G,pud)); rough=mix(rough,.05,pud); }
     // worn edges: chamfer strips interpolate to short normals
     edge=smoothstep(.012,.05,1.-nlen); if(edge>0.){ float w=edge*smoothstep(.35,.7,g3.r*.7+g1.b*.4); alb=mix(alb,metal>.3?vec3(.36,.34,.32):alb*1.5+.03,w*.65); rough=mix(rough,metal>.3?.38:rough,w); }
-    if(G.y>.75&&vP.y>.2){ float du=(.25+.5*g3.g)*uWear.y; alb=mix(alb,vec3(.30,.275,.235),du*.55); rough=mix(rough,.95,du); metal*=1.-du; }
-    rough=clamp(rough+(g3.b-.5)*.12,.04,1.);
+    if(G.y>.75&&vP.y>.2){ float du=(.25+.5*g3.g)*abs(uWear.y); alb=mix(alb,vec3(.30,.275,.235),du*.55); rough=mix(rough,.95,du); metal*=1.-du; }
+    if(!shell) rough*=mix(1.25,.42,vM.y/.45); rough=clamp(rough+(g3.b-.5)*.12,.04,1.);
 #else
-    N=perturb(N,uv,tn);
+    N=perturb(N,uv,tn); rough=clamp(rough*mix(1.2,.42,vM.y/.45),.05,1.);
 #endif
   } else { // procedural stand-ins
     vec4 tx=texture(uTex,vec3(uv,float(ly)));
@@ -328,7 +324,7 @@ void main(){ vec2 p=vP.xz-uWater.zw*uTime; float t=uTime, dk=uWater.y; vec3 V=ca
   vec2 e=vec2(.06,0.); float ff=1./(1.+dist*.12);
   #define H(q) (vn((q)*1.6+vec2(t*.35,t*.21))*.6+vn((q)*3.7-vec2(t*.4,-t*.3))*.3+vn((q)*9.+t*.8)*.1)
   float h=H(p); vec2 g=vec2(H(p+e.xy)-h,H(p+e.yx)-h)/e.x*mix(.13,.15,dk)*ff; vec3 N=normalize(vec3(-g.x,1.,-g.y)); bool under=cameraPosition.y<vP.y; if(under) N=-N;
-  float nv=max(dot(N,V),0.), F=.025+.975*pow(1.-nv,5.); vec3 dif,spc; lit(vP+vec3(0.,.7,0.),vec3(0.,1.,0.),V,.2,.1,dif,spc); vec3 a=ambient(vP,vec3(0.,1.,0.)); vec3 li=a+dif*.5;
+  float nv=max(dot(N,V),0.), F=.025+.975*pow(1.-nv,5.); vec3 dif,spc; lit(vP+vec3(0.,.7,0.),vec3(0.,1.,0.),V,vec3(.04),.5,.1,dif,spc); vec3 a=ambient(vP,vec3(0.,1.,0.)); vec3 li=a+dif*.5;
   // analytic mirror: which wall/ceiling does the reflected ray reach, and how bright is it there
   vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; vec3 hf=vec3(uRoom.x*.5,uRoom.y,uRoom.z*.5); float tx=(sign(R.x)*hf.x-vP.x)/(R.x+1e-5*sign(R.x)), tz=(sign(R.z)*hf.z-vP.z)/(R.z+1e-5*sign(R.z)), ty=(hf.y-vP.y)/R.y; float tm=min(min(abs(tx),abs(tz)),ty); vec3 Q=vP+R*tm;
   vec3 rf=texture(uBounce,Q.xz/uGrid.xy+.5).rgb*uPower*.55+uAmb*.6; if(uRoom.w>.5) rf=uFog.rgb*1.2;
@@ -370,15 +366,17 @@ const SKY_V = /* glsl */`out vec3 vP; void main(){ vP=position; vec4 p=projectio
 const mk = (v: string, f: string, extra: Record<string, { value: unknown }> = {}, o: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...U, ...extra }, ...o });
 
+/** Uniforms of a textured (GLB) material. */
+export interface TexUniforms { uMap: { value: THREE.Texture | null }; uNrm: { value: THREE.Texture | null }; uOrm: { value: THREE.Texture | null }; uEmap: { value: THREE.Texture | null }; uFac: { value: THREE.Vector4 }; uCol: { value: THREE.Color }; uEmi: { value: THREE.Color }; uHasN: { value: number } }
+export interface SkinUniforms { uGl: { value: THREE.Vector4 }; uTint: { value: THREE.Color }; uRim: { value: THREE.Vector4 } }
+const px = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
 export interface CharUniforms { uBones: { value: Float32Array }; uGl: { value: THREE.Vector4 }; uTint: { value: THREE.Color }; uSwarm: { value: number }; uEmK: { value: number }; uDark: { value: number }; uRim: { value: THREE.Vector4 } }
 
 export class Materials {
-  all = new Set<THREE.ShaderMaterial>();
+  all = new Set<THREE.ShaderMaterial>(); private uberF = UBER_F; private defs: Record<string, number> = { QUAL: 1 };
   solid: THREE.ShaderMaterial; cut: THREE.ShaderMaterial; sprite: THREE.ShaderMaterial; water: THREE.ShaderMaterial; sky: THREE.ShaderMaterial;
   mask: THREE.ShaderMaterial; clearDepth: THREE.ShaderMaterial; ghost: THREE.ShaderMaterial;
-  private uberF: string;
   constructor() {
-    this.uberF = UBER_F.replace('(.4+.6*uTintAmt())', '(.12+.5*dot(amb+dif*.3,vec3(.33)))');
     this.solid = this.reg(mk(UBER_V, this.uberF));
     this.cut = this.reg(mk(UBER_V, this.uberF, {}, { defines: { CUT: 1 }, side: THREE.DoubleSide }));
     this.sprite = this.reg(mk(SPR_V, SPR_F, {}, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide }));
@@ -389,7 +387,7 @@ export class Materials {
     this.mask = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(0.); }', colorWrite: false, depthWrite: false, side: THREE.BackSide, stencilWrite: true, stencilZPass: THREE.ReplaceStencilOp });
     this.clearDepth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(0.); }', colorWrite: false, depthWrite: true, depthFunc: THREE.AlwaysDepth, stencilWrite: true, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 0 });
   }
-  private reg(m: THREE.ShaderMaterial) { m.stencilWrite = false; m.stencilWriteMask = 0; this.all.add(m); return m; }
+  private reg(m: THREE.ShaderMaterial) { m.stencilWrite = false; m.stencilWriteMask = 0; Object.assign(m.defines ??= {}, this.defs ?? { QUAL: 1 }); this.all.add(m); return m; }
   fill(mode: number, col = 0xffffff): THREE.ShaderMaterial {
     const c = new THREE.Color(col), tr = mode === 2;
     return this.reg(mk(FILL_V, FILL_F, { uMode: uni(mode), uFade: uni(1), uCol: uni(new THREE.Vector3(c.r, c.g, c.b)) }, { side: THREE.DoubleSide, ...(tr ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }));
@@ -401,6 +399,17 @@ export class Materials {
     const e = u as unknown as Record<string, { value: unknown }>;
     return { u, solid: this.reg(mk(UBER_V, this.uberF, e, { defines: { CHAR: 1, CLIP: 1 } })), cut: this.reg(mk(UBER_V, this.uberF, e, { defines: { CHAR: 1, CLIP: 1, CUT: 1 }, side: THREE.DoubleSide })) };
   }
+  private white = px(255, 255, 255); private flatN = px(128, 128, 255);  private texd = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
+  /** Our lighting on a glTF material's own maps. Cached per source material unless it carries per-figure uniforms. */
+  textured(src: THREE.MeshStandardMaterial, o: { skin?: SkinUniforms; decal?: boolean } = {}): THREE.ShaderMaterial {
+    if (!o.skin) { const c = this.texd.get(src); if (c) return c; } const cut = src.alphaTest > 0 || (src.transparent && !o.decal), c = src.color ?? new THREE.Color(1, 1, 1), e = src.emissive ?? new THREE.Color(0, 0, 0), k = src.emissiveIntensity ?? 1;
+    for (const t of [src.map, src.normalMap, src.roughnessMap, src.emissiveMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; } // the shader linearises by itself, like every other surface here
+    const u: TexUniforms = { uMap: uni(src.map ?? this.white), uNrm: uni(src.normalMap ?? this.flatN), uOrm: uni(src.roughnessMap ?? src.metalnessMap ?? this.white), uEmap: uni(src.emissiveMap ?? this.white), uFac: uni(new THREE.Vector4(src.roughness ?? 0.8, src.metalness ?? 0, src.aoMap || src.roughnessMap ? 1 : 0, src.opacity ?? 1)), uCol: uni(c.clone()), uEmi: uni(new THREE.Color(e.r * k, e.g * k, e.b * k)), uHasN: uni(src.normalMap ? 1 : 0) };
+    const m = this.reg(mk(UBER_V, this.uberF, { ...u, ...(o.skin ?? {}) } as unknown as Record<string, { value: unknown }>, { defines: { TEXSET: 1, ...(o.skin ? { SKIN: 1, CLIP: 1 } : {}), ...(cut ? { CUT: 1 } : {}), ...(o.decal ? { DECAL: 1 } : {}) }, side: cut || src.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide, ...(o.decal ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }));
+    if (!o.skin) this.texd.set(src, m); return m;
+  }
+  /** Shader features that depend on quality and on what has been loaded. */
+  features(d: Record<string, number>) { if (JSON.stringify(d) === JSON.stringify(this.defs)) return; const old = this.defs; this.defs = d; for (const m of this.all) { for (const k in old) delete m.defines[k]; Object.assign(m.defines, d); m.needsUpdate = true; } }
   drop(m: THREE.ShaderMaterial) { this.all.delete(m); m.dispose(); }
   /** Restrict all scene materials to a portal region (mask 0 disables the test). */
   stencil(ref: number, mask: number) {

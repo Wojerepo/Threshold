@@ -1,0 +1,56 @@
+{
+ "entity.hound": {
+  "file": "hound.glb",
+  "forward": "+z",
+  "clips": {
+   "idle": {
+    "loop": true,
+    "sec": 4.2
+   },
+   "move": {
+    "loop": true,
+    "sec": 0.97,
+    "speed": 1.39
+   },
+   "hunt": {
+    "loop": true,
+    "sec": 0.47,
+    "speed": 5.36
+   },
+   "attack": {
+    "loop": false,
+    "sec": 0.93,
+    "hit": 0.46
+   },
+   "stunned": {
+    "loop": true,
+    "sec": 1.6
+   },
+   "die": {
+    "loop": false,
+    "sec": 1.5
+   },
+   "stare": {
+    "loop": true,
+    "sec": 3.2
+   }
+  },
+  "height": 1.0,
+  "eyes": [
+   [
+    -0.033,
+    0.79,
+    0.764
+   ],
+   [
+    0.033,
+    0.79,
+    0.764
+   ]
+  ],
+  "eyeJoint": "head",
+  "states": {
+   "watched": "stare"
+  }
+ }
+}

@@ -3,7 +3,8 @@ import type { Container, ContainerRef, ItemCategory, ItemDef, ItemStack } from '
 import { WEIGHT_CAP, WEIGHT_COMFORT, canPlace, canStack, clamp, findSpot, sizeOf, weightOf } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, cls, h, show, sty, txt } from './dom.ts';
-import { glyph, itemIcon } from './icons.ts';
+import { itemArt } from './art.ts';
+import { glyph } from './icons.ts';
 import { RARITY_LABEL, carried, containerOf, defs, freshInfo, inHub, itemName, keyLabel, kg, stashOf, wear, type Ctx } from './lib.ts';
 
 type From = ContainerRef | 'hands';
@@ -116,10 +117,10 @@ export class InventoryPanel {
   }
   private build(view: GameView, ref: ContainerRef | null, rc: Container | null) {
     const inv = view.inv!, self = view.self, sc = this.rightBody.scrollTop;
-    const wornSlot = (kind: 'rig' | 'backpack', id: string | null) => h('div', { class: 'eq', 'data-slot': kind }, id ? itemIcon(id, defs(id)) : glyph(kind, 'ico ghost'), h('span', null, h('small', null, kind === 'rig' ? 'Rig' : 'Backpack'), id ? itemName(id) : 'None worn'));
+    const wornSlot = (kind: 'rig' | 'backpack', id: string | null) => h('div', { class: 'eq', 'data-slot': kind }, id ? itemArt(id, defs(id)) : glyph(kind, 'ico ghost'), h('span', null, h('small', null, kind === 'rig' ? 'Rig' : 'Backpack'), id ? itemName(id) : 'None worn'));
     const hands = self.hands ? this.tile(self.hands, 'hands', true) : null;
     clear(this.left,
-      h('h3', null, 'Hands'), h('div', { class: 'eq eq-hands', 'data-slot': 'hands' }, self.carrying ? h('span', { class: 'eq-c' }, itemIcon(self.carrying.itemId, defs(self.carrying.itemId)), ` Carrying ${itemName(self.carrying.itemId)}`) : hands ?? h('span', { class: 'mut' }, 'Empty. Drag an item here to hold it')),
+      h('h3', null, 'Hands'), h('div', { class: 'eq eq-hands', 'data-slot': 'hands' }, self.carrying ? h('span', { class: 'eq-c' }, itemArt(self.carrying.itemId, defs(self.carrying.itemId)), ` Carrying ${itemName(self.carrying.itemId)}`) : hands ?? h('span', { class: 'mut' }, 'Empty. Drag an item here to hold it')),
       wornSlot('rig', inv.rigItem), wornSlot('backpack', inv.packItem),
       this.section('Pockets', 'pockets', inv.pockets), this.section('Secure container', 'secure', inv.secure, 'Kept when you die'));
     clear(this.mid, inv.rig ? this.section('Rig', 'rig', inv.rig) : null, inv.backpack ? this.section('Backpack', 'backpack', inv.backpack) : null,
@@ -133,7 +134,7 @@ export class InventoryPanel {
     }
     clear(this.hot, inv.hotbar.concat(Array(Math.max(0, 6 - inv.hotbar.length)).fill(null)).slice(0, 6).map((uid, i) => {
       const it = uid ? carried(view).find(c => c.s.uid === uid)?.s : undefined;
-      return h('button', { type: 'button', class: 'hs', 'data-hot': i, title: it ? `${itemName(it.itemId)}. Click to clear` : 'Drag an item here', onclick: () => { if (it) this.ctx.send({ t: 'hotbar', slot: i, uid: null }); } }, h('span', { class: 'hs-k' }, keyLabel(this.ctx.settings.keys[`slot${i + 1}`])), it ? itemIcon(it.itemId, defs(it.itemId)) : null);
+      return h('button', { type: 'button', class: 'hs', 'data-hot': i, title: it ? `${itemName(it.itemId)}. Click to clear` : 'Drag an item here', onclick: () => { if (it) this.ctx.send({ t: 'hotbar', slot: i, uid: null }); } }, h('span', { class: 'hs-k' }, keyLabel(this.ctx.settings.keys[`slot${i + 1}`])), it ? itemArt(it.itemId, defs(it.itemId)) : null);
     }));
     clear(this.el.lastElementChild!, ...([['Shift-click', 'quick move'], ['Alt-drag', 'half stack'], [keyLabel(this.ctx.settings.keys['rotate']), 'rotate'], ['Right-click', 'options'], ['Drag outside', 'drop']] as const).map(([k, t]) => h('span', null, h('kbd', null, k), ` ${t}`)));
     this.filter();
@@ -155,7 +156,7 @@ export class InventoryPanel {
     const big = Math.min(sz.w, sz.h), ch = Math.floor((sz.w * C - 6) / (C * 0.135));
     return h('button', { type: 'button', class: `tile cat-${d?.category ?? 'legacy'}${free ? ' free' : ''}`, style: pos, 'data-uid': s.uid, 'data-from': from, 'aria-label': `${itemName(s.itemId)}${s.count > 1 ? `, ${s.count}` : ''}` },
       f ? h('i', { class: `fresh t-${f.tone}`, style: `--f:${f.f.toFixed(2)}` }) : null,
-      h('span', { class: 'tile-i', style: `width:${Math.round(C * (big > 1 ? 1.25 : 0.58))}px` }, itemIcon(s.itemId, d)),
+      h('span', { class: 'tile-i', style: `width:${Math.round(C * (big > 1 ? 1.25 : 0.58))}px` }, itemArt(s.itemId, d)),
       h('span', { class: 'tile-n' }, d ? abbreviate(d.name, ch) : 'Legacy'),
       s.count > 1 ? h('span', { class: 'tile-c' }, s.count) : s.ammo !== undefined ? h('span', { class: 'tile-c' }, `${s.ammo}/${d?.weapon?.mag ?? '?'}`) : null,
       w ? h('i', { class: `dur${w.f < 0.2 ? ' low' : ''}`, style: `--f:${clamp(w.f).toFixed(2)}` }) : null, s.shots?.length ? h('span', { class: 'tile-s' }, glyph('eye')) : null);
@@ -204,7 +205,7 @@ export class InventoryPanel {
   }
   private drawGhost() {
     const g = this.drag!, sz = sizeOf(defs(g.s.itemId), g.rot);
-    clear(g.ghost, itemIcon(g.s.itemId, defs(g.s.itemId)), (g.count ?? g.s.count) > 1 ? h('span', { class: 'tile-c' }, g.count ?? g.s.count) : null, h('span', { class: 'ghost-t' }));
+    clear(g.ghost, itemArt(g.s.itemId, defs(g.s.itemId)), (g.count ?? g.s.count) > 1 ? h('span', { class: 'tile-c' }, g.count ?? g.s.count) : null, h('span', { class: 'ghost-t' }));
     g.ghost.style.width = `${sz.w * this.cell}px`; g.ghost.style.height = `${sz.h * this.cell}px`;
   }
   rotate(): boolean {

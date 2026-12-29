@@ -1,9 +1,36 @@
 {
+ "asphalt": [
+  "acg:Asphalt025B"
+ ],
+ "brick": [
+  "ph:red_brick"
+ ],
+ "cardboard": [
+  "acg:Cardboard004"
+ ],
  "carpet": [
   "acg:Carpet016"
  ],
  "carpet_damp": [
   "acg:Carpet016"
+ ],
+ "carpet_office": [
+  "acg:Carpet012"
+ ],
+ "concrete_floor": [
+  "acg:Concrete036"
+ ],
+ "concrete_floor_stained": [
+  "ph:garage_floor"
+ ],
+ "concrete_wall": [
+  "acg:Concrete042A"
+ ],
+ "concrete_wall_stained": [
+  "ph:concrete_wall_007"
+ ],
+ "diamond_plate": [
+  "acg:DiamondPlate006C"
  ],
  "droptile": [
   "acg:Plaster001"
@@ -20,6 +47,67 @@
  "hotel_damask": [
   "acg:Wallpaper001A"
  ],
+ "leather_worn": [
+  "acg:Leather014"
+ ],
+ "metal_corrugated_rust": [
+  "acg:CorrugatedSteel007B"
+ ],
+ "metal_grate": [
+  "acg:MetalWalkway009"
+ ],
+ "metal_painted": [
+  "acg:PaintedMetal010"
+ ],
+ "office_partition": [
+  "acg:Fabric066"
+ ],
+ "parquet": [
+  "acg:WoodFloor070"
+ ],
+ "plaster_ceiling": [
+  "acg:Plaster003"
+ ],
+ "plaster_painted": [
+  "acg:Plaster004"
+ ],
+ "plastic_aged": [
+  "acg:Plastic018B"
+ ],
+ "plywood": [
+  "ph:plywood"
+ ],
+ "pool_tile": [
+  "acg:Tiles133A"
+ ],
+ "pool_tile_dirty": [
+  "acg:Tiles133C"
+ ],
+ "rock_floor": [
+  "ph:rock_ground_02"
+ ],
+ "rock_wall": [
+  "acg:Rock030"
+ ],
+ "rubber": [
+  "acg:Rubber004"
+ ],
+ "siding": [
+  "acg:WoodSiding009",
+  "ph:weathered_planks"
+ ],
+ "snow": [
+  "ph:snow_02"
+ ],
+ "steel_worn": [
+  "acg:Metal046B"
+ ],
+ "tarp": [
+  "acg:Fabric049"
+ ],
+ "upholstery": [
+  "acg:Fabric045"
+ ],
  "wallpaper": [
   "acg:Wallpaper001A"
  ],
@@ -29,5 +117,8 @@
  ],
  "wallpaper_stained": [
   "acg:Wallpaper001B"
+ ],
+ "wood_panel": [
+  "ph:wooden_panels"
  ]
 }

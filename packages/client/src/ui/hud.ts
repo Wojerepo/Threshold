@@ -3,7 +3,8 @@ import type { DoorInst, GameEvent, ItemStack, PropInst, RoomInst, Settings, Targ
 import { OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
 import { attr, clear, cls, h, show, sty, svg, txt } from './dom.ts';
-import { glyph, itemIcon } from './icons.ts';
+import { itemArt } from './art.ts';
+import { glyph } from './icons.ts';
 import { carried, defs, flickers, have, hueColor, inHub, itemName, keyLabel, noise, wear, type Ctx } from './lib.ts';
 
 const PROP_NAMES: Record<string, string> = { fix_selector: 'threshold console', fix_terminal: 'requisition terminal', fix_stash: 'stash', fix_archive: 'archive', battery_bank: 'battery bank', meg_crate: 'M.E.G. crate', meg_table: 'M.E.G. table', tv: 'television', medkit_wall: 'wall medkit', backpack_abandoned: 'abandoned backpack', corpse: 'body', pool_bin: 'pool bin' };
@@ -268,7 +269,7 @@ export class Hud {
     this.slots.forEach((sl, i) => {
       const uid = hot[i], st = uid ? items.find(x => x.s.uid === uid)?.s : undefined, w = st ? wear(st) : null;
       const sig = st ? `${st.itemId}` : '';
-      if (sl.sig !== sig) { sl.sig = sig; clear(sl.icon, st ? itemIcon(st.itemId, defs(st.itemId)) : null); }
+      if (sl.sig !== sig) { sl.sig = sig; clear(sl.icon, st ? itemArt(st.itemId, defs(st.itemId)) : null); }
       txt(sl.count, st ? (st.ammo !== undefined ? String(st.ammo) : st.count > 1 ? `x${st.count}` : w && w.f < 0.2 ? 'low' : '') : '');
       cls(sl.el, 'on', !!uid && uid === self.hands?.uid); cls(sl.el, 'empty', !st);
       txt(sl.el.firstElementChild!, keyLabel(s.keys[`slot${i + 1}`]));

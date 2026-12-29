@@ -36,10 +36,10 @@ def _load():
         j = HUMAN.index(owner(b))
         for i, w in l: W[i, j] += w
     W /= np.maximum(W.sum(1, keepdims=True), 1e-6)
-    JV = [np.zeros(8, int)]*len(HUMAN)
+    JV = np.zeros((len(HUMAN), 8), int)
     for k, n in enumerate(HUMAN):
         if n == 'root': continue
-        base, sd = (n[:-2], '.'+n[-1].upper()) if n[-2:] in ('_l', '_r') else (n, ''); JV[k] = np.array(sk['joints'][B[HEADS[base]+sd]['head']])
+        base, sd = (n[:-2], '.'+n[-1].upper()) if n[-2:] in ('_l', '_r') else (n, ''); JV[k] = np.resize(sk['joints'][B[HEADS[base]+sd]['head']], 8)
     d = dict(V=np.array(V), T=np.array(T), F=np.array(F), U=np.array(U), G=np.array(G), W=W, JV=np.array(JV, int)); np.savez(c, **d); return d
 _D = None
 def _t(name):
@@ -64,11 +64,11 @@ class Body:
         s.j = np.array([V[i].mean(0) for i in d['JV']]); s.j[0] = 0
         s.R = {n: np.eye(3) for n in HUMAN}
     def ix(s, n): return s.names.index(n)
-    def repose(s, rots=None, length=None, thick=None, shift=None):
+    def repose(s, rots=None, length=None, thick=None, shift=None, glob=None):
         """Change the BIND pose. rots: bone -> matrix applied in world axes on top of the parent's. length/thick: bone -> scale along/across the bone. shift: bone -> metres"""
-        rots, length, thick, shift = rots or {}, length or {}, thick or {}, shift or {}; n = len(s.names); G = [None]*n; J = s.j.copy(); MM = np.zeros((n, 3, 4)); S = [None]*n
+        rots, length, thick, shift = rots or {}, length or {}, thick or {}, shift or {}; glob = glob or {}; n = len(s.names); G = [None]*n; J = s.j.copy(); MM = np.zeros((n, 3, 4)); S = [None]*n
         for i, b in enumerate(s.names):
-            p = s.par[i]; R = (np.eye(3) if p < 0 else G[p]) @ rots.get(b, np.eye(3)); G[i] = R
+            p = s.par[i]; R = (np.eye(3) if p < 0 else G[p]) @ rots.get(b, np.eye(3)); R = glob.get(b, R); G[i] = R
             kids = [c for c in range(n) if s.par[c] == i]
             tip = s.j[kids[0]] if kids else s.j[i]+(s.j[i]-s.j[p] if p >= 0 else np.array([0, 1, 0]))
             pref = [c for c in kids if s.names[c].split('_')[0] in ('spine', 'chest', 'neck', 'head', 'forearm', 'hand', 'shin', 'foot', 'toe', 'fingers1', 'upperarm')]

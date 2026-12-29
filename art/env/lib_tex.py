@@ -61,18 +61,24 @@ def nadd(n, h, s, k=1.):
     a, b = nslope(n); c, d = h2n(h, s); return slope2n(a * k + c, b * k + d)
 def nscale(n, k): a, b = nslope(n); return slope2n(a * k, b * k)
 def cavity(h, r=6): return np.clip(1 - np.maximum(blur(h, r) - h, 0) * 4, 0, 1)
-def stains(n, seed, amount=.35, scale=3, rings=3):
-    """Dried tide-mark water stains: returns (fill mask, dark ring mask)."""
-    v = noise(n, seed, 2.2, scale, 60); v = warp(v, (noise(n, seed + 1, 1.6, 6, 80) - .5) * n * .06, (noise(n, seed + 2, 1.6, 6, 80) - .5) * n * .06)
-    t = np.quantile(v, 1 - amount); fill = sm(t - .004, t + .05, v); ring = np.zeros_like(v)
-    for i in range(rings):
-        q = t + i * .045; ring = np.maximum(ring, np.exp(-((v - q) / .006) ** 2) * (1 - i * .28) + .5 * np.exp(-(np.maximum(v - q, 0) / .02) ** 2) * (v > q) * (1 - i * .3))
-    return fill, np.clip(ring, 0, 1)
+def stains(n, seed, amount=.35, scale=3, rings=2, run=0., centres=None):
+    """A few soft water blooms: (fill, tide line). Coverage is about amount/2, capped at 18 %. run>0 trails the bloom downwards."""
+    r = np.random.default_rng(seed); cover = min(amount * .5, .18); k = 1 if cover < .05 else 2 if cover < .12 else 3
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); wx = (noise(n, seed + 1, 2.6, 1, 12) - .5) * n * .16; wy = (noise(n, seed + 2, 2.6, 1, 12) - .5) * n * .16; fine = (noise(n, seed + 3, 2.0, 6, 60) - .5) * .10
+    fill = np.zeros((n, n), np.float32); ring = np.zeros((n, n), np.float32); w = r.dirichlet(np.full(k, 3.)) * cover
+    for i in range(k):
+        cx, cy = centres[i % len(centres)] if centres else r.random(2); R = np.sqrt(w[i] / np.pi) * n / np.sqrt(1 + run)
+        dx = (xx + wx - cx * n + n / 2) % n - n / 2; dy = (yy + wy - cy * n + n / 2) % n - n / 2; dy = np.where(dy > 0, dy / (1 + 2 * run), dy); d = np.hypot(dx, dy) / max(R, 1) + fine
+        f = (1 - sm(.82, 1.06, d)) * (.45 + .55 * sm(.2, .95, d)); g = np.exp(-((d - .97) / .035) ** 2)
+        if rings > 1: g = np.maximum(g, .4 * np.exp(-((d - .72) / .03) ** 2))
+        g *= .45 + .8 * noise(n, seed + 5 + i, 2, 1, 10); fill = np.maximum(fill, f); ring = np.maximum(ring, g)
+    return blur(fill, 2.5), np.clip(blur(ring, 1.6), 0, 1)
 def drips(n, seed, amount=.5, top=.0, fall=.8):
     """vertical run marks, periodic in x; fades downwards from `top` (0..1); returns mask"""
     c = noise(n, seed, 1.2, 3, 200)[0:1]; w = noise(n, seed + 1, 1.8, 2, 90, ax=1, ay=6); a = np.clip((c - np.quantile(c, 1 - amount)) * 8, 0, 1)
-    y = np.linspace(0, 1, n)[:, None]; L = .15 + fall * noise(n, seed + 2, 1.4, 4, 140)[0:1]
-    return (a * sm(0, .02, y - top) * (1 - sm(0, 1, (y - top) / L)) * (.35 + .9 * w)).astype(np.float32).clip(0, 1)
+    L = .15 + fall * noise(n, seed + 2, 1.4, 4, 140)[0:1]; st = noise(n, seed + 3, .8, 3, 60)[0:1]   # every run starts at its own height, wraps
+    y = (np.arange(n)[:, None] / n - top - st * 1.3) % 1.
+    return blur((a * sm(0, .10, y) * (1 - sm(0, 1, y / L)) * (.35 + .9 * w)).astype(np.float32), (2, .8)).clip(0, 1)
 def edge(mask, w=1.5): return np.clip(np.abs(blur(mask, w * .5) - blur(mask, w * 1.6)) * 6, 0, 1)
 def save_webp(path, a, q=78, alpha=None):
     a = (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); im = Image.fromarray(a)

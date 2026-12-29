@@ -3,7 +3,8 @@ import type { BaseView } from '@threshold/shared';
 import { OUTLET_PLUGS, clamp, doorPos, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
-import { glyph, glyphFor, glyphMarkup, itemIcon } from './icons.ts';
+import { itemArt } from './art.ts';
+import { glyph, glyphFor, glyphMarkup } from './icons.ts';
 import { affordable, costs, type Panel } from './stations.ts';
 import { carried, defs, itemName, keyLabel, stashOf, type Ctx } from './lib.ts';
 
@@ -148,12 +149,12 @@ export class BasePanel implements Panel {
   }
   private device(x: Furn) {
     const q = defs(x.itemId)!.furniture!, live = q.capacity ? !!x.cable && !x.cable.damaged : q.generation ? x.on && !!x.cable && !x.cable.damaged && x.condition > 0 && ((x.fuel ?? 0) > 0 || !q.fuelPerMin) : x.powered, n = !live ? 0 : q.generation ?? -(q.draw ?? 0);
-    return h('div', { class: `dev${live ? ' live' : ''}` }, h('button', { type: 'button', class: 'dev-n', onclick: () => { this.sel = x.uid; this.confirm = false; } }, itemIcon(x.itemId, defs(x.itemId)), h('span', null, itemName(x.itemId), h('small', null, this.status(x)))),
+    return h('div', { class: `dev${live ? ' live' : ''}` }, h('button', { type: 'button', class: 'dev-n', onclick: () => { this.sel = x.uid; this.confirm = false; } }, itemArt(x.itemId, defs(x.itemId)), h('span', null, itemName(x.itemId), h('small', null, this.status(x)))),
       h('span', { class: 'dev-d' }, `${n > 0 ? '+' : ''}${n.toFixed(1)}`), h('button', { type: 'button', role: 'switch', 'aria-checked': String(x.on), class: 'sw', 'aria-label': `${itemName(x.itemId)} power`, onclick: () => this.ctx.send({ t: 'furniture', uid: x.uid, op: 'toggle' }) }, h('i')));
   }
   private detail(f: Furn) {
     const d = defs(f.itemId), q = d?.furniture, op = (o: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug') => () => this.ctx.send({ t: 'furniture', uid: f.uid, op: o });
-    return h('section', { class: 'sel-f' }, h('div', { class: 'cr-h' }, itemIcon(f.itemId, d), h('div', null, h('h2', null, itemName(f.itemId), d ? null : h('span', { class: 'legacy' }, 'LEGACY')), h('p', { class: 'mut' }, q?.effect ?? 'Unknown to this build'))),
+    return h('section', { class: 'sel-f' }, h('div', { class: 'cr-h' }, itemArt(f.itemId, d), h('div', null, h('h2', null, itemName(f.itemId), d ? null : h('span', { class: 'legacy' }, 'LEGACY')), h('p', { class: 'mut' }, q?.effect ?? 'Unknown to this build'))),
       h('dl', { class: 'facts' }, h('dt', null, 'Condition'), h('dd', null, `${Math.round(f.condition * 100)}%`),
         q?.draw ? [h('dt', null, 'Draw'), h('dd', null, `${q.draw} per minute`)] : null, wires(q) ? [h('dt', null, 'Status'), h('dd', null, this.status(f))] : null,
         f.cable ? [h('dt', null, 'Cable'), h('dd', null, `${itemName(f.cable.itemId)}, ${f.cable.length.toFixed(1)} m`)] : null, q?.fuelCap ? [h('dt', null, 'Fuel'), h('dd', null, `${(f.fuel ?? 0).toFixed(0)} of ${q.fuelCap}`)] : null),

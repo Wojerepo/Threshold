@@ -8,7 +8,7 @@
    "wall.wallpaper"
   ],
   "wear": 0,
-  "avg": "#bda456"
+  "avg": "#bea557"
  },
  "wallpaper_stained": {
   "metres": 2.12,
@@ -19,7 +19,7 @@
    "wall.wallpaper"
   ],
   "wear": 1,
-  "avg": "#b89e51"
+  "avg": "#bba355"
  },
  "wallpaper_peeling": {
   "metres": 2.12,
@@ -30,7 +30,7 @@
    "wall.wallpaper"
   ],
   "wear": 2,
-  "avg": "#ac924c"
+  "avg": "#b8a056"
  },
  "hotel_damask": {
   "metres": 2.12,
@@ -41,7 +41,7 @@
    "wall.hotel"
   ],
   "wear": 0,
-  "avg": "#682728"
+  "avg": "#692828"
  },
  "carpet": {
   "metres": 1.4,
@@ -63,7 +63,19 @@
    "floor.carpet"
   ],
   "wear": 1,
-  "avg": "#5a4a29"
+  "avg": "#645430"
+ },
+ "carpet_office": {
+  "metres": 2.0,
+  "col": "carpet_office_col.webp",
+  "nrm": "carpet_office_nrm.webp",
+  "orm": "carpet_office_orm.webp",
+  "tint": true,
+  "use": [
+   "floor.carpet"
+  ],
+  "wear": 0,
+  "avg": "#444642"
  },
  "hotel_carpet": {
   "metres": 1.8,
@@ -86,7 +98,7 @@
    "ceil.droptile"
   ],
   "wear": 0,
-  "avg": "#aea48b"
+  "avg": "#b5ac91"
  },
  "droptile_stained": {
   "metres": 2.4,
@@ -98,7 +110,7 @@
    "ceil.droptile"
   ],
   "wear": 1,
-  "avg": "#a79b7e"
+  "avg": "#b2a78b"
  },
  "droptile_missing": {
   "metres": 2.4,
@@ -110,6 +122,349 @@
    "ceil.droptile"
   ],
   "wear": 2,
-  "avg": "#928468"
+  "avg": "#a1987f"
+ },
+ "plaster_ceiling": {
+  "metres": 2.5,
+  "col": "plaster_ceiling_col.webp",
+  "nrm": "plaster_ceiling_nrm.webp",
+  "orm": "plaster_ceiling_orm.webp",
+  "tint": true,
+  "use": [
+   "ceil.plaster"
+  ],
+  "wear": 0,
+  "avg": "#bdb197"
+ },
+ "concrete_wall": {
+  "metres": 2.5,
+  "col": "concrete_wall_col.webp",
+  "nrm": "concrete_wall_nrm.webp",
+  "orm": "concrete_wall_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.concrete",
+   "ceil.concrete"
+  ],
+  "wear": 0,
+  "avg": "#827f77"
+ },
+ "concrete_wall_stained": {
+  "metres": 2.5,
+  "col": "concrete_wall_stained_col.webp",
+  "nrm": "concrete_wall_stained_nrm.webp",
+  "orm": "concrete_wall_stained_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.concrete",
+   "ceil.concrete"
+  ],
+  "wear": 1,
+  "avg": "#706c61"
+ },
+ "plaster_painted": {
+  "metres": 2.5,
+  "col": "plaster_painted_col.webp",
+  "nrm": "plaster_painted_nrm.webp",
+  "orm": "plaster_painted_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.panel",
+   "wall.plaster"
+  ],
+  "wear": 0,
+  "avg": "#afaea6"
+ },
+ "office_partition": {
+  "metres": 2.0,
+  "col": "office_partition_col.webp",
+  "nrm": "office_partition_nrm.webp",
+  "orm": "office_partition_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.panel"
+  ],
+  "wear": 0,
+  "avg": "#838988"
+ },
+ "concrete_floor": {
+  "metres": 3.0,
+  "col": "concrete_floor_col.webp",
+  "nrm": "concrete_floor_nrm.webp",
+  "orm": "concrete_floor_orm.webp",
+  "tint": true,
+  "use": [
+   "floor.concrete"
+  ],
+  "wear": 0,
+  "avg": "#696760"
+ },
+ "concrete_floor_stained": {
+  "metres": 3.0,
+  "col": "concrete_floor_stained_col.webp",
+  "nrm": "concrete_floor_stained_nrm.webp",
+  "orm": "concrete_floor_stained_orm.webp",
+  "tint": true,
+  "use": [
+   "floor.concrete"
+  ],
+  "wear": 1,
+  "avg": "#55524d"
+ },
+ "metal_corrugated_rust": {
+  "metres": 2.0,
+  "col": "metal_corrugated_rust_col.webp",
+  "nrm": "metal_corrugated_rust_nrm.webp",
+  "orm": "metal_corrugated_rust_orm.webp",
+  "use": [
+   "wall.metal",
+   "ceil.metal"
+  ],
+  "wear": 1,
+  "avg": "#5c4436"
+ },
+ "metal_painted": {
+  "metres": 2.0,
+  "col": "metal_painted_col.webp",
+  "nrm": "metal_painted_nrm.webp",
+  "orm": "metal_painted_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.metal"
+  ],
+  "wear": 0,
+  "avg": "#595e59"
+ },
+ "diamond_plate": {
+  "metres": 1.2,
+  "col": "diamond_plate_col.webp",
+  "nrm": "diamond_plate_nrm.webp",
+  "orm": "diamond_plate_orm.webp",
+  "use": [
+   "floor.grate"
+  ],
+  "wear": 0,
+  "avg": "#414138"
+ },
+ "metal_grate": {
+  "metres": 1.0,
+  "col": "metal_grate_col.webp",
+  "nrm": "metal_grate_nrm.webp",
+  "orm": "metal_grate_orm.webp",
+  "use": [
+   "floor.grate"
+  ],
+  "wear": 0,
+  "avg": "#322e2b"
+ },
+ "brick": {
+  "metres": 2.0,
+  "col": "brick_col.webp",
+  "nrm": "brick_nrm.webp",
+  "orm": "brick_orm.webp",
+  "use": [
+   "wall.brick"
+  ],
+  "wear": 0,
+  "avg": "#513e36"
+ },
+ "pool_tile": {
+  "metres": 1.5,
+  "col": "pool_tile_col.webp",
+  "nrm": "pool_tile_nrm.webp",
+  "orm": "pool_tile_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.tile",
+   "floor.tile",
+   "ceil.tile"
+  ],
+  "wear": 0,
+  "avg": "#cdd3cf"
+ },
+ "pool_tile_dirty": {
+  "metres": 1.5,
+  "col": "pool_tile_dirty_col.webp",
+  "nrm": "pool_tile_dirty_nrm.webp",
+  "orm": "pool_tile_dirty_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.tile",
+   "floor.tile",
+   "ceil.tile"
+  ],
+  "wear": 1,
+  "avg": "#b8c0ba"
+ },
+ "wood_panel": {
+  "metres": 2.0,
+  "col": "wood_panel_col.webp",
+  "nrm": "wood_panel_nrm.webp",
+  "orm": "wood_panel_orm.webp",
+  "use": [
+   "wall.wood",
+   "wall.panel"
+  ],
+  "wear": 0,
+  "avg": "#423024"
+ },
+ "parquet": {
+  "metres": 2.0,
+  "col": "parquet_col.webp",
+  "nrm": "parquet_nrm.webp",
+  "orm": "parquet_orm.webp",
+  "use": [
+   "floor.wood"
+  ],
+  "wear": 0,
+  "avg": "#543e2b"
+ },
+ "plywood": {
+  "metres": 1.6,
+  "col": "plywood_col.webp",
+  "nrm": "plywood_nrm.webp",
+  "orm": "plywood_orm.webp",
+  "use": [
+   "prop.wood"
+  ],
+  "wear": 0,
+  "avg": "#8a7151"
+ },
+ "siding": {
+  "metres": 2.2,
+  "col": "siding_col.webp",
+  "nrm": "siding_nrm.webp",
+  "orm": "siding_orm.webp",
+  "tint": true,
+  "use": [
+   "wall.siding"
+  ],
+  "wear": 0,
+  "avg": "#85898f"
+ },
+ "rock_wall": {
+  "metres": 3.0,
+  "col": "rock_wall_col.webp",
+  "nrm": "rock_wall_nrm.webp",
+  "orm": "rock_wall_orm.webp",
+  "use": [
+   "wall.rock",
+   "ceil.rock"
+  ],
+  "wear": 0,
+  "avg": "#3f3934"
+ },
+ "rock_floor": {
+  "metres": 2.5,
+  "col": "rock_floor_col.webp",
+  "nrm": "rock_floor_nrm.webp",
+  "orm": "rock_floor_orm.webp",
+  "use": [
+   "floor.rock"
+  ],
+  "wear": 0,
+  "avg": "#312c26"
+ },
+ "snow": {
+  "metres": 2.5,
+  "col": "snow_col.webp",
+  "nrm": "snow_nrm.webp",
+  "orm": "snow_orm.webp",
+  "tint": true,
+  "use": [
+   "floor.snow"
+  ],
+  "wear": 0,
+  "avg": "#a0a5aa"
+ },
+ "asphalt": {
+  "metres": 3.0,
+  "col": "asphalt_col.webp",
+  "nrm": "asphalt_nrm.webp",
+  "orm": "asphalt_orm.webp",
+  "tint": true,
+  "use": [
+   "floor.asphalt"
+  ],
+  "wear": 0,
+  "avg": "#414144"
+ },
+ "tarp": {
+  "metres": 1.0,
+  "col": "tarp_col.webp",
+  "nrm": "tarp_nrm.webp",
+  "orm": "tarp_orm.webp",
+  "use": [
+   "prop.tarp"
+  ],
+  "wear": 0,
+  "avg": "#494e45"
+ },
+ "steel_worn": {
+  "metres": 0.8,
+  "col": "steel_worn_col.webp",
+  "nrm": "steel_worn_nrm.webp",
+  "orm": "steel_worn_orm.webp",
+  "use": [
+   "prop.metal"
+  ],
+  "wear": 1,
+  "avg": "#777571"
+ },
+ "rubber": {
+  "metres": 0.5,
+  "col": "rubber_col.webp",
+  "nrm": "rubber_nrm.webp",
+  "orm": "rubber_orm.webp",
+  "use": [
+   "prop.rubber"
+  ],
+  "wear": 0,
+  "avg": "#212120"
+ },
+ "leather_worn": {
+  "metres": 0.6,
+  "col": "leather_worn_col.webp",
+  "nrm": "leather_worn_nrm.webp",
+  "orm": "leather_worn_orm.webp",
+  "use": [
+   "prop.leather"
+  ],
+  "wear": 1,
+  "avg": "#403022"
+ },
+ "upholstery": {
+  "metres": 0.5,
+  "col": "upholstery_col.webp",
+  "nrm": "upholstery_nrm.webp",
+  "orm": "upholstery_orm.webp",
+  "use": [
+   "prop.fabric"
+  ],
+  "wear": 0,
+  "avg": "#746649"
+ },
+ "cardboard": {
+  "metres": 0.8,
+  "col": "cardboard_col.webp",
+  "nrm": "cardboard_nrm.webp",
+  "orm": "cardboard_orm.webp",
+  "use": [
+   "prop.cardboard"
+  ],
+  "wear": 0,
+  "avg": "#816849"
+ },
+ "plastic_aged": {
+  "metres": 0.5,
+  "col": "plastic_aged_col.webp",
+  "nrm": "plastic_aged_nrm.webp",
+  "orm": "plastic_aged_orm.webp",
+  "tint": true,
+  "use": [
+   "prop.plastic"
+  ],
+  "wear": 1,
+  "avg": "#b1a78b"
  }
 }

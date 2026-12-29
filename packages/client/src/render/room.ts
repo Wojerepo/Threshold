@@ -8,6 +8,8 @@ import { Geo } from './geo.ts';
 import { POOL_SURFACE, basin, poolDrop, surfaceY } from './pool.ts';
 import { D, S, T, TILE } from './textures.ts';
 import type { Materials } from './materials.ts';
+import { MAT0, STUFF_OF, mid } from './pbr.ts';
+import { bakeRoom, cancelBake, type BakeBox } from './bake.ts';
 import { PROP_GLOW, buildProp, doorLeaf, propY, type PropCtx } from './props.ts';
 
 const C = Content as unknown as { FLOORS?: Map<string, FloorDef>; ITEMS?: Map<string, ItemDef> };
@@ -38,12 +40,14 @@ function indoors(p: FloorPalette): FloorPalette {
 export const lin = (hex: number): [number, number, number] => { const c = (s: number) => { const v = ((hex >> s) & 255) / 255; return v * v; }; return [c(16), c(8), c(0)]; };
 /** Lamp colours are softened: a hex tint read literally would drive saturated light and crush neighbouring hues. */
 export const lampLin = (hex: number): [number, number, number] => { const c = lin(hex), m = Math.max(...c, 0.01); return c.map(v => lerp(v, m, 0.38)) as [number, number, number]; };
-const WT: Record<FloorPalette['wallTex'], number> = { wallpaper: T.wallpaper, concrete: T.concrete, metal: T.corrugated, panel: T.panel, tile: T.tile, rock: T.rock, brick: T.brick, hotel: T.damask, siding: T.siding, void: T.flat };
-const FT: Record<FloorPalette['floorTex'], number> = { carpet: T.carpet, concrete: T.concrete, tile: T.tile, wood: T.planks, rock: T.rock, asphalt: T.asphalt, hotelcarpet: T.hotelcarpet, grate: T.grate, snow: T.snow, water: T.rock };
-const CT: Record<FloorPalette['ceilTex'], number> = { droptile: T.droptile, concrete: T.concrete, metal: T.corrugated, plaster: T.plaster, rock: T.rock, sky: T.flat, tile: T.tile };
-const FGLOSS: Partial<Record<FloorPalette['floorTex'], number>> = { tile: 0.62, concrete: 0.3, wood: 0.4, water: 0.8, grate: 0.4, rock: 0.22, asphalt: 0.2, snow: 0.1 };
+const tex = (k: string) => mid(`${k}.0`);
+const WT: Record<FloorPalette['wallTex'], number> = { wallpaper: tex('wall.wallpaper'), concrete: tex('wall.concrete'), metal: tex('wall.metal'), panel: tex('wall.panel'), tile: tex('wall.tile'), rock: tex('wall.rock'), brick: tex('wall.brick'), hotel: tex('wall.hotel'), siding: tex('wall.siding'), void: tex('wall.concrete') };
+const FT: Record<FloorPalette['floorTex'], number> = { carpet: tex('floor.carpet'), concrete: tex('floor.concrete'), tile: tex('floor.tile'), wood: tex('floor.wood'), rock: tex('floor.rock'), asphalt: tex('floor.asphalt'), hotelcarpet: tex('floor.hotelcarpet'), grate: tex('floor.grate'), snow: tex('floor.snow'), water: tex('floor.rock') };
+const CT: Record<FloorPalette['ceilTex'], number> = { droptile: tex('ceil.droptile'), concrete: tex('ceil.concrete'), metal: tex('ceil.metal'), plaster: tex('ceil.plaster'), rock: tex('ceil.rock'), sky: tex('ceil.plaster'), tile: tex('ceil.tile') };
+/** [dampness, decay, dust] by finish: how hard a place has been neglected. */
+const NEGLECT: Partial<Record<FloorPalette['wallTex'], [number, number, number]>> = { wallpaper: [0.3, 0.45, 0.35], concrete: [0.45, 0.45, 0.6], metal: [0.5, 0.5, 0.4], panel: [0.1, 0.3, 0.25], tile: [0.5, 0.35, 0.1], rock: [0.7, 0.5, 0.2], brick: [0.45, 0.5, 0.6], hotel: [0.12, 0.35, 0.45], siding: [0.3, 0.5, 0.3] };
 
-export interface RLight { x: number; y: number; z: number; r: number; g: number; b: number; range: number; flicker: number; broken: boolean; lv: number; phase: number; halo: number; static?: boolean }
+export interface RLight { x: number; y: number; z: number; r: number; g: number; b: number; range: number; flicker: number; broken: boolean; lv: number; phase: number; halo: number; static?: boolean; ex: number; ez: number; kind: number }
 export const LV_THRESH = 15, LV_STEADY = 16, MAX_IDX = 14;
 /** Local frame of a wall: X along (mirrored on s/w), +Z into the room. */
 export const wallYaw: Record<Wall, number> = { n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 };
@@ -60,7 +64,7 @@ export interface RoomBuild {
   glow: [number, number, number]; steam: { x: number; y: number; z: number; s: number }[];
   thresholds: { i: number; x: number; z: number; yaw: number; live: boolean }[];
   sparks: { x: number; y: number; z: number }[]; fires: { x: number; y: number; z: number }[];
-  used: number;
+  used: number; wear: THREE.Vector4; vol: THREE.Data3DTexture[] | null; volN: [number, number, number]; bakeId: number; surfaces: number[]; panels: { x: number; z: number; turn: boolean }[]; dead?: boolean;
 }
 
 /** Furniture installed in the base, normalised for drawing. */
@@ -93,26 +97,26 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   const hub = inst.floorId === 'hub', f = inst.features, outdoor = !!f.outdoor, pal = outdoor || hub ? paletteOf(inst.floorId) : indoors(paletteOf(inst.floorId));
   const rng = new Rng((inst.seed ?? 0) ^ hashString(inst.id)), g = new Geo(), W = inst.w, Dp = inst.d;
   const rocky = pal.wallTex === 'rock', h = outdoor ? (rocky ? clamp(inst.h, 3, 5.5) : pal.wallTex === 'void' ? 6 : clamp(inst.h, 2.7, 3.2)) : Math.max(inst.h, 2.35);
-  const wl = WT[pal.wallTex] ?? T.plaster, fl = FT[pal.floorTex] ?? T.concrete, cl = CT[pal.ceilTex] ?? T.plaster, wGloss = pal.wallTex === 'tile' ? 0.75 : pal.wallTex === 'metal' ? 0.4 : pal.wallTex === 'rock' ? 0.15 : 0.08;
-  const wallPaint = (alt = false) => g.paint(wl, pal.wallTex === 'void' ? 0x0c0c10 : alt ? pal.wall2 : pal.wall, { gloss: wGloss, grime: pal.wallTex === 'tile' ? 0.35 : pal.wallTex === 'void' ? 0 : 0.8 });
+  const wl = WT[pal.wallTex] ?? WT.concrete, fl = FT[pal.floorTex] ?? FT.concrete, cl = CT[pal.ceilTex] ?? CT.plaster;
+  const wallPaint = (alt = false) => g.finish(wl, pal.wallTex === 'void' ? 0x0c0c10 : alt ? pal.wall2 : pal.wall, pal.wallTex === 'tile' ? 0.35 : pal.wallTex === 'void' ? 0 : 0.8);
   const glows: [number, number, number] = [0, 0, 0], lights: RLight[] = [], steam: RoomBuild['steam'] = [], thresholds: RoomBuild['thresholds'] = [], sparks: RoomBuild['sparks'] = [], fires: RoomBuild['fires'] = [];
   const doorsOn = (w: Wall) => inst.doors.filter(d => d.wall === w).map(d => ({ d, X: d.at * wallSign[w] })).sort((a, b) => a.X - b.X);
 
   // ---- floor & ceiling
   const rockFloor = pal.floorTex === 'rock' || pal.floorTex === 'snow';
-  g.paint(fl, pal.floorTex === 'water' ? 0x2a3236 : pal.floor, { gloss: FGLOSS[pal.floorTex] ?? 0.05, grime: pal.floorTex === 'snow' ? 0.1 : 0.6 });
+  g.finish(fl, pal.floorTex === 'water' ? 0x2a3236 : pal.floor, pal.floorTex === 'snow' ? 0.1 : 0.7);
   const pool = basin(inst), fk = uvs(fl), slab = (x0: number, z0: number, x1: number, z1: number, y = 0) => { if (x1 - x0 > 0.005 && z1 - z0 > 0.005) g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [x0 * fk, -z1 * fk, x1 * fk, -z0 * fk]); };
   if (!pool) slab(-W / 2, -Dp / 2, W / 2, Dp / 2);
   else {
     const { x0, x1, z0, z1, depth: D0 } = pool; slab(-W / 2, -Dp / 2, W / 2, z0); slab(-W / 2, z1, W / 2, Dp / 2); slab(-W / 2, z0, x0, z1); slab(x1, z0, W / 2, z1); slab(x0, z0, x1, z1, -D0);
-    const tiled = pal.wallTex === 'tile', bl = tiled ? T.tile : fl, k = uvs(bl); if (tiled) g.paint(T.tile, pal.wall, { gloss: 0.6, grime: 0.4 });
+    const tiled = pal.wallTex === 'tile', bl = tiled ? WT.tile : fl, k = uvs(bl); if (tiled) g.finish(WT.tile, pal.wall, 0.4);
     const side = (a: [number, number], b: [number, number]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); g.quad([a[0], -D0, a[1]], [b[0], -D0, b[1]], [b[0], 0, b[1]], [a[0], 0, a[1]], [0, -D0 * k, L * k, 0]); };
     side([x0, z0], [x1, z0]); side([x1, z1], [x0, z1]); side([x1, z0], [x1, z1]); side([x0, z1], [x0, z0]);
     if (!rockFloor) { g.paint(tiled ? T.tile : T.concrete, tiled ? pal.trim : 0x8a8a80, { gloss: 0.5 }); const c = 0.26, y = 0; if (z0 > -Dp / 2 + c) g.box((x0 + x1) / 2, y, z0 - c / 2, x1 - x0 + c * 2, 0.022, c, 0.006); if (z1 < Dp / 2 - c) g.box((x0 + x1) / 2, y, z1 + c / 2, x1 - x0 + c * 2, 0.022, c, 0.006); if (x0 > -W / 2 + c) g.box(x0 - c / 2, y, (z0 + z1) / 2, c, 0.022, z1 - z0, 0.006); if (x1 < W / 2 - c) g.box(x1 + c / 2, y, (z0 + z1) / 2, c, 0.022, z1 - z0, 0.006); }
   }
   if (!outdoor) {
     if (pal.ceilTex === 'rock') rockSheet(g, W, Dp, (x, z) => { const e = Math.min(W / 2 - Math.abs(x), Dp / 2 - Math.abs(z)); return h + 0.3 - 0.75 * noise3(x * 0.6, 3, z * 0.6, 7) * clamp(e * 0.6 + 0.25) - 0.18 * noise3(x * 1.9, 1, z * 1.9, 3); }, pal.ceiling);
-    else { g.paint(cl, pal.ceiling, { gloss: pal.ceilTex === 'tile' ? 0.6 : 0.03, grime: 0.7 }); g.quad([-W / 2, h, -Dp / 2], [W / 2, h, -Dp / 2], [W / 2, h, Dp / 2], [-W / 2, h, Dp / 2], uvm(cl, W, Dp)); }
+    else { g.finish(cl, pal.ceiling, 0.7); g.quad([-W / 2, h, -Dp / 2], [W / 2, h, -Dp / 2], [W / 2, h, Dp / 2], [-W / 2, h, Dp / 2], uvm(cl, W, Dp)); ceilingWorks(g, pal, W, Dp, h, rng); }
   }
   // ---- outer walls
   for (const w of ['n', 'e', 's', 'w'] as const) {
@@ -145,18 +149,22 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     g.pop();
   }
   // ---- fixtures and lights
-  const addLight = (l: Omit<RLight, 'lv' | 'phase' | 'r' | 'g' | 'b'> & { color: number; intensity: number }): number => {
+  const addLight = (l: Omit<RLight, 'lv' | 'phase' | 'r' | 'g' | 'b' | 'ex' | 'ez' | 'kind'> & Partial<Pick<RLight, 'ex' | 'ez' | 'kind'>> & { color: number; intensity: number }): number => {
     const c = lampLin(l.color), lv = lights.length < MAX_IDX ? lights.length + 1 : LV_STEADY;
-    lights.push({ x: l.x, y: l.y, z: l.z, r: c[0] * l.intensity, g: c[1] * l.intensity, b: c[2] * l.intensity, range: l.range, flicker: l.flicker, broken: l.broken, halo: l.halo, lv, phase: rng.next() * 50, static: l.static });
+    lights.push({ x: l.x, y: l.y, z: l.z, r: c[0] * l.intensity, g: c[1] * l.intensity, b: c[2] * l.intensity, range: l.range, flicker: l.flicker, broken: l.broken, halo: l.halo, lv, phase: rng.next() * 50, static: l.static, ex: l.ex ?? 0.06, ez: l.ez ?? 0, kind: l.kind ?? 1 });
     return lv;
   };
-  for (const l of inst.lights) {
+  const panels: RoomBuild['panels'] = [];
+  for (const l0 of inst.lights) {
+    const l = { ...l0 };
     const kind = l.kind ?? (outdoor ? 'street' : hub ? 'bulb' : pal.ceilTex === 'droptile' ? 'panel' : 'bulb'), col = l.color ?? (kind === 'sodium' ? 0xffa850 : kind === 'pool' ? 0x9fe8e4 : pal.light), dead = !!l.broken || !!f.dark;
     const DY = { panel: h - 0.06, bulb: h - 0.55, sodium: h - 0.4, chandelier: h - 0.95, street: 4.3, pool: 0.35, glow: 0.6 }[kind], DI = { panel: 1, bulb: 0.95, sodium: 1.15, chandelier: 1.4, street: 2.6, pool: 0.9, glow: 0.6 }[kind], DR = { panel: 9, bulb: 8, sodium: 11, chandelier: 11, street: 13, pool: 9, glow: 6 }[kind];
-    const y = kind === 'pool' && pool && poolDrop(inst, l.x, l.z, true) > 0 ? -Math.min(0.55, pool.depth * 0.5) : clamp(l.y ?? DY, 0.15, outdoor ? 9 : h - 0.05), lv = addLight({ x: l.x, z: l.z, y: kind === 'panel' ? y - 0.12 : y, color: col, intensity: DI * (l.intensity ?? 1) * clamp((Math.max(y, 0.1) / 2.7) ** 1.2, 1, 2.2), range: Math.max(l.range ?? DR, 3) * 1.15, flicker: l.flicker ?? 0, broken: dead, halo: { panel: 0, bulb: 0.9, sodium: 1.2, chandelier: 1.1, street: 2.6, pool: 0.8, glow: 1.3 }[kind] });
+    const turn = (Math.round(l.x * 7 + l.z * 3) & 1) === 0; if (kind === 'panel' && pal.ceilTex === 'droptile') { const a = (v: number) => Math.round(v / 0.6) * 0.6, b = (v: number) => (Math.floor(v / 0.6) + 0.5) * 0.6; l.x = turn ? a(l.x) : b(l.x); l.z = turn ? b(l.z) : a(l.z); } // sits in the ceiling grid
+    if (kind === 'panel') panels.push({ x: l.x, z: l.z, turn });
+    const y = kind === 'pool' && pool && poolDrop(inst, l.x, l.z, true) > 0 ? -Math.min(0.55, pool.depth * 0.5) : clamp(l.y ?? DY, 0.15, outdoor ? 9 : h - 0.05), lv = addLight({ x: l.x, z: l.z, y: kind === 'panel' ? y - 0.12 : y, color: col, intensity: DI * (l.intensity ?? 1) * clamp((Math.max(y, 0.1) / 2.7) ** 1.2, 1, 2.2), range: Math.max(l.range ?? DR, 3) * 1.15, flicker: l.flicker ?? 0, broken: dead, ex: kind === 'panel' ? (turn ? 0.57 : 0.27) : kind === 'sodium' ? 0.12 : kind === 'chandelier' ? 0.4 : 0.05, ez: kind === 'panel' ? (turn ? 0.27 : 0.57) : 0, kind: kind === 'panel' ? 0 : 1, halo: { panel: 0, bulb: 0.9, sodium: 1.2, chandelier: 1.1, street: 2.6, pool: 0.8, glow: 1.3 }[kind] });
     g.bone = 0; const on = (em = 1, c = col) => { g.paint(T.flat, dead ? 0x77756a : c, { em: dead ? 0 : em, grime: 0, gloss: 0.4 }); g.bone = dead ? 0 : lv; };
     g.push(l.x, 0, l.z);
-    if (kind === 'panel') { const turn = (Math.round(l.x * 7 + l.z * 3) & 1) === 0; g.push(0, h, 0, turn ? 0 : Math.PI / 2); g.paint(T.paintmetal, 0xd8d6c8, { gloss: 0.4 }).box(0, -0.035, 0.29, 1.2, 0.04, 0.035).box(0, -0.035, -0.29, 1.2, 0.04, 0.035).box(0.585, -0.035, 0, 0.035, 0.04, 0.56).box(-0.585, -0.035, 0, 0.035, 0.04, 0.56); on(0.95); g.box(0, -0.018, 0, 1.14, 0.02, 0.55, 0); g.bone = 0; g.paint(T.paintmetal, 0xc8c6b8).box(0, -0.028, 0, 1.14, 0.012, 0.015, 0); if (l.broken) { g.push(0.2, -0.02, 0, 0, 0, -0.5); g.paint(T.flat, 0xb8b6a8, { gloss: 0.7 }).cyl(0, -0.5, 0.12, 0.016, 0.016, 0.5, 6).pop(); } g.pop(); }
+    if (kind === 'panel') { g.push(0, h, 0, turn ? 0 : Math.PI / 2); g.paint(T.paintmetal, 0xd8d6c8, { gloss: 0.4 }).box(0, -0.035, 0.29, 1.2, 0.04, 0.035).box(0, -0.035, -0.29, 1.2, 0.04, 0.035).box(0.585, -0.035, 0, 0.035, 0.04, 0.56).box(-0.585, -0.035, 0, 0.035, 0.04, 0.56); on(0.95); g.box(0, -0.018, 0, 1.14, 0.02, 0.55, 0); g.bone = 0; g.paint(T.paintmetal, 0xc8c6b8).box(0, -0.028, 0, 1.14, 0.012, 0.015, 0); if (l.broken) { g.push(0.2, -0.02, 0, 0, 0, -0.5); g.paint(T.flat, 0xb8b6a8, { gloss: 0.7 }).cyl(0, -0.5, 0.12, 0.016, 0.016, 0.5, 6).pop(); } g.pop(); }
     else if (kind === 'bulb' || kind === 'sodium') { if (!outdoor || kind === 'bulb') g.paint(T.flat, 0x1c1a18, { gloss: 0.2 }).tube([[0, Math.max(y + 0.12, h), 0], [0, y + 0.1, 0]], 0.008, 4); if (kind === 'sodium') { g.paint(T.paintmetal, 0x55584f, { gloss: 0.5 }).lathe(0, y - 0.05, 0, [[0.24, 0], [0.2, 0.1], [0.07, 0.2], [0.05, 0.26], [0, 0.26]], 16); on(1); g.ball(0, y, 0, 0.09, 0.07, 0.09, 10, 6); } else { g.paint(T.flat, 0x2a2622).cyl(0, y + 0.05, 0, 0.022, 0.02, 0.07, 8); on(1); g.ball(0, y, 0, 0.045, 0.06, 0.045, 10, 7); } }
     else if (kind === 'chandelier') { g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).cyl(0, y, 0, 0.012, 0.012, Math.max(0.1, h - y), 6).lathe(0, y - 0.12, 0, [[0, 0], [0.05, 0.03], [0.09, 0.1], [0.04, 0.2], [0.02, 0.3], [0, 0.3]], 12); for (let i = 0; i < 8; i++) { const a = i * 0.785, c = Math.cos(a), s = Math.sin(a); g.bone = 0; g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).tube([[c * 0.05, y, s * 0.05], [c * 0.28, y - 0.1, s * 0.28], [c * 0.46, y + 0.03, s * 0.46]], 0.011, 5); g.paint(T.flat, 0xe8e0c8).cyl(c * 0.46, y + 0.03, s * 0.46, 0.014, 0.014, 0.08, 6); on(1); g.ball(c * 0.46, y + 0.14, s * 0.46, 0.02, 0.035, 0.02, 7, 5); g.bone = 0; g.paint(T.flat, 0xdfe6e8, { gloss: 1 }).ball(c * 0.3, y - 0.17, s * 0.3, 0.018, 0.035, 0.018, 5, 4); } }
     else if (kind === 'street') { const near = inst.props.some(p => p.kind === 'street_lamp' && Math.hypot(p.x - l.x, p.z - l.z) < 1.6); if (!near) { g.push(0, y - 4.3, 0); buildProp(g, 'street_lamp', { r: rng, accent: 0, wall: 0, roomH: h, powered: !dead }); g.pop(); } }
@@ -199,15 +207,19 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   }
   for (const [buf, m] of [[g.solid, mats.solid], [g.cut, mats.cut]] as const) if (buf.n) { const q = buf.toGeometry(); geos.push(q); const me = new THREE.Mesh(q, m); me.matrixAutoUpdate = false; me.frustumCulled = false; opaque.add(me); }
 
-  const { atlas, bounce, rows, gh } = bake(inst, lights, items, h, pal, outdoor);
   let n = 0; for (const l of lights) if (!l.broken) { glows[0] += l.r; glows[1] += l.g; glows[2] += l.b; n++; }
   const k = n ? 1.9 / Math.max(6, (W * Dp) / 7) : 0; glows[0] *= k; glows[1] *= k; glows[2] *= k;
-  return { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas, bounce, rows, gh, glow: glows, steam, thresholds, sparks, fires, used: 0 };
+  const one = (d: Uint8Array | Uint16Array, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as unknown as Uint8Array<ArrayBuffer>, 1, 1, f, t); x.needsUpdate = true; return x; }, hf = THREE.DataUtils.toHalfFloat, ng = NEGLECT[pal.wallTex] ?? [0.3, 0.4, 0.4], sd = new Rng((inst.seed ?? 0) + 91), vary = (v: number, a: number) => clamp(v + sd.range(-a, a));
+  const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, used: 0,
+    wear: new THREE.Vector4(clamp(vary(ng[0], 0.2) + (f.water ? 0.25 : 0) + (f.steam ? 0.2 : 0)), vary(ng[2], 0.12) * (pal.ceilTex === 'droptile' ? -1 : 1), vary(ng[1], 0.22), sd.next() * 5), vol: null, volN: [1, 1, 1], bakeId: 0, surfaces: [...new Set(g.solid.mat.filter((v, i) => i % 4 === 0 && v >= MAT0))], panels };
+  const bk = bakeRoom(bakeInput(inst, lights, items, h, pal, outdoor)); b.bakeId = bk.id;
+  void bk.then(o => { if (b.dead) return; b.atlas.dispose(); const a = new THREE.DataTexture(o.px as Uint8Array<ArrayBuffer>, o.gw, o.gh * o.rows, THREE.RGFormat, THREE.UnsignedByteType); a.minFilter = a.magFilter = THREE.LinearFilter; a.needsUpdate = true; b.atlas = a; b.rows = o.rows; b.gh = o.gh; b.volN = o.n; b.vol = o.vol.map(v => { const t = new THREE.Data3DTexture(v as Uint16Array<ArrayBuffer>, ...o.n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }); });
+  return b;
 }
-export function disposeRoom(b: RoomBuild) { for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
+export function disposeRoom(b: RoomBuild) { b.dead = true; cancelBake(b.bakeId); for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
 
 const wpos = (r: { w: number; d: number }, w: Wall): [number, number, number] => (w === 'n' ? [0, 0, -r.d / 2] : w === 's' ? [0, 0, r.d / 2] : w === 'e' ? [r.w / 2, 0, 0] : [-r.w / 2, 0, 0]);
-const uvs = (l: number) => 1 / (TILE[l] ?? 1);
+const uvs = (l: number) => (l >= MAT0 || STUFF_OF[l] !== undefined ? 1 : 1 / (TILE[l] ?? 1));
 const uvm = (l: number, w: number, d: number): [number, number, number, number] => { const k = uvs(l); return [-w / 2 * k, -d / 2 * k, w / 2 * k, d / 2 * k]; };
 
 function trim(g: Geo, pal: FloorPalette, a: number, b: number, h: number, outdoor: boolean, hub: boolean, r: Rng) {
@@ -232,7 +244,7 @@ function wallDecor(g: Geo, pal: FloorPalette, spans: [number, number][], h: numb
   }
 }
 function patchWall(g: Geo, a: number, b: number, y0: number, y1: number, r: Rng) {
-  let x = a; const kinds: [number, number, number][] = [[T.panel, 0xa07a4e, 0.25], [T.wallpaper, 0xc2a868, 0.06], [T.corrugated, 0x9a8f7c, 0.35], [T.siding, 0xb5a78c, 0.06], [T.planks, 0x9a7448, 0.15], [T.damask, 0x8a5a44, 0.1], [T.concrete, 0x9a9284, 0.1], [T.planks, 0x7f8a72, 0.1]];
+  let x = a; const kinds: [number, number, number][] = [[T.concrete, 0x8d877a, 0.1], [T.concrete, 0x7d786c, 0.1], [T.corrugated, 0x8a8273, 0.35], [T.planks, 0x8a6a45, 0.1], [T.paintmetal, 0x5f6a58, 0.35], [T.planks, 0x76603f, 0.1], [T.paintmetal, 0x6a5a48, 0.3], [T.wood, 0x8f7448, 0.1]];
   while (x < b - 0.01) {
     let w = r.range(0.8, 1.7); if (b - (x + w) < 0.5) w = b - x; const split = y0 === 0 && r.chance(0.55) ? r.range(0.9, 1.7) : y1;
     for (const [p, q] of [[y0, split], [split, y1]] as const) if (q - p > 0.02) { const k = r.pick(kinds), u = uvs(k[0]); g.paint(k[0], k[1], { gloss: k[2], grime: 0.6 }); g.quad([x, p, 0], [x + w, p, 0], [x + w, q, 0], [x, q, 0], [(x + 40) * u, p * u, (x + w + 40) * u, q * u]); }
@@ -315,49 +327,23 @@ function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string 
 }
 
 // ------------------------------------------------------------------------------------------------ baking
-type P2 = { x: number; z: number };
-function hull(p: P2[]): P2[] {
-  p.sort((a, b) => a.x - b.x || a.z - b.z); const cr = (o: P2, a: P2, b: P2) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x), h: P2[] = [];
-  for (const q of p) { while (h.length > 1 && cr(h[h.length - 2]!, h[h.length - 1]!, q) <= 0) h.pop(); h.push(q); }
-  const t = h.length + 1; for (let i = p.length - 2; i >= 0; i--) { const q = p[i]!; while (h.length >= t && cr(h[h.length - 2]!, h[h.length - 1]!, q) <= 0) h.pop(); h.push(q); }
-  h.pop(); return h;
+function bakeInput(inst: RoomInst, lights: RLight[], items: HubItem[], h: number, pal: FloorPalette, outdoor: boolean) {
+  const boxes: BakeBox[] = inst.walls.map(w => ({ x: (w.x1 + w.x2) / 2, z: (w.z1 + w.z2) / 2, hw: Math.hypot(w.x2 - w.x1, w.z2 - w.z1) / 2 + 0.08, hd: 0.09, rot: -Math.atan2(w.z2 - w.z1, w.x2 - w.x1), y0: 0, y1: Math.min(w.h ?? h, h), k: 1, wall: true }));
+  const SKIP = /street_lamp|floor_lamp|desk_lamp|curtain|web|crystal|mushroom|snow_drift|campfire|traffic|rug|papers|drain|graffiti|ceiling_lamp|wall_lamp|string_lights|build_floor|mesh/;
+  for (const p of [...inst.props, ...items.map(i => ({ kind: i.kind, x: i.x, y: 0, z: i.z, rot: i.rot }))]) { const o = propObb(p), y = propY(p.kind, p.y); if (SKIP.test(p.kind) || o.h < 0.22 || y > 0.4) continue; boxes.push({ x: o.x, z: o.z, hw: o.hw * 0.95, hd: o.hd * 0.95, rot: o.rot, y0: y, y1: y + o.h, k: /table|desk$|bench|chair|scaffold|slide|fence|tree|bus|pallet|door|window/.test(p.kind) ? 0.62 : 0.9, wall: false }); }
+  const segs: BakeBox[] = []; for (const w of ['n', 'e', 's', 'w'] as const) { const L = wallLen(inst, w), o = wpos(inst, w); let x = -L / 2; const ds = inst.doors.filter(d => d.wall === w && doorPassable(d)).map(d => d.at * wallSign[w]).sort((a, b) => a - b); for (const X of [...ds.map(q => [q - DOOR_W / 2, q + DOOR_W / 2]), [L / 2, L / 2]]) { const a = x, b = X[0]!; x = X[1]!; if (b - a < 0.02) continue; const p = rotY((a + b) / 2, 0, wallYaw[w]); segs.push({ x: o[0] + p.x, z: o[2] + p.z, hw: (b - a) / 2, hd: 0.001, rot: wallYaw[w], y0: 0, y1: h, k: 1, wall: true }); } }
+  const soft = (c: number) => lin(c).map(v => clamp(v * 0.9, 0.04, 0.7));
+  return { W: inst.w, D: inst.d, h, outdoor, boxes, segs, lights: lights.map(l => ({ x: l.x, y: l.y, z: l.z, r: l.r, g: l.g, b: l.b, range: l.range, on: !l.broken, panel: l.kind === 0 })), floor: soft(pal.floor), wall: soft(pal.wall), ceil: soft(pal.ceiling), rays: inst.w * inst.d > 420 ? 32 : 48 };
 }
-const corners = (o: Obb): P2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const r = rotY(a! * o.hw, b! * o.hd, o.rot); return { x: o.x + r.x, z: o.z + r.z }; });
-const obbDist = (o: Obb, x: number, z: number) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.rot), n = Math.sin(o.rot), a = Math.max(0, Math.abs(dx * c - dz * n) - o.hw), b = Math.max(0, Math.abs(dx * n + dz * c) - o.hd); return Math.sqrt(a * a + b * b); };
-
-function bake(inst: RoomInst, lights: RLight[], items: HubItem[], h: number, pal: FloorPalette, outdoor: boolean) {
-  const W = inst.w, Dp = inst.d, gw = clamp(Math.ceil(W / 0.2), 12, 96), gh = clamp(Math.ceil(Dp / 0.2), 12, 96), nl = Math.min(lights.length, MAX_IDX), rows = nl + 1, px = new Uint8Array(gw * gh * rows * 2).fill(255);
-  const occ: { o: Obb; k: number; wall: boolean }[] = [];
-  for (const w of inst.walls) { const len = Math.hypot(w.x2 - w.x1, w.z2 - w.z1); occ.push({ o: { x: (w.x1 + w.x2) / 2, z: (w.z1 + w.z2) / 2, hw: len / 2 + 0.08, hd: 0.09, rot: -Math.atan2(w.z2 - w.z1, w.x2 - w.x1), h: w.h ?? h + 1, y: 0 }, k: 1, wall: true }); }
-  const SKIP = /street_lamp|floor_lamp|desk_lamp|curtain|web|crystal|mushroom|snow_drift|campfire|traffic|rug|papers|drain|graffiti/;
-  for (const p of [...inst.props, ...items.map(i => ({ kind: i.kind, x: i.x, y: 0, z: i.z, rot: i.rot }))]) { const o = propObb(p); o.y = propY(p.kind, p.y); if (SKIP.test(p.kind) || o.h < 0.22 || o.y > 0.4) continue; occ.push({ o, k: /table|desk$|bench|chair|scaffold|slide|fence|tree|bus|pallet/.test(p.kind) ? 0.62 : 0.9, wall: false }); }
-  const cx = W / gw, cz = Dp / gh;
-  const raster = (row: number, ch: 0 | 1, poly: P2[], k: number) => {
-    const ox0 = -W / 2, oz0 = -Dp / 2; if (poly.length < 3) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of poly) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
-    const i0 = Math.max(0, Math.floor((x0 + W / 2) / cx - 1)), i1 = Math.min(gw - 1, Math.ceil((x1 + W / 2) / cx)), j0 = Math.max(0, Math.floor((z0 + Dp / 2) / cz - 1)), j1 = Math.min(gh - 1, Math.ceil((z1 + Dp / 2) / cz));
-    const e = poly.map((a, i) => { const b = poly[(i + 1) % poly.length]!, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l, (a.x * dz - a.z * dx) / l] as const; });
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * cx + ox0, z = (j + 0.5) * cz + oz0; let m = 1e9; for (let u = 0; u < e.length; u++) { const q = e[u]!, v = q[0] * x + q[1] * z + q[2]; if (v < m) { m = v; if (m < -0.2) break; } } const c = clamp(m / 0.26 + 0.55); if (c > 0) { const q = ((row * gh + j) * gw + i) * 2 + ch; px[q] = px[q]! * (1 - c * k); } }
-  };
-  for (let l = 0; l < nl; l++) { const L = lights[l]!; if (L.broken) continue; for (const { o, k } of occ) {
-    const od = obbDist(o, L.x, L.z); if (od > L.range * 0.75 || (od < 0.05 && L.y < o.y + o.h)) continue; // out of reach, or the lamp is part of this object
-    for (const ch of [0, 1] as const) { const p = ch ? 1.3 : 0, top = o.y + o.h; if (top <= p + 0.05 || L.y <= p + 0.1) continue; const pts: P2[] = []; for (const c of corners(o)) for (const y of [Math.max(o.y, p), top]) { const t = y >= L.y - 0.08 ? 40 : (L.y - p) / (L.y - y); pts.push({ x: L.x + (c.x - L.x) * t, z: L.z + (c.z - L.z) * t }); } raster(l + 1, ch, hull(pts), k); }
-  } }
-  // row 0: contact/corner occlusion for floor (r) and ceiling (g)
-  const segs: Obb[] = []; for (const w of ['n', 'e', 's', 'w'] as const) { const L = wallLen(inst, w), o = wpos(inst, w); let x = -L / 2; const ds = inst.doors.filter(d => d.wall === w && doorPassable(d)).map(d => d.at * wallSign[w]).sort((a, b) => a - b); for (const X of [...ds.map(q => [q - DOOR_W / 2, q + DOOR_W / 2]), [L / 2, L / 2]]) { const a = x, b = X[0]!; x = X[1]!; if (b - a < 0.02) continue; const p = rotY((a + b) / 2, 0, wallYaw[w]); segs.push({ x: o[0] + p.x, z: o[2] + p.z, hw: (b - a) / 2, hd: 0.001, rot: wallYaw[w], h, y: 0 }); } }
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const x = (i + 0.5) * cx - W / 2, z = (j + 0.5) * cz - Dp / 2; let a = 1, b = 1;
-    for (const s of segs) { const q = obbDist(s, x, z); if (q < 1.4) { const v = 1 - 0.42 * Math.exp(-q * 3.6); a *= v; b *= v; } }
-    for (const { o, wall } of occ) { if (Math.abs(o.x - x) > o.hw + o.hd + 0.9 || Math.abs(o.z - z) > o.hw + o.hd + 0.9) continue; const q = obbDist(o, x, z); if (q < 0.9) { a *= 1 - (wall ? 0.42 : 0.6) * Math.exp(-q * (wall ? 3.6 : 6)); if (o.y + o.h > h - 0.3) b *= 1 - 0.42 * Math.exp(-q * 3.6); } }
-    const q = (j * gw + i) * 2; px[q] = a * 255; px[q + 1] = b * 255;
-  }
-  const atlas = new THREE.DataTexture(px, gw, gh * rows, THREE.RGFormat, THREE.UnsignedByteType); atlas.minFilter = atlas.magFilter = THREE.LinearFilter; atlas.needsUpdate = true;
-  // bounce light: wide, soft, partly blocked by full-height partitions
-  const bw = clamp(Math.ceil(W / 1), 4, 32), bh = clamp(Math.ceil(Dp / 1), 4, 32), hf = new Uint16Array(bw * bh * 4), wc = lin(pal.wall), fc = lin(pal.floor), tint = [0, 1, 2].map(i => 0.35 + 0.65 * (wc[i]! + fc[i]!) * 0.5 / Math.max(0.05, (Math.max(...wc) + Math.max(...fc)) / 2));
-  for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
-    const x = ((i + 0.5) / bw - 0.5) * W, z = ((j + 0.5) / bh - 0.5) * Dp, s = [0, 0, 0];
-    lights.forEach((L, l) => { if (L.broken) return; const d = Math.hypot(L.x - x, L.z - z), r = L.range * 1.25; if (d > r) return; const w = (1 - (d / r) ** 2) ** 2; let v = 1; if (l < nl) { const gi = clamp(Math.floor((x / W + 0.5) * gw), 0, gw - 1), gj = clamp(Math.floor((z / Dp + 0.5) * gh), 0, gh - 1); v = 0.35 + 0.65 * px[(((l + 1) * gh + gj) * gw + gi) * 2 + 1]! / 255; } const k = (w * v * (outdoor ? 0.5 : 1.35)) / (1 + d * d * 0.09) * 0.3; s[0]! += L.r * k; s[1]! += L.g * k; s[2]! += L.b * k; });
-    for (let c = 0; c < 3; c++) hf[(j * bw + i) * 4 + c] = THREE.DataUtils.toHalfFloat(s[c]! * tint[c]!); hf[(j * bw + i) * 4 + 3] = THREE.DataUtils.toHalfFloat(1);
-  }
-  const bounce = new THREE.DataTexture(hf, bw, bh, THREE.RGBAFormat, THREE.HalfFloatType); bounce.minFilter = bounce.magFilter = THREE.LinearFilter; bounce.needsUpdate = true;
-  return { atlas, bounce, rows, gh };
+/** What hangs from a ceiling: tile grid, conduit runs, sprinklers, diffusers, beams. */
+function ceilingWorks(g: Geo, pal: FloorPalette, W: number, D: number, h: number, r: Rng) {
+  if (pal.ceilTex === 'droptile') {
+    g.paint(T.paintmetal, 0xc9c5b6, { gloss: 0.35, grime: 0.5 }); for (let x = Math.ceil(-W / 2 / 0.6) * 0.6; x < W / 2; x += 0.6) g.box(x, h - 0.007, 0, 0.024, 0.014, D, 0.002); for (let z = Math.ceil(-D / 2 / 0.6) * 0.6; z < D / 2; z += 0.6) g.box(0, h - 0.0065, z, W, 0.013, 0.024, 0.002);
+    g.box(-W / 2 + 0.012, h - 0.02, 0, 0.024, 0.02, D, 0.002).box(W / 2 - 0.012, h - 0.02, 0, 0.024, 0.02, D, 0.002).box(0, h - 0.02, -D / 2 + 0.012, W, 0.02, 0.024, 0.002).box(0, h - 0.02, D / 2 - 0.012, W, 0.02, 0.024, 0.002);
+    const n = Math.round((W * D) / 34); for (let i = 0; i < n; i++) { const x = (Math.floor(r.range(-W / 2 + 0.6, W / 2 - 0.6) / 0.6) + 0.5) * 0.6, z = (Math.floor(r.range(-D / 2 + 0.6, D / 2 - 0.6) / 0.6) + 0.5) * 0.6; if (i % 3 === 0) { g.paint(T.paintmetal, 0xb8b4a4, { gloss: 0.4 }).box(x, h - 0.03, z, 0.56, 0.03, 0.56, 0.006); g.paint(T.flat, 0x1a1916, { gloss: 0.1 }); for (let k = 0; k < 9; k++) g.box(x, h - 0.0325, z - 0.22 + k * 0.055, 0.48, 0.004, 0.03, 0); } else if (i % 3 === 1) { g.paint(T.paintmetal, 0xb7a064, { gloss: 0.8 }).cyl(x, h - 0.05, z, 0.012, 0.03, 0.05, 8).cyl(x, h - 0.056, z, 0.022, 0.022, 0.004, 10); } else g.paint(T.flat, 0xddd8c6, { gloss: 0.4 }).lathe(x, h - 0.045, z, [[0, 0], [0.045, 0.004], [0.062, 0.02], [0.065, 0.045]], 14); }
+  } else if (pal.ceilTex === 'concrete' || pal.ceilTex === 'metal') {
+    g.paint(T.paintmetal, 0x6f706a, { gloss: 0.4, grime: 0.6 }); const along = W > D, L = along ? W : D, S_ = along ? D : W; g.push(0, h, 0, along ? 0 : Math.PI / 2);
+    for (let x = -L / 2 + 1.5; x < L / 2; x += 3) { if (pal.ceilTex === 'concrete') g.finish(CT.concrete, pal.ceiling, 0.6).box(x, -0.24, 0, 0.26, 0.24, S_, 0.012); else g.paint(T.paintmetal, 0x5a5b56, { gloss: 0.35 }).box(x, -0.16, 0, 0.012, 0.15, S_, 0.002).box(x, -0.17, 0, 0.11, 0.012, S_, 0.002).box(x, -0.012, 0, 0.11, 0.012, S_, 0.002); }
+    const z = S_ * r.range(-0.3, 0.3); g.paint(T.paintmetal, 0x9a9c96, { gloss: 0.5 }).push(-L / 2, -0.33, z, 0, 0, -Math.PI / 2).cyl(0, 0, 0, 0.02, 0.02, L, 7, false).cyl(0, 0, 0.06, 0.02, 0.02, L, 7, false).cyl(0, 0, 0.11, 0.014, 0.014, L, 6, false).pop(); for (let x = -L / 2 + 0.7; x < L / 2; x += 1.5) g.box(x, -0.36, z + 0.05, 0.03, 0.012, 0.24, 0.002).box(x, -0.36, z - 0.06, 0.008, 0.36, 0.008, 0).box(x, -0.36, z + 0.16, 0.008, 0.36, 0.008, 0); g.pop();
+  } else if (pal.ceilTex === 'plaster' && pal.wallTex === 'hotel') { g.paint(T.wood, pal.trim, { gloss: 0.4 }); for (const s of [-1, 1]) g.box(s * (W / 2 - 0.07), h - 0.05, 0, 0.14, 0.05, D, 0.02).box(0, h - 0.05, s * (D / 2 - 0.07), W, 0.05, 0.14, 0.02); g.paint(T.plaster, 0xcfc2a4, { gloss: 0.1 }); const n = Math.max(1, Math.round(W / 5)); for (let i = 0; i < n; i++) g.lathe(-W / 2 + ((i + 0.5) * W) / n, h - 0.045, 0, [[0, 0.005], [0.12, 0], [0.16, 0.02], [0.3, 0.015], [0.38, 0.03], [0.44, 0.045]], 24); }
 }

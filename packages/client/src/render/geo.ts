@@ -1,6 +1,7 @@
 /** Procedural mesh builder. Everything the game draws is built from these primitives into one interleaved-ish vertex layout. */
 import * as THREE from 'three';
 import { TILE, T } from './textures.ts';
+import { MAT0, STUFF_OF } from './pbr.ts';
 
 /** Raw arrays for one draw call. */
 export class Buf {
@@ -39,8 +40,12 @@ export class Geo {
   paint(layer: number, hex: number, o: PaintOpts = {}): this {
     this.layer = layer; this.r = ((hex >> 16) & 255) / 255; this.g = ((hex >> 8) & 255) / 255; this.b = (hex & 255) / 255;
     this.gloss = o.gloss ?? 0.15; this.em = o.em ?? 0; this.grime = o.grime ?? 0.35; this.useCut = o.cut ?? false; this.uvs = o.uv ?? 1;
+    if (layer < MAT0 && !this.em && !this.useCut) { const m = STUFF_OF[layer]; if (m !== undefined) this.layer = m; } // real surfaces for everything that is not a picture, a lamp or a cut-out
+    if (this.layer >= MAT0) this.gloss = Math.min(this.gloss, 1) * 0.45;
     return this;
   }
+  /** A room finish: blends its states of repair and takes damp. */
+  finish(id: number, hex: number, grime = 0.7): this { this.paint(id, hex, { grime }); this.gloss = 1; return this; }
   /** T * Ry * Rx * Rz * S */
   push(x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1): this {
     this.stack.push(this.m);

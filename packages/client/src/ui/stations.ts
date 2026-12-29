@@ -4,7 +4,8 @@ import { REROLL_COST, appraise, unlockCost } from '@threshold/shared';
 import { FLOORS, RECIPES } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 import { attr, btn, clear, cls, h, show, sty, txt } from './dom.ts';
-import { glyph, itemIcon } from './icons.ts';
+import { itemArt } from './art.ts';
+import { glyph } from './icons.ts';
 import { archiveTitle, carried, defs, dur, flickers, floorName, floorOf, floorTitle, fullDocs, have, hex, inHub, itemName, noise, stashOf, type Ctx } from './lib.ts';
 
 export interface Panel { el: HTMLElement; update(view: GameView): void; hide?(): void }
@@ -108,7 +109,7 @@ export class TerminalPanel implements Panel {
     clear(this.list, rows.length ? rows.map(({ s, where }) => {
       const d = defs(s.itemId), sold = b.submitted?.[s.itemId] ?? 0, v = appraise(d, s.count, sold), refuse = !d ? 'legacy' : d.unique ? 'refused' : !v ? 'refused' : '';
       const box = h('input', { type: 'checkbox', checked: this.picked.has(s.uid), disabled: !!refuse, onchange: () => { if (box.checked) this.picked.add(s.uid); else this.picked.delete(s.uid); total(); } });
-      return h('label', { class: `tm-row${refuse ? ' off' : ''}` }, box, itemIcon(s.itemId, d), h('span', { class: 'tm-n' }, itemName(s.itemId), s.count > 1 ? ` x${s.count}` : '', sold >= 4 && !refuse ? h('small', null, ' price reduced') : null), h('span', { class: 'tm-w' }, where), h('span', { class: 'tm-v' }, refuse || `${v} RC`));
+      return h('label', { class: `tm-row${refuse ? ' off' : ''}` }, box, itemArt(s.itemId, d), h('span', { class: 'tm-n' }, itemName(s.itemId), s.count > 1 ? ` x${s.count}` : '', sold >= 4 && !refuse ? h('small', null, ' price reduced') : null), h('span', { class: 'tm-w' }, where), h('span', { class: 'tm-v' }, refuse || `${v} RC`));
     }) : h('p', { class: 'empty' }, 'Nothing to submit. Bring something back.'));
     clear(this.cat, b.catalog.length ? b.catalog.map((c, i) => ({ c, i })).sort((a, z) => Number(!a.c.stock) - Number(!z.c.stock)).map(({ c, i }) => this.slot(view, c, i)) : h('p', { class: 'empty' }, 'Catalog empty.'));
     this.list.scrollTop = sc; this.cat.scrollTop = sc2; total();
@@ -116,7 +117,7 @@ export class TerminalPanel implements Panel {
   private slot(view: GameView, c: CatalogSlot, i: number) {
     const b = view.base!, d = defs(c.itemId), bp = !c.blueprint || b.blueprints.includes(c.blueprint), mats = affordable(view, c.components);
     const why = c.stock <= 0 ? 'Sold out' : !bp ? 'Needs blueprint' : b.rc < c.cost ? 'Not enough RC' : !mats ? 'Missing parts' : '';
-    return h('div', { class: `tm-slot${why ? ' off' : ''}` }, itemIcon(c.itemId, d), h('div', null, h('b', null, itemName(c.itemId)), h('p', null, d?.furniture?.effect ?? d?.description ?? 'No record'),
+    return h('div', { class: `tm-slot${why ? ' off' : ''}` }, itemArt(c.itemId, d), h('div', null, h('b', null, itemName(c.itemId)), h('p', null, d?.furniture?.effect ?? d?.description ?? 'No record'),
       !bp ? h('ul', { class: 'costs' }, h('li', { class: 'no' }, glyph('lock'), itemName(c.blueprint!))) : null, c.components && Object.keys(c.components).length ? costs(view, c.components) : null),
       h('div', { class: 'tm-buy' }, h('span', null, `${c.cost} RC`), h('span', { class: 'mut' }, c.stock > 0 ? `${c.stock} left` : ''), btn(why || 'Buy', () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i }), { disabled: !!why })));
   }
@@ -138,11 +139,11 @@ export class CraftPanel implements Panel {
     const known = (r: RecipeDef) => !/^(Needs|Document)/.test(why(r));
     const list = [...RECIPES.values()].filter(r => r.station === this.station).sort((a, z) => Number(!!why(a)) - Number(!!why(z)) || Number(known(z)) - Number(known(a)) || a.name.localeCompare(z.name));
     const cur = list.find(r => r.id === this.pick) ?? list[0], sc = this.el.firstElementChild?.scrollTop ?? 0;
-    const row = (r: RecipeDef) => { const w = why(r); return h('button', { type: 'button', class: `cr-row${r === cur ? ' on' : ''}${w ? ' off' : ''}`, onclick: () => { this.pick = r.id; } }, itemIcon(r.output.id, defs(r.output.id)), h('span', null, h('b', null, r.name), h('small', null, w || 'Ready to make'))); };
+    const row = (r: RecipeDef) => { const w = why(r); return h('button', { type: 'button', class: `cr-row${r === cur ? ' on' : ''}${w ? ' off' : ''}`, onclick: () => { this.pick = r.id; } }, itemArt(r.output.id, defs(r.output.id)), h('span', null, h('b', null, r.name), h('small', null, w || 'Ready to make'))); };
     let det: Node = h('p', { class: 'mut' }, this.station === 'hand' ? 'Nothing you can make by hand.' : 'No recipes here.');
     if (cur) {
       const w = why(cur), od = defs(cur.output.id);
-      det = h('div', { class: 'cr-det' }, h('div', { class: 'cr-h' }, itemIcon(cur.output.id, od), h('div', null, h('h2', null, cur.name), h('p', { class: 'mut' }, `Makes ${cur.output.count} ${itemName(cur.output.id)}`))), h('p', null, od?.description ?? ''),
+      det = h('div', { class: 'cr-det' }, h('div', { class: 'cr-h' }, itemArt(cur.output.id, od), h('div', null, h('h2', null, cur.name), h('p', { class: 'mut' }, `Makes ${cur.output.count} ${itemName(cur.output.id)}`))), h('p', null, od?.description ?? ''),
         h('h3', null, 'Materials'), costs(view, cur.inputs), cur.requiresDocs?.length || cur.blueprint ? h('div', null, h('h3', null, 'Knowledge'), h('ul', { class: 'costs' }, cur.blueprint ? h('li', { class: b?.blueprints.includes(cur.blueprint) ? 'ok' : 'no' }, glyph(b?.blueprints.includes(cur.blueprint) ? 'check' : 'lock'), itemName(cur.blueprint)) : null, (cur.requiresDocs ?? []).map(d => h('li', { class: b?.archive[d]?.level === 2 ? 'ok' : 'no' }, glyph(b?.archive[d]?.level === 2 ? 'check' : 'eye'), archiveTitle(d))))) : null,
         h('p', { class: 'mut' }, `Takes ${dur(cur.time)}${cur.power ? `, uses ${cur.power} power` : ''}. ${inHub(view) ? 'Materials come from what you carry and the stash.' : 'Materials come from what you carry.'}`),
         btn(w || (this.station === 'stove' ? 'Cook' : 'Make'), () => this.ctx.send({ t: 'craft', recipe: cur.id }), { class: 'pri', disabled: !!w || !!view.self.action }));

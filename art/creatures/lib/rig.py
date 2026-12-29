@@ -128,7 +128,7 @@ def bvh(name):
 def retarget(sk, name, a=0.0, b=None, yaw=True, bend=None):
     """mocap segment [a,b] seconds as a Clip on sk (human joint names). Heading is removed; travel is left in p."""
     d = bvh(name); f0 = int(a*FPS)+1; f1 = len(d['G']) if b is None else min(len(d['G']), int(b*FPS)+1); G = d['G'][f0:f1]; T = len(G); c = Clip(sk, T, False); O = np.empty((T, sk.n, 3, 3)); ii = {n: i for i, n in enumerate(d['names'])}
-    hip = G[:, ii['Hips']]; fw = hip[:, :, 2]; yw = np.unwrap(np.arctan2(fw[:, 0], fw[:, 2])); k = min(T, 61); ys = np.convolve(np.pad(yw, k//2, 'edge'), np.ones(k)/k, 'valid')[:T] if yaw else np.full(T, yw[0]); Y = Ro.from_euler('y', -ys).as_matrix()
+    hip = G[:, ii['Hips']]; fw = hip[:, :, 2]; yw = np.unwrap(np.arctan2(fw[:, 0], fw[:, 2])); k = min(T, 61); ys = np.convolve(np.pad(yw, k//2, 'edge'), np.ones(k)/k, 'valid')[:T] if yaw else np.full(T, yw[0]); Y = Ro.from_euler('y', -ys[:, None]).as_matrix()
     def srcdir(n):  # rest direction of the source bone
         kid = {'upperarm': 'forearm', 'forearm': 'hand', 'thigh': 'shin', 'shin': 'foot', 'shoulder': 'upperarm'}.get(n[:-2])
         return d['off'][ii[BV[kid+n[-2:]]]] if kid else None
@@ -147,12 +147,14 @@ def retarget(sk, name, a=0.0, b=None, yaw=True, bend=None):
 def fixhips(c):
     """root sits at the floor: put travel on it so the hips pivot about themselves"""
     j = c.sk.ix('hips'); return c
-def loopify(c, lo=0.8, hi=2.2, k=8, start=None, sway=0.5):
+def loopify(c, lo=0.8, hi=2.2, k=8, start=None, sway=0.5, vmin=0.3, still=0.02):
     """find the best repeating stretch, remove forward travel, cross-fade the seam"""
     G, P = c.fk(); Q = P-P[:, c.sk.ix('hips')][:, None]; F = Q.reshape(c.T, -1); a, b = int(lo*c.fps), int(hi*c.fps); best = (1e9, 0, a)
     for s0 in (range(0, c.T-a-k-1, 2) if start is None else [int(start*c.fps)]):
         for n in range(a, min(b, c.T-s0-k-1)):
-            e = np.abs(F[s0:s0+k]-F[s0+n:s0+n+k]).mean()*(1+0.0*n)
+            tv = np.linalg.norm((c.p[s0+n]-c.p[s0])[[0, 2]])/(n/c.fps)
+            if tv < vmin or np.abs(F[s0]-F[s0+n//2]).mean() < still: continue
+            e = np.abs(F[s0:s0+k]-F[s0+n:s0+n+k]).mean()
             if e < best[0]: best = (e, s0, n)
     e, s0, n = best; r = c.copy(); A = c.l[s0:s0+n].copy(); T = c.l[s0+n:s0+n+k]; p = c.p[s0:s0+n+k].copy(); tr = (c.p[s0+n]-c.p[s0])/n; q = p-np.arange(n+k)[:, None]*tr*[1, 0, 1]; q[:, [0, 2]] -= q[:n, [0, 2]].mean(0); w = np.linspace(1, 0, k, endpoint=False); w = w*w*(3-2*w); A[:k] = mixr(A[:k], T, w[:, None]); q[:k] = q[:k]*(1-w)[:, None]+q[n:n+k]*w[:, None]; r.l = A; r.p = q[:n]*[sway, 1, sway]; r.loop = True; r.meta['seam'] = e; return r
 

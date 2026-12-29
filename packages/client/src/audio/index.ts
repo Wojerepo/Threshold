@@ -9,15 +9,16 @@
  */
 import * as content from '@threshold/content';
 import {
-  clamp, defaultSettings, forward, lerp, rotY, waterDepthAt, wrapAngle, yawTo,
-  type AmbienceDef, type EntityDef, type EntityView, type FloorDef, type GameEvent, type PlayerView, type RoomInst, type Settings, type SoundKey,
+  clamp, defaultSettings, forward, furnitureObbs, rayObb, lerp, rotY, waterDepthAt, wrapAngle, yawTo,
+  type AmbienceDef, type EntityDef, type EntityView, type FloorDef, type GameEvent, type ItemDef, type Obb, type PlayerView, type RoomInst, type Settings, type SoundKey,
 } from '@threshold/shared';
 import type { GameView, IAudio } from '../contracts.ts';
+import { boot, breath, buildWork, cough, ember, jingle, kitOf, maskTone, packCreak, rustle, suitVoice, tankDrip, type Kit } from './gear.ts';
 import { RadioTune } from './radio.ts';
 import { Space, roomVolume, type Heard } from './space.ts';
 import { Bank, Brush, ONESHOTS, RECIPES, step, type Surface, type VoiceKind } from './synth.ts';
 
-const lib = content as unknown as { FLOORS?: Map<string, FloorDef>; ENTITIES?: Map<string, EntityDef> };
+const lib = content as unknown as { FLOORS?: Map<string, FloorDef>; ENTITIES?: Map<string, EntityDef>; ITEMS?: Map<string, ItemDef> };
 const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 const HUB: AmbienceDef = { hum: 0.22, hvac: 0.2, drip: 0.05, wind: 0.04, machinery: 0.05, water: 0, tone: 55, reverb: 0.18, footstep: 'concrete', oneshots: ['creak', 'pipe'] };
 const UNKNOWN: AmbienceDef = { ...HUB, hum: 0.3, hvac: 0.3, tone: 50, reverb: 0.4, footstep: 'carpet' };
@@ -39,11 +40,14 @@ const VOCAL: Record<Exclude<EntityDef['voice'], 'silence'>, { kind: VoiceKind; k
 /** shapes that make no footfalls */
 const FLOATS = new Set(['moth', 'swarm', 'grin', 'eye', 'window', 'puddle', 'leviathan', 'wraith']);
 
+interface Spot2 { uid: string; x: number; z: number }
 interface Spot { room: string; x: number; z: number }
 interface Rig { panner: PannerNode; lp: BiquadFilterNode; gain: GainNode }
 interface Loop { rig: Rig; stop(): void; pitch?: AudioParam; seen: boolean }
 interface Beast { def?: EntityDef; rig: Rig; room: string; x: number; z: number; stride: number; steps: (Spot & { at: number; v: number })[]; nextVocal: number; hushUntil: number; nextHush: number; seen: boolean }
-interface Voice { el: HTMLAudioElement | null; rig: Rig; radio: GainNode; hiss: GainNode; nodes: AudioNode[]; hissSrc: AudioBufferSourceNode; wasTalking: boolean }
+interface Voice { el: HTMLAudioElement | null; rig: Rig; radio: GainNode; hiss: GainNode; nodes: AudioNode[]; hissSrc: AudioBufferSourceNode; wasTalking: boolean; mask: { hp: BiquadFilterNode; lp: BiquadFilterNode; peak: BiquadFilterNode; gain: GainNode } }
+/** other people: footfalls, breathing, building */
+interface Walker { stride: number; effort: number; inhale: boolean; nextBreath: number; work: number; nextWork: number; key: string; kit: Kit }
 
 export class AudioEngine implements IAudio {
   onCaption: IAudio['onCaption'] = null;
@@ -56,12 +60,16 @@ export class AudioEngine implements IAudio {
   private beds!: Record<'hum' | 'buzz' | 'drone' | 'hvac' | 'wind' | 'machinery' | 'water', GainNode>;
   private drones: OscillatorNode[] = []; private droneTone = 0;
   private thresh!: { gain: GainNode; pulse: GainNode; panner: PannerNode; osc: OscillatorNode[] };
-  private loops = new Map<string, Loop>(); private beasts = new Map<string, Beast>(); private walkers = new Map<string, { stride: number }>(); private voices = new Map<string, Voice>();
+  private loops = new Map<string, Loop>(); private beasts = new Map<string, Beast>(); private walkers = new Map<string, Walker>(); private voices = new Map<string, Voice>();
   private tune: RadioTune | null = null;
   private live = 0; private lastKey = new Map<SoundKey, number>(); private said = new Map<string, number>(); private lastCaption = -9;
-  private stride = 0; private next = { drip: 1, thump: 1, shot: 8, beat: 0, breath: 0, whisper: 6, phantom: 10, dropout: 5 }; private pulse = 0;
-  private inhale = false; private wasBlackout = false; private lit = 1; private power: string | null = null;
+  private stride = 0; private next = { drip: 1, thump: 1, shot: 8, beat: 0, whisper: 6, phantom: 10, dropout: 5 }; private pulse = 0;
+  private inhale = false; private airT = 0; private wasBlackout = false; private lit = 1; private power: string | null = null;
   private view: GameView | null = null;
+  private lungs!: GainNode; private bag!: GainNode; private fan!: GainNode; private room!: BiquadFilterNode; private tickBuf!: AudioBuffer;
+  private kit = kitOf([]); private kitKey = ''; private effort = 0; private calm = 0; private turned = 0; private lastYaw = 0; private lastRoom = '';
+  private work = { i: 0, next: 0, cough: 0, ember: 0, drip: 3 };
+  private walls: Obb[] = []; private decks: { o: Obb; s: Surface }[] = []; private baseRev = -1; private enclosed = 0; private probeAt = 0; private blocked = new Map<string, boolean>();
 
   constructor(readonly ctx: BaseAudioContext, out: AudioNode = ctx.destination) {
     const c = ctx;
@@ -82,6 +90,12 @@ export class AudioEngine implements IAudio {
     this.bus = { amb: gain(this.s.ambience, this.dry), fx: gain(this.s.effects, this.dry), music: gain(this.s.music, this.dry), voice: gain(this.s.voice, this.master), self: gain(this.s.effects, this.master) };
     this.send = gain(0.2);
     for (let i = 0; i < 2; i++) { const g = gain(0, this.dry), conv = c.createConvolver(); this.send.connect(conv); conv.connect(g); this.verbs.push({ conv, gain: g }); }
+    // the player's own breath: its own level, plus the few centimetres of rubber it bounces around in
+    this.lungs = gain(1.5, this.bus.self); this.bag = gain(0.1);
+    const slap = c.createDelay(0.05), back = gain(0.42), dull = c.createBiquadFilter(); slap.delayTime.value = 0.0085; dull.type = 'lowpass'; dull.frequency.value = 1500;
+    this.lungs.connect(this.bag); this.bag.connect(slap).connect(dull).connect(this.bus.self); dull.connect(back).connect(slap);
+    this.tickBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.02), c.sampleRate);
+    const d = this.tickBuf.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / c.sampleRate; d[i] = (Math.sin(t * 6.283 * 2700) * 0.6 + (Math.random() * 2 - 1) * 0.5) * Math.exp(-t * 700); }
     this.buildBeds();
   }
 
@@ -144,7 +158,7 @@ export class AudioEngine implements IAudio {
 
   // ---- continuous beds ------------------------------------------------------------------------------------------
   private buildBeds() {
-    const c = this.ctx, amb = this.bus.amb;
+    const c = this.ctx, amb = this.room = c.createBiquadFilter(); amb.type = 'lowpass'; amb.frequency.value = 20000; amb.connect(this.bus.amb);
     const g = (v = 0, to: AudioNode = amb) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     const noise = (buf: AudioBuffer, rate = 1) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * 2); return s; };
     const filt = (type: BiquadFilterType, f: number, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
@@ -169,6 +183,9 @@ export class AudioEngine implements IAudio {
     const gain = g(0, panner), pulse = g(0.6, gain), lp = filt('lowpass', 520); lp.connect(pulse);
     const osc = [55, 82.7, 110.6, 164.4].map((f, i) => { const o = c.createOscillator(); o.type = i % 2 ? 'triangle' : 'sawtooth'; o.frequency.value = f; o.connect(g(0.42 / (i + 1), lp)); o.start(); return o; });
     this.thresh = { gain, pulse, panner, osc };
+    // the blower in a sealed suit
+    this.fan = g(0, this.bus.self); noise(this.bank.brown, 1.4).connect(filt('bandpass', 520, 0.8)).connect(this.fan);
+    for (const [f, a] of [[187, 0.09], [374.6, 0.045]] as const) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(g(a, this.fan)); o.start(); }
   }
   private impulse(secs: number, bright: number): AudioBuffer {
     const key = `${secs.toFixed(1)}:${bright}`;
@@ -187,7 +204,7 @@ export class AudioEngine implements IAudio {
   private setRoom(r: RoomInst | undefined, a: AmbienceDef) {
     if (!r) return;
     const soft = a.footstep === 'carpet' || a.footstep === 'snow';
-    const raw = r.features.outdoor ? 0.4 : (0.18 + Math.cbrt(roomVolume(r)) * 0.16) * (0.5 + a.reverb * 1.7) * (soft ? 0.6 : 1);
+    const raw = r.features.outdoor ? 0.4 : (0.18 + Math.cbrt(roomVolume(r)) * 0.16) * (0.5 + a.reverb * 1.7) * (soft ? 0.6 : 1) * (1 - 0.55 * this.enclosed);
     const secs = Math.max(0.4, Math.round(clamp(raw, 0.2, 4.5) * 2.5) / 2.5), key = `${secs}:${soft}`;  // 0.4 s steps keep the cache small
     this.set(this.send.gain, (0.12 + a.reverb * 0.55) * (soft ? 0.6 : 1), 0.4);
     if (key === this.verbKey) return;
@@ -198,6 +215,7 @@ export class AudioEngine implements IAudio {
   }
   private surfaceAt(v: GameView, at: Spot): Surface {
     const r = v.rooms.get(at.room);
+    if (r?.floorId === 'hub') for (const d of this.decks) { const l = rotY(at.x - d.o.x, at.z - d.o.z, -d.o.rot); if (Math.abs(l.x) <= d.o.hw && Math.abs(l.z) <= d.o.hd) return d.s; }
     return !r ? 'concrete' : waterDepthAt(r, at.x, at.z) > 0.04 ? 'water' : this.ambienceOf(r).footstep;
   }
   private ambienceOf(r: RoomInst | undefined): AmbienceDef { return !r || r.floorId === 'hub' ? HUB : lib.FLOORS?.get(r.floorId)?.ambience ?? UNKNOWN; }
@@ -229,6 +247,7 @@ export class AudioEngine implements IAudio {
       case 'doc': this.play('page', null, 0.6); break;
       case 'milestone': this.play('unlock', null, 0.7); break;
       case 'ping': this.play('ping', { room: ev.room, x: ev.x, z: ev.z }, 1.2); break;
+      case 'caption': if (ev.text === '[you cough]') this.hack(0.8); break; // the interface shows the text
       case 'chat': if (ev.radio) this.squelch(0.5); break;
     }
   }
@@ -238,6 +257,7 @@ export class AudioEngine implements IAudio {
     if (L.positionX) { L.positionX.value = p.x; L.positionZ.value = p.z; L.forwardX.value = f.x; L.forwardY.value = 0; L.forwardZ.value = f.z; }
     else { L.setPosition(p.x, 0, p.z); L.setOrientation(f.x, 0, f.z, 0, 1, 0); }
     const room = view.rooms.get(p.room), a = this.ambienceOf(room), hub = !room || room.floorId === 'hub';
+    this.wearing(view); this.shelter(view, hub, now);
     this.setRoom(room, a);
     this.ambience(view, room, a, hub, dt, now);
     this.selfSteps(view, room, dt);
@@ -245,7 +265,7 @@ export class AudioEngine implements IAudio {
     this.creatures(view, dt, now);
     this.hubLoops(view, hub);
     this.threshold(view, now, dt);
-    this.mind(view, now);
+    this.mind(view, now); this.breathing(view, now, dt); this.dosimeter(view, now, dt); this.building(view, now);
     for (const [id, v] of this.voices) this.placeVoice(id, v, view);
   }
 
@@ -294,24 +314,32 @@ export class AudioEngine implements IAudio {
   }
   private selfSteps(view: GameView, room: RoomInst | undefined, dt: number) {
     const p = view.pose;
+    // turning on the spot moves the suit too; walking through a door also turns the coordinates, so skip that frame
+    if (p.room === this.lastRoom) this.turned += Math.abs(wrapAngle(p.yaw - this.lastYaw)); this.lastYaw = p.yaw; this.lastRoom = p.room;
+    if (this.turned > 1.6) { this.turned = 0; if (p.speed < 0.25 && !view.self.hiding) this.foley(this.kit, 0.4, null); }
     if (view.self.state !== 'alive' || !room || p.speed < 0.25) { this.stride = Math.min(this.stride, 0.45); return; }
     this.stride += p.speed * dt;
     if (this.stride < (p.sprinting ? 1.25 : p.crouch ? 0.6 : 0.82)) return;
     this.stride = 0;
     const s = this.surfaceAt(view, p);
-    this.shot(b => step(b, s), null, (p.sprinting ? 0.85 : p.crouch ? 0.16 : 0.42) * rnd(0.85, 1.1));
+    this.shot(b => boot(b, s, this.kit.feet, 1, p.sprinting), null, (p.sprinting ? 0.6 : p.crouch ? 0.16 : 0.4) * rnd(0.85, 1.1));
+    this.foley(this.kit, p.sprinting ? 1 : p.crouch ? 0.3 : 0.55, null);
+    if (this.kit.pack && Math.random() < 0.12) this.shot(b => packCreak(b, 1), null, p.sprinting ? 0.8 : 0.4);
     if (view.self.carrying && Math.random() < 0.35) this.shot(b => ONESHOTS.creak.play(b, s), null, 0.25);
   }
   private others(view: GameView, dt: number) {
     const here = new Set<string>();
     for (const p of view.players) {
       here.add(p.id);
-      let w = this.walkers.get(p.id); if (!w) this.walkers.set(p.id, (w = { stride: Math.random() * 0.8 }));
+      let w = this.walkers.get(p.id); if (!w) this.walkers.set(p.id, (w = { stride: Math.random() * 0.8, effort: 0, inhale: false, nextBreath: this.ctx.currentTime + rnd(0, 2), work: 0, nextWork: 0, key: '', kit: this.kit }));
+      const key = p.wear?.join() ?? ''; if (key !== w.key) { w.key = key; w.kit = kitOf(p.wear); }
+      if (p.state !== 'dead') this.mateBreath(view, p, w, dt);
       if (p.state !== 'alive' || !p.moving) { w.stride = 0.4; continue; }
       w.stride += (p.moving === 2 ? 4.6 : p.crouch ? 1.2 : 2.5) * dt;
       if (w.stride < (p.moving === 2 ? 1.25 : 0.82)) continue;
       w.stride = 0;
-      const h = this.shot(b => step(b, this.surfaceAt(view, p)), p, p.moving === 2 ? 1.5 : p.crouch ? 0.3 : 0.85);
+      const kit = w.kit; this.foley(kit, p.moving === 2 ? 1 : 0.5, p);
+      const h = this.shot(b => boot(b, this.surfaceAt(view, p), kit.feet, 1, p.moving === 2), p, p.moving === 2 ? 1.5 : p.crouch ? 0.3 : 0.85);
       if (h && h.hops > 0) this.caption('[footsteps]', h, 12);
     }
     for (const id of this.walkers.keys()) if (!here.has(id)) this.walkers.delete(id);
@@ -378,16 +406,24 @@ export class AudioEngine implements IAudio {
       const live = base.power.state !== 'blackout';
       const keep = (id: string, x: number, z: number, level: number, make: () => Omit<Loop, 'seen'>, volt = 1) => {
         let l = this.loops.get(id); if (!l) this.loops.set(id, (l = { ...make(), seen: true }));
-        l.seen = true; this.place(l.rig, this.space.locate(view, home.id, x, z), level);
+        l.seen = true; this.place(l.rig, this.behind(id, view, home.id, x, z), level);
         if (l.pitch) this.set(l.pitch, 0.7 + 0.3 * clamp(volt), 0.4);
       };
+      const fires: Spot2[] = [], wet: Spot2[] = [], now = this.ctx.currentTime;
       for (const f of base.furniture) {
         const id = f.itemId, powered = f.powered && f.on;
         if (/\.(fridge|freezer)\./.test(id) && powered) keep(f.uid, f.x, f.z, 0.2, () => this.motor([50, 100, 150.4, 201], 260, 0.1), f.volt);
+        else if (/\.generator\.large$/.test(id)) { if (f.on && (f.fuel === undefined || f.fuel > 0)) keep(f.uid, f.x, f.z, 0.85, () => this.motor([22, 44, 66.4, 88, 131], 360, 0.8, 11)); }
+        else if (/\.scrubber\./.test(id)) { if (powered) keep(f.uid, f.x, f.z, 0.3, () => this.motor([98, 196.6], 900, 1.3), f.volt); }
+        else if (/\.stove\.wood$/.test(id)) { if (f.on) { keep(f.uid, f.x, f.z, 0.34, () => this.motor([41], 240, 1.6)); fires.push(f); } }
+        else if (/\.(tank|still)\.water$/.test(id)) wet.push(f);
         else if (/\.generator\./.test(id) && f.on && (id.includes('anomalous') || f.fuel === undefined || f.fuel > 0)) keep(f.uid, f.x, f.z, 0.6, () => this.motor([31, 62, 93.5, 124], 480, 0.5, 15.5));
         else if (/\.(stove|kettle)\./.test(id) && powered && view.self.station === 'stove') keep(f.uid, f.x, f.z, 0.3, () => this.kettle());
-        else if (id === 'furniture.radio.tabletop' && powered) radio ??= { room: home.id, x: f.x, z: f.z, level: 0.55 };
+        else if ((id === 'furniture.radio.tabletop' || id === 'furniture.radio.station') && powered) radio ??= { room: home.id, x: f.x, z: f.z, level: 0.55 };
       }
+      const say = (list: Spot2[], draw: (b: Brush) => void, vol: number) => { const f = list[Math.floor(Math.random() * list.length)]!; if (this.behind(f.uid, view, home.id, f.x, f.z)) this.shot(draw, { room: home.id, x: f.x, z: f.z }, vol, { to: this.bus.amb, ...(this.blocked.get(f.uid) ? { cut: 1300 } : {}) }); };
+      if (fires.length && now > this.work.ember) { this.work.ember = now + (Math.random() < 0.3 ? rnd(0.02, 0.08) : rnd(0.15, 1.1)); say(fires, ember, 0.7); this.caption('[a stove crackling]', this.space.locate(view, home.id, fires[0]!.x, fires[0]!.z), 300); }
+      if (wet.length && now > this.work.drip) { this.work.drip = now + rnd(1.6, 6); say(wet, tankDrip, 0.4); }
       const term = home.props.find(p => p.kind === 'fix_terminal');
       if (term && live) keep('terminal', term.x, term.z, 0.11, () => this.motor([118, 236.5], 700, 0.6));
       if (!radio && live && !base.furniture.some(f => f.itemId === 'furniture.radio.tabletop')) radio = { room: home.id, x: home.w * 0.42, z: -home.d * 0.42, level: 0.1 }; // someone left one on behind the wall
@@ -397,7 +433,7 @@ export class AudioEngine implements IAudio {
     if (radio && hub) {
       this.tune ??= new RadioTune(this.bank, this.rig(this.bus.music, false, 0.35));
       this.tune.tick();
-      const h = this.space.locate(view, radio.room, radio.x, radio.z); this.place(this.tune.rig, h, radio.level);
+      const h = this.behind('radio', view, radio.room, radio.x, radio.z); this.place(this.tune.rig, h, radio.level);
       if (radio.level > 0.3) this.caption('[a radio, playing something from before]', h, 240);
     } else if (this.tune) this.place(this.tune.rig, null, 0);
   }
@@ -440,7 +476,8 @@ export class AudioEngine implements IAudio {
     const g = clamp(Math.max(k.sanity, k.stability * 0.9, k.proximity * 0.75) + k.base * 0.3) * clamp(this.s.glitch);
     this.set(this.wow.gain, 0.00025 * g + 0.0032 * g * g, 0.4); this.set(this.flutter.gain, 0.00014 * g * g, 0.4);
     const under = me.breath < 0.999 && waterDepthAt(room ?? NOWHERE, p.x, p.z) > 1;
-    this.set(this.tone.frequency, under ? 420 : me.state === 'downed' ? 900 : lerp(20000, 5200, Math.max(clamp(k.health * 1.3 - 0.4), g * 0.5)), 0.2);
+    const hood = this.kit.body === 'hazmat_sealed' ? 3400 : this.kit.has.has('trapper_hat') ? 7000 : 20000; // what covers the ears
+    this.set(this.tone.frequency, under ? 420 : me.state === 'downed' ? 900 : Math.min(hood, lerp(20000, 5200, Math.max(clamp(k.health * 1.3 - 0.4), g * 0.5))), 0.2);
     if (g > 0.35 && now > this.next.dropout) {
       const len = rnd(0.03, 0.05 + 0.22 * g), d = this.drop.gain;
       this.next.dropout = now + len + 0.1 + rnd(2, 12) / (0.3 + g);
@@ -453,12 +490,6 @@ export class AudioEngine implements IAudio {
       this.next.beat = now + 60 / lerp(62, 138, heart);
       this.shot(b => b.tone('sine', 62, 38, 0, 0.13, 0.5, 0.008).tone('sine', 52, 34, 0.19 - heart * 0.05, 0.14, 0.34, 0.008), null, 0.18 + 0.6 * heart, { to: this.bus.self });
       if (heart > 0.25) this.caption('[heartbeat]', null, 25);
-    }
-    const effort = Math.max(clamp((bad - 0.4) / 0.6), clamp((35 - me.stamina) / 35), me.sick ? 0.3 : 0);
-    if (effort > 0.05 && !under && now > this.next.breath) {
-      const len = lerp(1.5, 0.55, effort), inhale = this.inhale = !this.inhale; this.next.breath = now + len * (inhale ? 1 : 1.15);
-      this.shot(b => { if (inhale) b.noise(0, len * 0.8, 0.17, 'bandpass', 900, 1700, 1.1, len * 0.4); else b.noise(0, len * 0.9, 0.2, 'bandpass', 1100, 520, 1, len * 0.25); }, null, 0.2 + 0.5 * effort, { to: this.bus.self });
-      if (bad > 0.6) this.caption('[ragged breathing]', null, 30);
     }
     if (bad > 0.5 && now > this.next.whisper) {
       this.next.whisper = now + rnd(4, 15) / (0.4 + bad);
@@ -474,6 +505,92 @@ export class AudioEngine implements IAudio {
     }
   }
 
+  // ---- what you are wearing -------------------------------------------------------------------------------------
+  private wearing(view: GameView) {
+    const key = view.self.wear?.join() ?? ''; if (key === this.kitKey) return;
+    this.kitKey = key; this.kit = kitOf(view.self.wear);
+    const suit = this.kit.body === 'hazmat_sealed';
+    this.set(this.bag.gain, Math.min(0.7, maskTone(this.kit).close + (suit ? 0.35 : 0)), 0.2);
+    this.set(this.fan.gain, suit ? 0.05 : 0, 0.8);
+    if (suit) this.caption('[the suit fan whirs]', null, 600);
+  }
+  /** Always there, almost never noticed: rest is slow, shallow and settles further the longer you stay calm. */
+  private breathing(view: GameView, now: number, dt: number) {
+    const me = view.self, p = view.pose, k = me.corruption; if (me.state === 'dead') return;
+    const own = this.kit.mask === 'mask_rebreather' || this.kit.body === 'hazmat_sealed';
+    const under = me.breath < 0.999 && waterDepthAt(view.rooms.get(p.room) ?? NOWHERE, p.x, p.z) > 1;
+    const want = clamp(Math.max(clamp((70 - me.stamina) / 60), p.sprinting ? 0.65 : 0, clamp((k.sanity - 0.35) / 0.65) * 0.9, clamp(k.health - 0.3) * 0.8, k.proximity * 0.5, me.sick ? 0.35 : 0, me.state === 'downed' ? 0.8 : 0, me.carrying ? 0.3 : 0));
+    this.effort += (want - this.effort) * Math.min(1, dt / (want > this.effort ? 1.6 : 6));
+    this.calm = this.effort < 0.12 ? Math.min(1, this.calm + dt / 90) : 0;
+    const strain = clamp((0.22 - (me.filter ?? 1)) / 0.22), m = maskTone(this.kit);
+    if (me.badAir && strain > 0.9 && now > this.work.cough) { this.hack(0.6); this.caption('[muffled cough]', null, 12); }
+    if (now < this.airT || (under && !own)) return;
+    const e = this.effort, hard = clamp(e + strain * 0.4), len = lerp(1.55, 0.5, e) * (1 + strain * 0.25) * rnd(0.92, 1.1), inhale = this.inhale = !this.inhale;
+    this.airT = now + len + (inhale ? lerp(0.25, 0.03, e) : lerp(1.7, 0.06, hard) * rnd(0.8, 1.25));
+    this.shot(b => breath(b, m, inhale, len, hard, strain), null, lerp(0.62, 0.95, e) * (1 - 0.45 * this.calm) * (view.uiOpen ? 0.75 : 1), { to: this.lungs, force: true });
+    if (k.sanity > 0.6) this.caption('[ragged breathing]', null, 30);
+    else if (strain > 0.3) this.caption('[breath dragging through a spent filter]', null, 45);
+    else if (e > 0.6) this.caption('[heavy breathing through the mask]', null, 60);
+  }
+  private hack(vol: number) { const now = this.ctx.currentTime; if (now < this.work.cough - 3) return; this.work.cough = now + rnd(5, 10); this.airT = Math.max(this.airT, now + 1.1); this.shot(b => cough(b, maskTone(this.kit), 0.6), null, vol * 0.55, { to: this.lungs, force: true }); }
+  private mateBreath(view: GameView, p: PlayerView, w: Walker, dt: number) {
+    const now = this.ctx.currentTime, want = p.state === 'downed' ? 0.9 : p.moving === 2 ? 0.75 : p.moving ? 0.25 : 0.08;
+    w.effort += (want - w.effort) * Math.min(1, dt / (want > w.effort ? 2 : 6));
+    if (now < w.nextBreath) return;
+    const len = lerp(1.5, 0.55, w.effort) * rnd(0.9, 1.1); w.inhale = !w.inhale; w.nextBreath = now + len + (w.inhale ? 0.2 : lerp(1.4, 0.1, w.effort));
+    const h = this.space.locate(view, p.room, p.x, p.z); if (!h || h.hops > 1) return;
+    const d = Math.hypot(h.x - view.pose.x, h.z - view.pose.z); if (d > 4.2) return;
+    this.shot(b => breath(b, maskTone(w.kit), w.inhale, len, 0.35 + w.effort * 0.65, 0), p, 1.1 * clamp((4.2 - d) / 1.5), { hrtf: true });
+  }
+  private foley(k: Kit, v: number, at: Spot | null) {
+    this.shot(b => { rustle(b, k.body, v, 0.02); if (k.metal && Math.random() < 0.35 + k.metal * 0.5) jingle(b, v * Math.min(1, 0.4 + k.metal), 0.03); }, at, at ? 0.9 : 0.6);
+  }
+  private dosimeter(view: GameView, now: number, dt: number) {
+    if (!this.kit.has.has('dosimeter') || view.self.state === 'dead') return;
+    const k = view.self.corruption, s = clamp(k.stability), rate = 0.25 + 26 * s * s + 5 * clamp(k.proximity) * s;
+    for (let i = 0, t = 0; i < 6; i++) { // random arrivals, like the real thing
+      t -= Math.log(1 - Math.random()) / rate; if (t > dt) break;
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = this.tickBuf; src.playbackRate.value = rnd(0.96, 1.04); g.gain.value = 0.11; src.connect(g).connect(this.bus.self); src.start(now + 0.01 + t);
+    }
+    if (s > 0.55) this.caption('[the dosimeter is ticking fast]', null, 25); else if (s > 0.25) this.caption('[the dosimeter ticks]', null, 60);
+  }
+
+  // ---- shelter --------------------------------------------------------------------------------------------------
+  private building(view: GameView, now: number) {
+    if (/^(Building|Making)/.test(view.self.action?.label ?? '') && view.self.state === 'alive') { if (now > this.work.next) this.shot(b => { this.work.next = now + buildWork(b, this.work.i++); }, null, 0.5); this.caption('[hammering]', null, 40); }
+    else this.work.i = 0;
+    for (const p of view.players) {
+      const w = this.walkers.get(p.id); if (!w) continue;
+      if (p.act !== 'build' && p.act !== 'craft') { w.work = 0; continue; }
+      if (now <= w.nextWork) continue;
+      w.nextWork = now + 0.5; const h = this.shot(b => { w.nextWork = now + buildWork(b, w.work++); }, p, 1.1); if (h) this.caption('[hammering]', h, 20);
+    }
+  }
+  /** Built walls: which ones exist, and how boxed in the listener is. */
+  private shelter(view: GameView, hub: boolean, now: number) {
+    if (view.base && view.base.rev !== this.baseRev) {
+      this.baseRev = view.base.rev; this.walls = []; this.decks = []; this.probeAt = 0;
+      for (const f of view.base.furniture) {
+        const d = lib.ITEMS?.get(f.itemId)?.furniture; if (!d?.structure) continue;
+        if (d.structure === 'floor') this.decks.push({ o: furnitureObbs(f, d)[0]!, s: f.itemId.endsWith('metal') ? 'metal' : f.itemId.endsWith('tile') ? 'tile' : 'wood' });
+        else if (d.structure !== 'pillar' && d.footprint.h > 1.5 && !f.itemId.endsWith('mesh')) this.walls.push(...furnitureObbs(f, d));
+      }
+    }
+    if (now < this.probeAt) return;
+    this.probeAt = now + 0.2; this.blocked.clear();
+    let hit = 0;
+    if (hub && this.walls.length) for (let i = 0; i < 8; i++) { const f = forward(i * Math.PI / 4); if (this.walls.some(w => rayObb(view.pose.x, view.pose.z, f.x, f.z, w) < 4)) hit++; }
+    this.enclosed = hit < 3 ? 0 : clamp((hit - 2) / 5);
+    this.set(this.room.frequency, lerp(20000, 1500, Math.sqrt(this.enclosed)), 0.3);
+  }
+  /** Locate something in the hub, muffled if a built wall stands between. */
+  private behind(id: string, view: GameView, room: string, x: number, z: number): Heard | null {
+    const h = this.space.locate(view, room, x, z); if (!h || h.hops || !this.walls.length) return h;
+    let b = this.blocked.get(id);
+    if (b === undefined) { const dx = x - view.pose.x, dz = z - view.pose.z, len = Math.hypot(dx, dz) || 1; b = this.walls.some(w => rayObb(view.pose.x, view.pose.z, dx / len, dz / len, w) < len - 0.1); this.blocked.set(id, b); }
+    return b ? { ...h, cut: 1100, gain: h.gain * 0.5 } : h;
+  }
+
   // ---- people ---------------------------------------------------------------------------------------------------
   private squelch(vol: number) { this.shot(b => b.noise(0, 0.07, 0.3, 'bandpass', 1900, 1500, 0.8).tone('square', 1150, 1150, 0.05, 0.05, 0.03), null, vol, { to: this.bus.voice }); }
   attachVoice(playerId: string, stream: MediaStream) {
@@ -485,14 +602,16 @@ export class AudioEngine implements IAudio {
     if (typeof Audio !== 'undefined') { el = new Audio(); el.muted = true; el.srcObject = stream; void el.play().catch(() => {}); }
     const src = c.createMediaStreamSource(stream), rig = this.rig(this.bus.voice, true, 0.45);
     rig.panner.refDistance = 2; rig.panner.rolloffFactor = 1.4;
-    src.connect(rig.lp);
+    const mask = { hp: c.createBiquadFilter(), lp: c.createBiquadFilter(), peak: c.createBiquadFilter(), gain: c.createGain() };
+    mask.hp.type = 'highpass'; mask.hp.frequency.value = 60; mask.lp.type = 'lowpass'; mask.lp.frequency.value = 5000; mask.peak.type = 'peaking'; mask.peak.Q.value = 1.1;
+    src.connect(mask.hp).connect(mask.peak).connect(mask.lp).connect(mask.gain).connect(rig.lp);
     const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), drive = c.createWaveShaper(), comp = c.createDynamicsCompressor(), radio = c.createGain(), hiss = c.createGain(), hissSrc = c.createBufferSource(), hb = c.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2700; lp.Q.value = 1.1;
     const curve = new Float32Array(513); for (let i = 0; i < 513; i++) curve[i] = Math.tanh((i / 256 - 1) * 3.2) * 0.8; drive.curve = curve;
     comp.threshold.value = -30; comp.ratio.value = 9; radio.gain.value = 0; hiss.gain.value = 0;
-    src.connect(hp).connect(lp).connect(drive).connect(comp).connect(radio).connect(this.bus.voice);
+    mask.gain.connect(hp).connect(lp).connect(drive).connect(comp).connect(radio).connect(this.bus.voice);
     hissSrc.buffer = this.bank.white; hissSrc.loop = true; hb.type = 'bandpass'; hb.frequency.value = 1900; hb.Q.value = 0.6; hissSrc.connect(hb).connect(hiss).connect(this.bus.voice); hissSrc.start();
-    this.voices.set(playerId, { el, rig, radio, hiss, hissSrc, nodes: [src, hp, lp, drive, comp, radio, hiss, hb], wasTalking: false });
+    this.voices.set(playerId, { el, rig, radio, hiss, hissSrc, nodes: [src, mask.hp, mask.peak, mask.lp, mask.gain, hp, lp, drive, comp, radio, hiss, hb], wasTalking: false, mask });
   }
   detachVoice(playerId: string) {
     const v = this.voices.get(playerId); if (!v) return;
@@ -510,6 +629,8 @@ export class AudioEngine implements IAudio {
     if (!p || p.state === 'dead') return mute();
     const h = this.space.locate(view, p.room, p.x, p.z), d = h ? Math.hypot(h.x - view.pose.x, h.z - view.pose.z) : 99, talking = p.talking > 0.02;
     this.place(v.rig, h, 1.25);
+    const kit = this.walkers.get(id)?.kit ?? kitOf(p.wear), t = maskTone(kit).voice, suit = kit.body === 'hazmat_sealed';
+    this.set(v.mask.hp.frequency, suit ? Math.max(t.hp, suitVoice.hp) : t.hp); this.set(v.mask.lp.frequency, suit ? Math.min(t.lp, suitVoice.lp) : t.lp); this.set(v.mask.peak.frequency, t.peak); this.set(v.mask.peak.gain, t.db); this.set(v.mask.gain.gain, t.gain * (suit ? suitVoice.gain : 1));
     const band = view.run ? lib.FLOORS?.get(view.run.floorId)?.radio ?? 'clear' : 'clear', away = !h || h.hops > 0 || d > 9;
     // PlayerView.radio means both ends can use the band; on a blocked floor it is false, and a switched-on set only gives static
     const onAir = away && p.radio, jammed = away && !p.radio && band === 'blocked' && this.hasRadio(view);
