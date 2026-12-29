@@ -22,7 +22,7 @@ export interface Settings {
 export const DEFAULT_KEYS: Record<string, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'ControlLeft',
   interact: 'KeyE', alt: 'KeyF', inventory: 'Tab', light: 'KeyL', reload: 'KeyR', camera: 'KeyC', drop: 'KeyG', rotate: 'KeyR',
-  showId: 'KeyI', talk: 'KeyV', chat: 'KeyT', ping: 'KeyQ', archive: 'KeyJ',
+  showId: 'KeyI', talk: 'KeyV', chat: 'KeyT', ping: 'KeyQ', archive: 'KeyJ', build: 'KeyB',
   slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', slot4: 'Digit4', slot5: 'Digit5', slot6: 'Digit6',
 };
 export const defaultSettings = (): Settings => ({
