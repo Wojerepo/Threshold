@@ -1,7 +1,7 @@
 /** Turns a RoomInst into GPU resources: merged geometry, light list, shadow atlas and bounce light. */
 import * as THREE from 'three';
 import {
-  DOOR_H, DOOR_W, Rng, clamp, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall,
+  DOOR_H, DOOR_W, Rng, clamp, coreRect, nearestWall, type Rect, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall,
 } from '@threshold/shared';
 import * as Content from '@threshold/content';
 import { Geo } from './geo.ts';
@@ -147,7 +147,8 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   for (const p of inst.walls) {
     const len = Math.hypot(p.x2 - p.x1, p.z2 - p.z1), ph = Math.min(p.h ?? h, h); if (len < 0.05) continue;
     g.push((p.x1 + p.x2) / 2, 0, (p.z1 + p.z2) / 2, -Math.atan2(p.z2 - p.z1, p.x2 - p.x1)); wallPaint(rng.chance(0.25));
-    if (rocky) { const n = Math.max(2, Math.round(len / 0.9)); for (let i = 0; i <= n; i++) for (let y = 0.2; y < ph; y += 0.75) g.ball(-len / 2 + (i / n) * len, y, 0, 0.62, 0.56, 0.3 + rng.next() * 0.12, 9, 6, (a, b, c) => 1 + 0.11 * Math.sin(a * 3.7 + i * 2.1) * Math.cos(b * 3.1 + y * 4) + 0.06 * Math.sin(c * 5 + i + b * 6)); }
+    if (hub) { g.push(0, 0, 0.1); patchWall(g, -len / 2, len / 2, 0, h, rng); trim(g, pal, -len / 2, len / 2, h, outdoor, hub, rng); g.pop(); g.paint(T.concrete, 0x6d685c, { gloss: 0.1 }).box(0, 0, -0.02, len, h, 0.16, 0); }
+    else if (rocky) { const n = Math.max(2, Math.round(len / 0.9)); for (let i = 0; i <= n; i++) for (let y = 0.2; y < ph; y += 0.75) g.ball(-len / 2 + (i / n) * len, y, 0, 0.62, 0.56, 0.3 + rng.next() * 0.12, 9, 6, (a, b, c) => 1 + 0.11 * Math.sin(a * 3.7 + i * 2.1) * Math.cos(b * 3.1 + y * 4) + 0.06 * Math.sin(c * 5 + i + b * 6)); }
     else {
       if (pool) g.box(0, -pool.depth, 0, len + 0.2, pool.depth, 0.2, 0);
       g.box(0, 0, 0, len + 0.2, ph, 0.2, 0.004); if (ph < h - 0.05) { g.paint(T.wood, pal.trim, { gloss: 0.3 }).box(0, ph, 0, len + 0.24, 0.04, 0.24); }
@@ -194,7 +195,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   if (f.steam) for (let i = 0; i < 7; i++) steam.push({ x: rng.range(-W / 2 + 0.7, W / 2 - 0.7), y: rng.range(0.2, 1.4), z: rng.range(-Dp / 2 + 0.7, Dp / 2 - 0.7), s: rng.range(1.5, 2.8) });
   if (rockFloor || rocky) edgeRubble(g, inst, pal, rng);
   // ---- hub furniture
-  if (hub) hubDecor(g, inst, h, rng);
+  if (hub) hubDecor(g, inst, h, rng, coreRect(base?.tier ?? 0));
   const items = hub ? hubItems(base) : [];
   for (const it of items) {
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
@@ -203,7 +204,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
     if (it.cable) { cable(g, it, r); if (it.cable.damaged) { const t = 0.5; sparks.push({ x: lerp(it.x, it.cable.x, t), y: 0.05, z: lerp(it.z, it.cable.z, t) }); } }
   }
-  if (hub) for (const o of base?.outlets ?? []) outlet(g, inst, o);
+  if (hub) for (const o of base?.outlets ?? []) outlet(g, inst, o, base!);
 
   // ---- water
   const opaque = new THREE.Scene(), trans = new THREE.Scene(); opaque.matrixWorldAutoUpdate = true;
@@ -329,8 +330,9 @@ function doorFrame(g: Geo, inst: RoomInst, d: DoorInst, pal: FloorPalette, wl: n
   else { wallPaint(); const k = uvs(wl); g.quad([-w, 0, rz], [w, 0, rz], [w, H, rz], [-w, H, rz], [0, 0, DOOR_W * k, H * k]); }
 }
 
-function hubDecor(g: Geo, inst: RoomInst, h: number, r: Rng) {
-  const W = inst.w, Dp = inst.d;
+function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, core: Rect) {
+  // the lived-in part: carpets, maps and string lights belong to the core; what is dug later starts bare
+  const inst = { ...inst0, w: core.x1 - core.x0, d: core.z1 - core.z0 }, W = inst.w, Dp = inst.d; g.push(0, 0, (core.z0 + core.z1) / 2);
   for (let i = 0; i < 5; i++) { const k = r.pick([[T.carpet, 0x7a5a48], [T.hotelcarpet, 0x8a4a40], [T.carpet, 0x6a6a4a], [T.planks, 0x9a7a50], [T.tile, 0xb0a890]] as [number, number][]); g.paint(k[0], k[1], { gloss: 0.05 }); const w = r.range(1.2, 2.4), d = r.range(1, 2); g.push(r.range(-W / 2 + 1.3, W / 2 - 1.3), 0.003 + i * 0.002, r.range(-Dp / 2 + 1.2, Dp / 2 - 1.2), r.range(-0.12, 0.12)); const u = uvs(k[0]); g.flat(0, 0, 0, w, d, [0, 0, w * u, d * u]); g.pop(); }
   g.paint(T.wood, 0x5a4028, { gloss: 0.1 }); for (let z = -Dp / 2 + 0.8; z < Dp / 2; z += 1.7) g.box(0, h - 0.13, z, W, 0.13, 0.12, 0.01);
   g.paint(T.rust, 0xa08868, { gloss: 0.4 }).push(-W / 2 + 0.25, h - 0.3, -Dp / 2, 0, Math.PI / 2).cyl(0, 0, 0, 0.06, 0.06, Dp, 9, false).cyl(0.16, 0, 0, 0.035, 0.035, Dp, 7, false).pop();
@@ -341,6 +343,7 @@ function hubDecor(g: Geo, inst: RoomInst, h: number, r: Rng) {
     for (let i = 0; i < 3; i++) { const X = r.range(-L / 2 + 0.6, L / 2 - 0.6); if (inst.doors.some(d => d.wall === w && Math.abs(d.at * wallSign[w] - X) < 1.5)) continue; g.push(X, r.range(1.35, 1.6), 0.03, 0, 0, r.range(-0.05, 0.05)); g.paint(T.signs, 0xf0e4cc); g.card(0, 0, 0, 0.42, 0.42, g.cell(r.pick([S.map, S.map, S.notice, S.paint1, S.paint3, S.meg]))); g.pop(); if (i === 0) { g.paint(T.wood, 0x7a5a38).box(X, 2.0, 0.12, 0.9, 0.03, 0.2); for (let q = 0; q < 4; q++) { g.paint(T.flat, r.pick([0xb5442f, 0x5a7a6a, 0xd0a43a, 0x8a8a80]), { gloss: 0.5 }).cyl(X - 0.33 + q * 0.2, 2.03, 0.12, 0.05, 0.05, r.range(0.09, 0.2), 9); } } }
     g.pop();
   }
+  g.pop();
 }
 function cable(g: Geo, it: HubItem, r: Rng) {
   const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(4, Math.round(L * 3)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, 0.32, az], [ax, 0.12, az]];
@@ -348,10 +351,9 @@ function cable(g: Geo, it: HubItem, r: Rng) {
   pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : r.pick([0xc4622a, 0x2a2a2a, 0xd8cfb0]), { gloss: 0.35 }).tube(pts, 0.011, 6);
   if (o.damaged) { const m = pts[Math.floor(pts.length / 2)]!; g.paint(T.flat, 0xc87a4a, { gloss: 0.9 }); for (let i = 0; i < 4; i++) g.tube([[m[0], 0.02, m[2]], [m[0] + r.range(-0.06, 0.06), 0.05, m[2] + r.range(-0.06, 0.06)]], 0.003, 3); }
 }
-function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string }) {
+function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string }, base: BaseView) {
   if (o.kind === 'strip') { g.push(o.x, 0, o.z); g.paint(T.flat, 0xd8d2bd, { gloss: 0.4 }).box(0, 0, 0, 0.36, 0.045, 0.08, 0.01); g.paint(T.flat, 0x2a2620); for (let i = 0; i < 4; i++) g.box(-0.12 + i * 0.075, 0.045, 0, 0.03, 0.002, 0.03, 0); g.paint(T.flat, 0xff5030, { em: 0.8, grime: 0 }).box(0.155, 0.045, 0, 0.02, 0.008, 0.03, 0); g.pop(); return; }
-  const dx = inst.w / 2 - Math.abs(o.x), dz = inst.d / 2 - Math.abs(o.z), w: Wall = dx < dz ? (o.x > 0 ? 'e' : 'w') : o.z > 0 ? 's' : 'n', on = Math.min(dx, dz) < 0.6;
-  g.push(on && (w === 'e' || w === 'w') ? Math.sign(o.x) * inst.w / 2 : o.x, 0, on && (w === 'n' || w === 's') ? Math.sign(o.z) * inst.d / 2 : o.z, wallYaw[w]); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.5 }).box(0, 0.24, 0.035, 0.13, 0.19, 0.05, 0.01); g.paint(T.flat, 0xe0dac4, { gloss: 0.4 }).box(0, 0.255, 0.064, 0.1, 0.16, 0.008, 0.003); g.paint(T.flat, 0x1e1a16); for (const y of [0.29, 0.365]) g.box(-0.018, y, 0.069, 0.008, 0.028, 0.002, 0).box(0.018, y, 0.069, 0.008, 0.028, 0.002, 0); g.paint(T.rust, 0x9a9080).cyl(0, 0.43, 0.03, 0.013, 0.013, inst.h - 0.43, 6, false); g.pop();
+  const q = nearestWall(base, o.x, o.z); g.push(q.x - q.nx * 0.1, 0, q.z - q.nz * 0.1, Math.atan2(q.nx, q.nz)); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.5 }).box(0, 0.24, 0.035, 0.13, 0.19, 0.05, 0.01); g.paint(T.flat, 0xe0dac4, { gloss: 0.4 }).box(0, 0.255, 0.064, 0.1, 0.16, 0.008, 0.003); g.paint(T.flat, 0x1e1a16); for (const y of [0.29, 0.365]) g.box(-0.018, y, 0.069, 0.008, 0.028, 0.002, 0).box(0.018, y, 0.069, 0.008, 0.028, 0.002, 0); g.paint(T.rust, 0x9a9080).cyl(0, 0.43, 0.03, 0.013, 0.013, inst.h - 0.43, 6, false); g.pop();
 }
 
 // ------------------------------------------------------------------------------------------------ baking

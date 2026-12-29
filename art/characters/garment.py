@@ -399,14 +399,14 @@ class Garment:
     # -------------------------------------------------------------------------------------------- finish
     def finish(g, size=1024, slot='body', hides=(), extra=None, ao=20, skip_b=False, out=None, density=None, meta=None, stitch=True, nrm_scale=1.0):
         """pack, bake, paint, skin, export. density: {mat: uv scale}"""
-        def drop(p, test):
+        def drop(p, test, anyv=False):
             keep, uk, c = [], [], 0
             for f in p.F:
                 f = tuple(f); n_ = len(f)
-                if not all(test(p.V[i]) for i in f): keep.append(f); uk.append(p.uv[c:c + n_])
+                if not (any if anyv else all)(test(p.V[i]) for i in f): keep.append(f); uk.append(p.uv[c:c + n_])
                 c += n_
             p.F = keep; p.uv = np.concatenate(uk) if uk else np.zeros((0, 2))
-        for p in getattr(g, 'under', []): drop(p, lambda v: v[1] > g.hem_y + .045)   # nothing hides under a coat
+        for p in getattr(g, 'under', []): drop(p, lambda v: v[1] > g.hem_y + .03, True)   # nothing hides under a coat
         if g.name.startswith('hazmat'):
             for p in g.parts:
                 if getattr(p, 'shell', False): drop(p, lambda v: v[1] < .115)
@@ -509,7 +509,9 @@ class Paint:
     def __init__(s, g, size, ppm, names, mi, pos, no, AO, bn, IN, ID): s.g, s.S, s.ppm, s.names, s.mi, s.pos, s.no, s.AO, s.bn, s.IN, s.ID = g, size, ppm, names, mi, pos, no, AO, bn, IN, ID
     def run(s, stitch):
         S, IN = s.S, s.IN; col = np.zeros((S, S, 3), np.float32); rough = np.full((S, S), .8, np.float32); metal = np.zeros((S, S), np.float32); N = s.bn.copy() if s.bn is not None else np.dstack([np.zeros((S, S, 2)), np.ones((S, S))]); H = np.zeros((S, S), np.float32); emi = None
-        ao = tex.dilate(np.clip(s.AO, 0, 1), IN, 6); n1, n2, n3 = tex.noise(S, 5, 3), tex.noise(S, 24, 7), tex.noise(S, 110, 13, 3); y = s.pos[..., 1]; up = s.no[..., 1]
+        AO_ = np.clip(s.AO, 0, 1).copy(); bad = cv2.dilate((IN & (N[..., 2] < .40)).astype(np.uint8), np.ones((5, 5))) > 0; N[bad] = (0, 0, 1)   # rays that hit the other leg or an inner layer
+        px, py = np.abs(s.pos[..., 0]), s.pos[..., 1]; leg = np.clip((.10 - px) / .05, 0, 1) * np.clip((py - .15) / .1, 0, 1) * np.clip((.90 - py) / .06, 0, 1); AO_ = np.maximum(AO_, .62 * leg); AO_[bad] = np.maximum(AO_[bad], .6)
+        ao = tex.dilate(AO_, IN, 6); n1, n2, n3 = tex.noise(S, 5, 3), tex.noise(S, 24, 7), tex.noise(S, 110, 13, 3); y = s.pos[..., 1]; up = s.no[..., 1]
         cur = cv2.GaussianBlur(ao, (0, 0), 1.5) - cv2.GaussianBlur(ao, (0, 0), 9); bN = np.dstack([cv2.GaussianBlur(N[..., i].astype(np.float32), (0, 0), 1.2) for i in (0, 1)]); conv = -(cv2.Sobel(bN[..., 0], cv2.CV_32F, 1, 0) - cv2.Sobel(bN[..., 1], cv2.CV_32F, 0, 1)); conv = cv2.GaussianBlur(conv, (0, 0), 1.5)
         cv = np.clip(-conv * 1.2, -1, 1)      # + on ridges
         for i, n in enumerate(s.names):

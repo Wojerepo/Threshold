@@ -27,10 +27,10 @@ describe('worn gear', () => {
 describe('building', () => {
   const stock = (w: World) => { w.save.stash.items.length = 0; w.save.stash.h = 60; for (const c of ['scrap', 'wood', 'fasteners', 'cloth', 'wiring', 'glass', 'tape', 'electronics', 'motor', 'filter']) for (let i = 0; i < 4; i++) w.give([...w.players.values()][0]!, w.make(`item.component.${c}`, 10), { stashFirst: true }); };
   it('puts up walls and doors on the grid; you can walk through the door, not the wall', () => {
-    const w = fresh(), b = new Bot(w); stock(w); Object.assign(b.p.m, { x: 0, z: 1.6 }); b.cmd({ t: 'build', itemId: 'furniture.wall.plank', x: -1.02, z: 0.03, rot: 0.1 }); run(w, 2.5); b.cmd({ t: 'build', itemId: 'furniture.wall.door', x: 1, z: 0, rot: 0 }); run(w, 2.5);
-    const s = w.save.base.furniture.filter(f => itemDef(f.itemId)?.furniture?.structure); expect(s.map(f => [f.x, f.z, f.rot])).toEqual([[-1, 0, 0], [1, 0, 0]]);
-    const go = (x: number) => { Object.assign(b.p.m, { x, z: 1, vx: 0, vz: 0 }); for (let i = 0; i < 40; i++) { b.cmd({ t: 'input', i: [{ seq: ++b.seq, dt: 0.05, mx: 0, mz: 1, yaw: 0, pitch: 0, sprint: false, crouch: false }] }); w.tick(0.05); } return b.p.m.z; }; expect(go(-1)).toBeGreaterThan(0); expect(go(1)).toBeLessThan(-0.3);
-    const n = s.length; b.cmd({ t: 'build', itemId: 'furniture.wall.plank', x: -1, z: 0, rot: 0 }); run(w, 2.5); expect(w.save.base.furniture.filter(f => itemDef(f.itemId)?.furniture?.structure).length).toBe(n);
+    const w = fresh(), b = new Bot(w); stock(w); Object.assign(b.p.m, { x: 0, z: -4.9 }); b.cmd({ t: 'build', itemId: 'furniture.wall.plank', x: -1.02, z: -6.47, rot: 0.1 }); run(w, 2.5); b.cmd({ t: 'build', itemId: 'furniture.wall.door', x: 1, z: -6.5, rot: 0 }); run(w, 2.5);
+    const s = w.save.base.furniture.filter(f => itemDef(f.itemId)?.furniture?.structure); expect(s.map(f => [f.x, f.z, f.rot])).toEqual([[-1, -6.5, 0], [1, -6.5, 0]]);
+    const go = (x: number) => { Object.assign(b.p.m, { x, z: -5.5, vx: 0, vz: 0 }); for (let i = 0; i < 40; i++) { b.cmd({ t: 'input', i: [{ seq: ++b.seq, dt: 0.05, mx: 0, mz: 1, yaw: 0, pitch: 0, sprint: false, crouch: false }] }); w.tick(0.05); } return b.p.m.z; }; expect(go(-1)).toBeGreaterThan(-6.5); expect(go(1)).toBeLessThan(-6.8);
+    const n = s.length; b.cmd({ t: 'build', itemId: 'furniture.wall.plank', x: -1, z: -6.5, rot: 0 }); run(w, 2.5); expect(w.save.base.furniture.filter(f => itemDef(f.itemId)?.furniture?.structure).length).toBe(n);
   });
   it('charges materials, respects base size, and upgrades keep what was stored', () => {
     const w = fresh(), b = new Bot(w); w.save.stash.items.length = 0; b.cmd({ t: 'build', itemId: 'furniture.crate.foot', x: 1, z: 1, rot: 0 }); run(w, 3); const n = w.save.base.furniture.length; expect(n).toBe(3); stock(w); Object.assign(b.p.m, { x: 0, z: 0 }); b.cmd({ t: 'build', itemId: 'furniture.shower.stall', x: 1, z: 0, rot: 0 }); run(w, 3); expect(w.save.base.furniture.length).toBe(n);

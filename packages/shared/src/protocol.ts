@@ -32,6 +32,7 @@ export type Command =
   | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
   | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
   | { t: 'craft'; recipe: string }
+  | { t: 'dig'; i: number; j: number }                       // clear one section of ground next to the base
   | { t: 'reinforce' }                                       // expand the hub one tier
   | { t: 'develop' }                                         // analyse all footage carried or stashed
   | { t: 'unlock'; floorId: string }
@@ -114,7 +115,7 @@ export interface RunView {
   inside: string[];                    // player ids still beyond the threshold
 }
 export interface BaseView {
-  rev: number; tier: number; name: string;
+  rev: number; tier: number; name: string; dug: string[];
   furniture: (FurnitureSave & { powered: boolean; volt: number })[]; // volt 0..1 after voltage drop
   outlets: OutletSave[];
   containers: Record<string, Container>; // 'stash' and furniture uids

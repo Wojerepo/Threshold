@@ -17,7 +17,7 @@ describe('save fixtures', () => {
     const raw = read(f), before = structuredClone(raw), w = World.load(raw), out = w.toSave();
     expect(raw).toEqual(before); expect(out.schemaVersion).toBe(SCHEMA_VERSION); expect(census(out)).toEqual(census(raw));
     expect(out.base.tier).toBe(raw.base.tier); expect(out.research.rp).toBe(raw.research.rp); expect(out.economy.rc).toBe(raw.economy.rc); expect(out.research.blueprints).toEqual(raw.research.blueprints);
-    for (const q of raw.base.furniture) { const n = [...out.base.furniture, ...out.legacy.furniture].find(o => o.uid === q.uid)!; expect([n.x, n.z, n.itemId]).toEqual([q.x, q.z, q.itemId]); }
+    for (const q of raw.base.furniture) { const n = [...out.base.furniture, ...out.legacy.furniture].find(o => o.uid === q.uid)!; const depth = raw.schemaVersion < 5 ? [8, 10, 12, 15][raw.base.tier]! : 21; expect([n.x, n.itemId, n.rot]).toEqual([q.x, q.itemId, q.rot]); expect(n.z + 10.5).toBeCloseTo(q.z + depth / 2, 6); } // same distance from the threshold wall
     for (const d of raw.research.documented ?? []) expect(out.research.archive[d]?.level).toBe(2);
     const again = World.load(JSON.parse(JSON.stringify(out))).toSave(); expect(census(again)).toEqual(census(out));
   });

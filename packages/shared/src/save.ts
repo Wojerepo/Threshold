@@ -8,7 +8,7 @@
 import { insert, type Container, type ItemStack } from './grid.ts';
 import { WEAR_SLOTS, type ItemDef, type WearSlot } from './content-types.ts';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface Difficulty { sealTimer: number; aggression: number; spoilage: number; drain: number } // multipliers, 1 = default
 export const defaultDifficulty = (): Difficulty => ({ sealTimer: 1, aggression: 1, spoilage: 1, drain: 1 });
@@ -34,7 +34,7 @@ export interface SaveGame {
   schemaVersion: number; id: string; name: string; createdAt: string; updatedAt: string; contentVersion: string;
   worldTime: number;                   // seconds the base has been running; spoilage is relative to this
   difficulty: Difficulty; seed: number;
-  base: { tier: number; power: number; furniture: FurnitureSave[]; outlets: OutletSave[] };
+  base: { tier: number; power: number; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[] };
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };
@@ -96,6 +96,13 @@ export const migrations: Record<number, (s: Json) => Json> = {
         wear: p.wear ?? Object.fromEntries(Object.entries(STARTER_WEAR).map(([slot, id]) => [slot, id ? { uid: `m4-${k}-${slot}`, itemId: id, count: 1, x: 0, y: 0, rot: 0 } : null])),
       }])),
     };
+  },
+  // v4 -> v5: the base can be dug outward. Its room now has a fixed depth measured from the threshold wall, so everything standing in it
+  // moves by one constant and keeps its place relative to that wall and to everything else. The room depths are written out: they are history.
+  4: s => {
+    if (s.schemaVersion !== 4) return s;
+    const depth = [8, 10, 12, 15][Math.max(0, Math.min(3, s.base?.tier ?? 0))]!, dz = (depth - 21) / 2, move = (o: Json): Json => (Number.isFinite(o?.z) ? { ...o, z: Math.round((o.z + dz) * 1000) / 1000 } : o);
+    return { ...s, schemaVersion: 5, base: { ...s.base, dug: s.base?.dug ?? [], furniture: (s.base?.furniture ?? []).map(move), outlets: (s.base?.outlets ?? []).map(move) }, ...(s.legacy ? { legacy: { ...s.legacy, furniture: (s.legacy.furniture ?? []).map(move) } } : {}) };
   },
 };
 

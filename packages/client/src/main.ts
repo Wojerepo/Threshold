@@ -1,4 +1,4 @@
-import { BUILD_GRID, defaultSettings, furnitureObb, furnitureObbs, furnitureSolid, snapPlacement, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
+import { BUILD_GRID, cellRect, digRefusal, digTarget, hubFits, defaultSettings, furnitureObb, furnitureObbs, furnitureSolid, snapPlacement, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
 import { ITEMS, itemDef } from '@threshold/content';
 import { World } from '@threshold/sim';
 import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session } from './contracts.ts';
@@ -94,12 +94,16 @@ const menu: MenuHost = {
 // ------------------------------------------------------------------ actions
 let lastPick: Pick | null = null, ghostRot = 0, recording = false, building: string | null = null;
 const recorder = () => itemDef(state.view?.self.hands?.itemId ?? '')?.device?.kind;
+/** Not a piece of furniture: the ghost shows which section of ground would be cleared. */
+const DIGGING = 'dig';
 function ghost() {
+  if (building === DIGGING && !state.view?.self.carrying) { const v = state.view; if (!v?.base || v.pose.room !== 'hub') return null; const c = digTarget(v.base, v.pose.x, v.pose.z, v.pose.yaw); if (!c) return null; const r = cellRect(...c); return { itemId: DIGGING, x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, rot: 0, valid: !v.self.action && !digRefusal(v.base, ...c), cell: c }; }
   const v = state.view, itemId = v?.self.carrying?.itemId ?? building; if (!v || !itemId || v.pose.room !== 'hub') return null;
   const p = renderer.floorPoint(v), d = itemDef(itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
   const s0 = snapPlacement(d, p.x, p.z, v.pose.yaw + Math.PI + ghostRot), snap = s0.rot; if (d.structure) { p.x = s0.x; p.z = s0.z; } const o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
+  const inside = !v.base || hubFits(v.base, p.x, p.z, ex, ez);
   const x = Math.max(-r.w / 2 + ex + 0.02, Math.min(r.w / 2 - ex - 0.02, p.x)), z = Math.max(-r.d / 2 + ez + 0.02, Math.min(r.d / 2 - ez - 0.02, p.z));
-  return { itemId, x: d.structure ? Math.round(x / BUILD_GRID) * BUILD_GRID : x, z: d.structure ? Math.round(z / BUILD_GRID) * BUILD_GRID : z, rot: snap, valid: Math.hypot(x - v.pose.x, z - v.pose.z) < 4.5 && (!building || !v.base || fits(v, itemId, x, z, snap)) };
+  return { itemId, x: d.structure ? Math.round(x / BUILD_GRID) * BUILD_GRID : x, z: d.structure ? Math.round(z / BUILD_GRID) * BUILD_GRID : z, rot: snap, valid: inside && Math.hypot(x - v.pose.x, z - v.pose.z) < 4.5 && (!building || !v.base || fits(v, itemId, x, z, snap)) };
 }
 /** Same overlap rule the host applies, so the ghost does not lie. */
 function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: number, rot: number) {
@@ -111,7 +115,7 @@ function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: n
 }
 const stopBuild = () => { building = null; ghostRot = 0; };
 const place = () => {
-  if (building && !state.view?.self.carrying) { const g = ghost(); if (g?.valid) send({ t: 'build', itemId: building, x: g.x, z: g.z, rot: g.rot }); return; } const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
+  if (building && !state.view?.self.carrying) { const g = ghost(); if (g && 'cell' in g && g.cell) { send({ t: 'dig', i: g.cell[0], j: g.cell[1] }); return; } if (g?.valid) send({ t: 'build', itemId: building, x: g.x, z: g.z, rot: g.rot }); return; } const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
 input.onAction = (a, down) => {
   const v = state.view; if (!v || !session) return;
   if (a === 'talk') { voice?.setTalking(down); return; }

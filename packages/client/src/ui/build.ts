@@ -1,6 +1,6 @@
 /** Build menu: what can be put up, what it takes, and what is already standing. */
 import type { FurnitureDef, ItemDef } from '@threshold/shared';
-import { HUB_TIERS } from '@threshold/shared';
+import { DIG, DIG_COST, DIG_MAX, HUB_TIERS } from '@threshold/shared';
 import { ITEMS } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, h, svg } from './dom.ts';
@@ -47,10 +47,17 @@ export class BuildPanel implements Panel {
   update(view: GameView) {
     const b = view.base; if (!b) return; const sig = [this.group, b.rev, view.inv?.rev, this.confirm].join('|'); if (sig === this.sig) return; const same = this.sig.startsWith(`${this.group}|`), sc = this.body.scrollTop; this.sig = sig;
     clear(this.nav, GROUPS.map(([g, l, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(g === this.group), class: `${g === this.group ? 'on' : ''}${g === 'built' ? ' sep' : ''}`, onclick: () => { this.group = g; } }, glyph(ic), l, h('small', null, g === 'built' ? b.furniture.length : ''))));
-    if (this.group === 'built') this.built(view); else { const list = [...ITEMS.values()].filter(i => i.furniture?.build?.group === this.group).sort((x, y) => x.furniture!.build!.tier - y.furniture!.build!.tier); clear(this.body, h('div', { class: 'cards' }, list.map(i => this.card(view, i)))); }
+    if (this.group === 'built') this.built(view); else { const list = [...ITEMS.values()].filter(i => i.furniture?.build?.group === this.group).sort((x, y) => x.furniture!.build!.tier - y.furniture!.build!.tier); clear(this.body, h('div', { class: 'cards' }, [this.group === 'structure' ? this.dig(view) : null, ...list.map(i => this.card(view, i))])); }
     this.body.scrollTop = same ? sc : 0;
   }
   private why(v: GameView, d: ItemDef): string { const k = d.furniture!.build!, b = v.base!; return b.tier < k.tier ? `Needs a ${HUB_TIERS[k.tier]?.name.toLowerCase() ?? 'bigger base'}` : k.blueprint && !b.blueprints.includes(k.blueprint) ? `Needs ${itemName(k.blueprint)}` : affordable(v, k.cost) ? '' : 'Missing materials'; }
+  /** Not a piece: opens the ground next to the base. */
+  private dig(v: GameView) {
+    const b = v.base!, max = DIG_MAX[Math.min(DIG_MAX.length - 1, b.tier)]!, full = b.dug.length >= max, w = full ? 'Reinforce the base first' : affordable(v, DIG_COST) ? '' : 'Missing materials';
+    return h('article', { class: `bcard${full ? ' locked' : ''}` }, h('div', { class: 'bcard-d dig' }, glyph('wall'), h('span', { class: 'dims' }, `${DIG} x ${DIG} x 2.9 m`)),
+      h('div', { class: 'bcard-t' }, h('h2', null, 'Dig out'), h('p', null, 'Face an outer wall and clear the ground behind it. Make a corridor, a store, another room.'), h('p', { class: 'mut' }, `${b.dug.length} of ${max} sections dug. An axe, wrench or hammer in hand halves the time.`), costs(v, DIG_COST)),
+      h('div', { class: 'bcard-f' }, h('span'), btn(w || 'Dig', () => this.ctx.build('dig'), { class: 'pri', disabled: !!w })));
+  }
   private card(v: GameView, d: ItemDef) {
     const f = d.furniture!, k = f.build!, w = this.why(v, d), m = (n: number) => n.toFixed(n < 0.1 ? 2 : 1), locked = !!w && w !== 'Missing materials';
     return h('article', { class: `bcard${locked ? ' locked' : ''}` }, h('div', { class: 'bcard-d' }, pieceDiagram(d), h('span', { class: 'dims' }, `${m(f.footprint.w)} x ${m(f.footprint.d)} x ${m(f.footprint.h)} m`)),

@@ -1,6 +1,6 @@
 import {
   BASE_CAPACITY, MAX_PLAYERS, Rng, SCHEMA_VERSION, SPOIL, WEIGHT_CAP, WEIGHT_COMFORT, canPlace, canStack, clamp, dist, doorPassable, doorPos,
-  forward, freshness, insert, loadSave, mergeSpoil, propDef, setSpoilMult, sizeOf, stepMovement, waterDepthAt, weightOf, wrapAngle, yawTo, clearLine, cachedColliders,
+  forward, hubMid, freshness, insert, loadSave, mergeSpoil, propDef, setSpoilMult, sizeOf, stepMovement, waterDepthAt, weightOf, wrapAngle, yawTo, clearLine, cachedColliders,
   type BaseView, type Command, type Container, type ContainerRef, type DoorInst, type FloorDef, type GameEvent, type InputCmd, type ItemStack, type LootContainerKind, type MoveEnv, type Obb, type PlayerSave,
   type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone,
 } from '@threshold/shared';
@@ -18,7 +18,7 @@ const SEALING_AT = 90;                   // seconds before the seal when the thr
 const REENTRY_GRACE = 60;
 let uidN = 0;
 /** Animation key for a timed action, from its label. */
-const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
+const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear|dig/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
 
 export class World {
   save: SaveGame; time: number; rng: Rng;
@@ -61,7 +61,7 @@ export class World {
     const g = structuredClone(this.save.players[key] ?? Hub.newPlayer(this, name)); g.name = name;
     const p: Player = {
       id, key, name, hue: (this.players.size * 67 + 28) % 360, isHost, online: true,
-      m: { room: 'hub', x: -0.8 + this.players.size * 0.5, z: 0.6, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, sprinting: false }, ack: 0, queue: [], budget: 0.3,
+      m: { room: 'hub', x: -0.8 + this.players.size * 0.5, z: hubMid(this.save.base.tier) + 0.6, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, sprinting: false }, ack: 0, queue: [], budget: 0.3,
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
@@ -511,7 +511,7 @@ export class World {
   respawn(p: Player) {
     const g = p.g; g.health = 60; g.food = Math.max(g.food, 40); g.water = Math.max(g.water, 45); g.sanity = Math.max(g.sanity, 45); g.sick = 0;
     if (!g.backpack) { g.packItem = 'item.pack.backpack_school'; const d = defs(g.packItem)?.pack; g.backpack = { w: d?.w ?? 4, h: d?.h ?? 5, items: [] }; }
-    Gear.issue(this, p); p.state = 'alive'; p.stamina = 100; p.breath = 1; p.inRun = false; Object.assign(p.m, { room: 'hub', x: 0, z: 1, yaw: 0, vx: 0, vz: 0 });
+    Gear.issue(this, p); p.state = 'alive'; p.stamina = 100; p.breath = 1; p.inRun = false; Object.assign(p.m, { room: 'hub', x: 0, z: hubMid(this.save.base.tier) + 1, yaw: 0, vx: 0, vz: 0 });
     this.emit(p, { e: 'respawned' }); this.touchInv(p);
   }
 
@@ -751,7 +751,7 @@ export class World {
   endRun(reason: string) {
     const run = this.run; if (!run) return;
     for (const p of this.players.values()) if (run.rooms.has(p.m.room)) { if (p.state !== 'dead') { p.downCause = run.floor.name; this.die(p, run.floor.killEvent.text); } }
-    for (const p of this.players.values()) { this.closeBox(p); p.inRun = false; p.enteredAt = -1; p.checkpoint = null; p.unsealed = false; p.sent.clear(); if (run.rooms.has(p.m.room)) Object.assign(p.m, { room: 'hub', x: 0, z: 1.5 }); p.phantoms = { until: 0, players: [], entities: [], ground: [] }; }
+    for (const p of this.players.values()) { this.closeBox(p); p.inRun = false; p.enteredAt = -1; p.checkpoint = null; p.unsealed = false; p.sent.clear(); if (run.rooms.has(p.m.room)) Object.assign(p.m, { room: 'hub', x: 0, z: hubMid(this.save.base.tier) + 1.5 }); p.phantoms = { until: 0, players: [], entities: [], ground: [] }; }
     // whatever is left behind in caches belongs to the level now
     for (const b of run.boxes.values()) if (b.cacheId) { const c = this.save.caches.find(c => c.id === b.cacheId); if (c) { c.items = b.c.items; c.room = b.room; c.x = b.x; c.z = b.z; c.seed = run.shifted.size > 3 ? 0 : run.seed; } }
     Object.assign(this.hub.doors[0]!, { to: null, kind: 'threshold' }); this.hub.rev++; this.run = null; this.lastRun = run;

@@ -1,6 +1,6 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
 import type { BaseView } from '@threshold/shared';
-import { OUTLET_PLUGS, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
+import { OUTLET_PLUGS, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -67,13 +67,15 @@ export class BasePanel implements Panel {
   // --- floor plan
   private drawPlan(view: GameView, b: BaseView) {
     const room = view.rooms.get('hub') ?? view.rooms.get(view.pose.room), w = room?.w ?? 9, d = room?.d ?? 8;
-    let m = `<rect class="pl-floor" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}"/>`;
-    for (let i = Math.ceil(-w / 2); i < w / 2; i++) m += `<path class="pl-grid" d="M${i} ${-d / 2}V${d / 2}"/>`;
-    for (let i = Math.ceil(-d / 2); i < d / 2; i++) m += `<path class="pl-grid" d="M${-w / 2} ${i}H${w / 2}"/>`;
+    const c = coreRect(b.tier), rects = [c, ...b.dug.map(k => cellRect(...(k.split(',').map(Number) as [number, number])))], zEnd = Math.max(...rects.map(r => r.z1)) + 1.6, tall = zEnd + d / 2;
+    const box = (r: { x0: number; x1: number; z0: number; z1: number }) => `M${r.x0} ${r.z0}H${r.x1}V${r.z1}H${r.x0}Z`;
+    let m = `<rect class="pl-rock" x="${-w / 2 - 2}" y="${-d / 2}" width="${w + 4}" height="${tall + 2}"/><path class="pl-edge" d="${rects.map(box).join('')}"/><path class="pl-floor" d="${rects.map(box).join('')}"/>`;
+    for (let i = Math.ceil(-w / 2); i < w / 2; i++) m += `<path class="pl-grid" d="M${i} ${-d / 2}V${zEnd}"/>`;
+    for (let i = Math.ceil(-d / 2); i < zEnd; i++) m += `<path class="pl-grid" d="M${-w / 2} ${i}H${w / 2}"/>`;
     for (const r of room?.doors ?? []) { const p = doorPos({ w, d }, r), ns = r.wall === 'n' || r.wall === 's'; m += `<rect class="pl-door" x="${p.x - (ns ? 0.75 : 0.12)}" y="${p.z - (ns ? 0.12 : 0.75)}" width="${ns ? 1.5 : 0.24}" height="${ns ? 0.24 : 1.5}"/>`; }
-    for (const q of room?.walls ?? []) m += `<path class="pl-wall" d="M${q.x1} ${q.z1}L${q.x2} ${q.z2}"/>`;
+    for (const q of [] as { x1: number; z1: number; x2: number; z2: number }[]) m += `<path class="pl-wall" d="M${q.x1} ${q.z1}L${q.x2} ${q.z2}"/>`;
     for (const p of room?.props ?? []) if (FIX[p.kind]) m += `<g class="pl-fix" transform="translate(${p.x} ${p.z})"><rect x="-.6" y="-.32" width="1.2" height=".64" transform="rotate(${deg(p.rot)})"/><text x="${clamp(p.x, 0.9 - w / 2, w / 2 - 0.9) - p.x}" y=".09">${FIX[p.kind]}</text></g>`;
-    const s = svg(m, `${-w / 2 - 0.5} ${-d / 2 - 0.5} ${w + 1} ${d + 1}`, 'plan-svg'); s.removeAttribute('aria-hidden');
+    const s = svg(m, `${-w / 2 - 1} ${-d / 2 - 0.5} ${w + 2} ${tall + 0.5}`, 'plan-svg'); s.removeAttribute('aria-hidden');
     for (const f of b.furniture) {
       const o = f.cable && b.outlets.find(q => q.id === f.cable!.outlet);
       if (o) s.append(part(`<path class="pl-cable${f.cable!.damaged ? ' bad' : f.volt < 0.7 ? ' weak' : ''}" d="M${f.x} ${f.z}Q${(f.x + o.x) / 2 + 0.3} ${(f.z + o.z) / 2 + 0.4} ${o.x} ${o.z}"/>`));
@@ -117,7 +119,7 @@ export class BasePanel implements Panel {
   private fits(g: Drag) {
     const v = this.view!, room = v.rooms.get('hub'), q = defs(g.f.itemId)?.furniture; if (!q || !room) return true;
     const box = (o: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)); return { x: o.x, z: o.z, w: o.hw * c + o.hd * s, d: o.hw * s + o.hd * c }; }, all = furnitureObbs({ x: g.x, z: g.z, rot: g.rot }, q).map(box);
-    if (all.some(e => Math.abs(e.x) + e.w > room.w / 2 + 0.02 || Math.abs(e.z) + e.d > room.d / 2 + 0.02)) return false;
+    if (all.some(e => !hubFits(v.base!, e.x, e.z, e.w, e.d))) return false;
     return !furnitureSolid(q) || !v.base!.furniture.some(o => { const p = defs(o.itemId)?.furniture; if (!p || o.uid === g.f.uid || !furnitureSolid(p) || (q.structure && p.structure && !(p.structure === q.structure && o.x === g.x && o.z === g.z))) return false; return furnitureObbs(o, p).map(box).some(a => all.some(e => Math.abs(a.x - e.x) < a.w + e.w - 0.03 && Math.abs(a.z - e.z) < a.d + e.d - 0.03)); });
   }
   private move(e: PointerEvent) {

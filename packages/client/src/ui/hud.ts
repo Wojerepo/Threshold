@@ -1,6 +1,6 @@
 /** Camcorder on-screen display: vitals, compass, prompts, viewfinder, chat, captions. update() runs every frame and only writes on change. */
 import type { DoorInst, GameEvent, ItemStack, PropInst, RoomInst, Settings, Target, Tone } from '@threshold/shared';
-import { OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
+import { DIG_COST, OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
 import { attr, clear, cls, h, show, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -226,8 +226,8 @@ export class Hud {
   /** Bar shown while a piece from the build menu is being placed. */
   placing(view: GameView, itemId: string | null) {
     const sig = itemId ? [itemId, view.base?.rev, view.inv?.rev, JSON.stringify(this.s.keys)].join('|') : ''; if (sig === this.placeSig) return; this.placeSig = sig; show(this.place, !!itemId); if (!itemId) return;
-    const cost = defs(itemId)?.furniture?.build?.cost ?? {}, k = (s: string) => h('kbd', null, s);
-    clear(this.place, h('b', null, itemName(itemId)), h('span', { class: 'pc' }, Object.entries(cost).map(([id, n]) => { const got = have(view, id); return h('span', { class: got >= n ? '' : 't-bad' }, `${itemName(id)} ${got}/${n}`); })), h('span', { class: 'pk' }, k(keyLabel(this.s.keys['interact'])), 'or left mouse to place ', k(keyLabel(this.s.keys['reload'])), 'or wheel to rotate ', k('Esc'), 'or right mouse when done'));
+    const dig = itemId === 'dig', cost = dig ? DIG_COST : defs(itemId)?.furniture?.build?.cost ?? {}, k = (s: string) => h('kbd', null, s);
+    clear(this.place, h('b', null, dig ? 'Dig out: face a wall' : itemName(itemId)), h('span', { class: 'pc' }, Object.entries(cost).map(([id, n]) => { const got = have(view, id); return h('span', { class: got >= n ? '' : 't-bad' }, `${itemName(id)} ${got}/${n}`); })), h('span', { class: 'pk' }, k(keyLabel(this.s.keys['interact'])), `or left mouse to ${dig ? 'dig' : 'place'} `, ...(dig ? [] : [k(keyLabel(this.s.keys['reload'])), 'or wheel to rotate ']), k('Esc'), 'or right mouse when done'));
   }
   update(view: GameView, pick: Pick | null, panel: boolean) {
     const { self } = view, s = this.s, now = performance.now(), hub = inHub(view);

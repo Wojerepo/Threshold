@@ -9,7 +9,7 @@ export class FakeWorld {
     const c = () => ({ w: 4, h: 4, items: [] });
     return {
       schemaVersion: SCHEMA_VERSION, id: `fake-${crypto.randomUUID()}`, name, createdAt: '', updatedAt: '', contentVersion: 'test', worldTime: 0, difficulty: defaultDifficulty(), seed: 1,
-      base: { tier: 1, power: 0, furniture: [], outlets: [] }, stash: c(), containers: {}, players: {}, economy: { rc: 0, catalog: [], refreshAt: 0, submitted: {} },
+      base: { tier: 1, power: 0, furniture: [], outlets: [], dug: [] }, stash: c(), containers: {}, players: {}, economy: { rc: 0, catalog: [], refreshAt: 0, submitted: {} },
       research: { rp: 0, archive: {}, blueprints: [], unlocked: [], milestones: [] }, floors: {}, caches: [], stats: {}, legacy: { items: [], furniture: [], other: {} },
     };
   }
