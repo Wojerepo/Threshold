@@ -4,12 +4,14 @@ import { buildArchive, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive }
 import { BASE_ENTITIES } from './entities.ts';
 import { FLOORS as RAW_FLOORS } from './floors/index.ts';
 import { FURNITURE } from './furniture.ts';
+import { GEAR } from './gear.ts';
+import { STRUCTURES } from './structures.ts';
 import { BASE_ITEMS, LOOT_HINTS } from './items.ts';
 import { BASE_MILESTONES } from './milestones.ts';
 import { BASE_RECIPES } from './recipes.ts';
 
-export { FURNITURE, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
-export const CONTENT_VERSION = '0.1.0';
+export { FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
+export const CONTENT_VERSION = '0.2.0';
 
 /** Share of a table's authored weight that hinted items may add in total, so floors keep their character. */
 const HINT_SHARE = 0.4;
@@ -54,7 +56,7 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
   });
 }
 
-const items = [...BASE_ITEMS, ...FURNITURE];
+const items = [...BASE_ITEMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */
 export const PACK: ContentPack = {

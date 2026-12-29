@@ -1,7 +1,8 @@
 import type { Container, ItemStack, Shot } from './grid.ts';
+import type { WearSlot } from './content-types.ts';
 import type { RoomInst } from './geometry.ts';
 import type { InputCmd } from './movement.ts';
-import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket } from './save.ts';
+import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
 export const PROTOCOL = 1;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
@@ -25,7 +26,8 @@ export type Command =
   | { t: 'light'; on: boolean }                              // toggle carried flashlight
   | { t: 'camera'; raised: boolean } | { t: 'capture'; on: boolean } // photo/scan fires on on:true; video records while on
   | { t: 'putdown'; x?: number; z?: number; rot?: number }   // release carried furniture; position used in the hub
-  | { t: 'furniture'; uid: string; op: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug' }
+  | { t: 'furniture'; uid: string; op: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug' | 'upgrade' }
+  | { t: 'build'; itemId: string; x: number; z: number; rot: number }   // put up a buildable piece in place
   | { t: 'nudge'; uid: string; x: number; z: number; rot: number } // re-place installed furniture
   | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
   | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
@@ -36,6 +38,8 @@ export type Command =
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
   | { t: 'select'; floorId: string } | { t: 'open' } | { t: 'seal' } // threshold console
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
+  | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
+  | { t: 'look'; look: Look }                                // hub only: wardrobe
   | { t: 'sort'; ref: ContainerRef }
   | { t: 'difficulty'; d: Difficulty }                       // host only, hub only
   | { t: 'voice'; to: string; data: unknown }                // WebRTC signalling relay
@@ -49,6 +53,11 @@ export interface PlayerView {
   hands: string | null; light: boolean; radio: boolean; camera: boolean;
   carrying: string | null;             // furniture item id
   carryHelper: boolean;
+  wear: string[];                      // worn item ids, respirator always present
+  look: Look;
+  /** current upper-body action for animation, e.g. 'search' 'revive' 'drink' 'reload' 'use' */
+  act: string | null;
+  hiding: boolean;
   moving: 0 | 1 | 2;                   // still / walk / sprint
   swing: number;                       // world time of last attack, for animation
   idShown: number;                     // world time until which "show ID" is up
@@ -58,7 +67,7 @@ export interface EntityView {
   id: string; def: string; room: string; x: number; z: number; yaw: number;
   state: 'idle' | 'alerted' | 'hunting' | 'lost' | 'stunned' | 'dead';
   /** set when a Skin-Stealer is wearing a face: render as a player with this look (moves subtly wrong) */
-  disguise?: { name: string; hue: number };
+  disguise?: { name: string; hue: number; wear: string[]; look: Look };
   /** 0..1 how committed it is; drives glitch intensity on the model */
   heat: number;
   phase: number;                       // free-running animation seed
@@ -86,12 +95,16 @@ export interface SelfView {
   station: string | null;              // hub fixture/furniture UI to show: 'selector' | 'terminal' | 'archive' | 'stash' | 'bench' | 'stove'
   hiding: boolean;
   isHost: boolean;
+  wear: string[]; look: Look;
+  /** respirator: 0..1 filter left, and whether the air here is bad right now */
+  filter: number; badAir: boolean;
 }
 export interface InvView {
   rev: number;
   pockets: Container; rig: Container | null; backpack: Container | null; secure: Container;
   rigItem: string | null; packItem: string | null;
   hotbar: (string | null)[];
+  wear: Record<WearSlot, ItemStack | null>;
   openContainer: { ref: ContainerRef; title: string; c: Container } | null;
 }
 export interface RunView {

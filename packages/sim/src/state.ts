@@ -1,10 +1,10 @@
 import type {
-  ContainerRef, EntityDef, EntityView, FurnitureSave, GameEvent, InputCmd, ItemStack, MoveState, PatchView, PlayerSave, PlayerView, Container, FloorDef, Target, GroundView,
+  ContainerRef, EntityDef, EntityView, FurnitureSave, GameEvent, InputCmd, ItemStack, MoveState, PatchView, PlayerSave, PlayerView, Container, FloorDef, Look, Target, GroundView,
 } from '@threshold/shared';
 import type { Rooms } from './worldgen.ts';
 import type { Field } from './nav.ts';
 
-export interface Action { label: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string }
+export interface Action { label: string; kind: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string }
 export interface Player {
   id: string; key: string; name: string; hue: number; isHost: boolean; online: boolean;
   m: MoveState; ack: number; queue: InputCmd[]; budget: number;
@@ -22,6 +22,7 @@ export interface Player {
   events: GameEvent[]; sent: Map<string, number>; sentInv: number; sentBase: number; invRev: number;
   field: Field | null; fieldAt: number;
   prox: number; waterTime: number; lastHurt: number; unsealed: boolean;
+  bad: number;                          // 0..1 how foul the air here is
   phantoms: { until: number; players: PlayerView[]; entities: EntityView[]; ground: GroundView[] };
 }
 export interface Entity {
@@ -29,7 +30,7 @@ export interface Entity {
   state: EntityView['state']; hp: number; heat: number; phase: number;
   target: string | null; known: { room: string; x: number; z: number } | null; goal: { room: string; x: number; z: number } | null;
   timer: number; cd: number; stun: number; age: number; seenBy: number;
-  disguise?: { name: string; hue: number }; hyper?: boolean; hub?: boolean; ttl?: number; mem: Record<string, number>;
+  disguise?: { name: string; hue: number; wear: string[]; look: Look }; hyper?: boolean; hub?: boolean; ttl?: number; mem: Record<string, number>;
 }
 export interface LootBox { id: string; room: string; x: number; z: number; title: string; c: Container; user: string | null; userUntil: number; cache?: string; cacheId?: string }
 export interface Ground { id: string; room: string; x: number; z: number; item: ItemStack; held?: string; heldUntil?: number }

@@ -1,6 +1,6 @@
 /** The anchor base: power, cables, furniture, the terminal, crafting and the Archive. All functions act on a World. */
 import {
-  BASE_CAPACITY, HUB_TIERS, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, setSpoilMult, takeCount, unlockCost, voltage,
+  BASE_CAPACITY, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
   type BaseView, type Command, type FurnitureSave, type ItemStack, type OutletSave, type PlayerSave, type PropInst, type RoomInst, type SaveGame, type Target,
 } from '@threshold/shared';
 import { ARCHIVE, CONTENT_VERSION, ENTITIES, FLOORS, ITEMS, MILESTONES, RECIPES, itemDef } from '@threshold/content';
@@ -39,6 +39,7 @@ export function newPlayer(w: World, name: string): PlayerSave {
   const g: PlayerSave = {
     name, health: 100, food: 85, water: 85, sanity: 90, sick: 0, pockets: { w: 5, h: 1, items: [], oneByOne: true }, rig: rg ? { w: rg.w, h: rg.h, items: [] } : null, rigItem: rg ? 'item.pack.rig_basic' : null,
     backpack: pk ? { w: pk.w, h: pk.h, items: [] } : null, packItem: pk ? 'item.pack.backpack_school' : null, secure: { w: 2, h: 2, items: [], secure: true }, hands: null, hotbar: Array(6).fill(null),
+    wear: Object.fromEntries(WEAR_SLOTS.map(s => [s, null])) as PlayerSave['wear'], look: { body: w.players.size % 2 ? 'b' : 'a', skin: w.rng.range(0.15, 0.85), height: w.rng.range(0.3, 0.7) },
   };
   let i = 0; for (const id of ['item.tool.flashlight', 'item.tool.camera', 'item.weapon.box_cutter', 'item.medical.bandage']) {
     if (!ITEMS.has(id)) continue; const it = w.make(id), uid = it.uid;
@@ -58,7 +59,7 @@ export function buildHub(save: SaveGame): RoomInst {
     lights: [{ x: 0, z: 0, y: 2.6, kind: 'bulb', color: 0xffd6a0, intensity: 0.9, range: 9, flicker: 0.12 }], features: {}, seed: save.seed, role: 'hub',
   };
 }
-export function refresh(w: World) { w.hubObbs = w.save.base.furniture.flatMap(f => { const d = fdef(f); return d && furnitureSolid(d) ? [furnitureObb(f, d)] : []; }); }
+export function refresh(w: World) { w.hubObbs = w.save.base.furniture.flatMap(f => { const d = fdef(f); return d && furnitureSolid(d) ? furnitureObbs(f, d) : []; }); }
 export const containerTitle = (w: World, k: string) => (k === 'stash' ? 'Stash' : itemDef(w.save.base.furniture.find(f => f.uid === k)?.itemId ?? '')?.name ?? 'Storage');
 
 // ------------------------------------------------------------------ power
@@ -98,7 +99,8 @@ export function tickPower(w: World, dt: number) {
   { const m = storageRate(w, 'stash'); for (const it of w.save.stash.items) setSpoilMult(it, m, w.time); }
   // a dark base is not a safe base
   if (P.state === 'blackout' && w.breachAt && w.time > w.breachAt) {
-    w.breachAt = w.time + w.rng.range(120, 260);
+    const shored = B.furniture.filter(f => ['wall', 'door', 'pillar'].includes(fdef(f)?.structure ?? '')).length; // walls and props buy time
+    w.breachAt = w.time + w.rng.range(120, 260) * (1 + Math.min(1.5, shored * 0.08));
     if ([...w.players.values()].some(p => p.m.room === 'hub') && w.save.difficulty.aggression > 0) {
       const holder = { rooms: new Map([['hub', w.hub]]), entities: w.breach } as never, e = spawn(w, holder, w.rng.pick(['entity.duller', 'entity.clump']), 'hub', { x: w.hub.w / 2 - 0.6, z: w.hub.d / 2 - 0.6 });
       if (e) { e.hub = true; e.ttl = 40; w.all({ e: 'toast', text: 'Something came in with the dark.', tone: 'eerie' }); w.sound('e_steps', 'hub', e.x, e.z); }
@@ -131,15 +133,16 @@ export function install(w: World, p: Player, x: number, z: number, rot: number):
 }
 /** Find the nearest legal placement around the requested one. */
 function settle(w: World, f: FurnitureSave): boolean {
-  const d = fdef(f)!, r = w.hub; const ok = (x: number, z: number) => {
+  const d = fdef(f)!, r = w.hub; Object.assign(f, snapPlacement(d, f.x, f.z, f.rot)); const ok = (x: number, z: number) => {
     const o = furnitureObb({ x, z, rot: f.rot }, d), c = Math.abs(Math.cos(f.rot)), s = Math.abs(Math.sin(f.rot)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
     if (Math.abs(x) + ex > r.w / 2 - 0.02 || Math.abs(z) + ez > r.d / 2 - 0.02) return false;
-    if (!furnitureSolid(d)) return true;
+    if (!furnitureSolid(d)) return !(d.structure === 'floor' && w.save.base.furniture.some(q => q.uid !== f.uid && fdef(q)?.structure === 'floor' && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9));
     if (Math.abs(x) < 0.95 + ex && z - ez < -r.d / 2 + 1.4) return false; // keep the threshold clear
     const box = (a: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(a.rot)), s = Math.abs(Math.sin(a.rot)); return { x: a.x, z: a.z, ex: a.hw * c + a.hd * s, ez: a.hw * s + a.hd * c }; };
-    const others = [...w.save.base.furniture.filter(q => q.uid !== f.uid && fdef(q) && furnitureSolid(fdef(q)!)).map(q => box(furnitureObb(q, fdef(q)!))), ...r.props.map(q => box({ x: q.x, z: q.z, hw: propDef(q.kind).w / 2, hd: propDef(q.kind).d / 2 + 0.25, rot: q.rot }))];
+    const others = [...w.save.base.furniture.filter(q => q.uid !== f.uid && fdef(q) && furnitureSolid(fdef(q)!) && !(d.structure && fdef(q)!.structure && !(q.x === x && q.z === z && Math.abs(Math.sin(q.rot - f.rot)) < 0.1))).flatMap(q => furnitureObbs(q, fdef(q)!).map(box)), ...r.props.map(q => box({ x: q.x, z: q.z, hw: propDef(q.kind).w / 2, hd: propDef(q.kind).d / 2 + 0.25, rot: q.rot }))];
     return !others.some(b => Math.abs(b.x - x) < b.ex + ex - 0.03 && Math.abs(b.z - z) < b.ez + ez - 0.03);
   };
+  if (d.structure) return ok(f.x, f.z); // structure goes exactly where you put it or not at all
   for (let R = 0; R <= 2.4; R += 0.2) for (let a = 0; a < (R ? 16 : 1); a++) { const x = f.x + Math.cos((a * Math.PI) / 8) * R, z = f.z + Math.sin((a * Math.PI) / 8) * R; if (ok(x, z)) { f.x = Math.round(x * 100) / 100; f.z = Math.round(z * 100) / 100; return true; } }
   return false;
 }
@@ -172,6 +175,8 @@ export function interact(w: World, p: Player, t: Target, alt: boolean) {
     case 'hydroponics': vend(['item.food.greens', 'item.food.greens', 'item.food.apple', 'item.food.mushroom']); return;
     case 'purifier': { if (!need()) return; const q = find(w, p, 'item.water.dirty_bottle'); if (!q) { w.toast(p, 'No dirty water to run through it.', 'info'); return; } w.act(p, 'Filtering', 4, () => { const n = q.it.count; w.consume(q.c, q.it, n); w.give(p, w.make('item.water.clean_bottle', n), { stashFirst: true }); }); return; }
     case 'compost': return;
+    case 'shower': if (need()) w.act(p, 'Showering', 9, () => { G.sick = 0; G.sanity = Math.min(100, G.sanity + 18); w.toast(p, 'Clean, or close to it.', 'good'); }); return;
+    case 'map': w.toast(p, 'You move one pin and feel better.', 'info'); G.sanity = Math.min(100, G.sanity + 2); return;
     default: if (d.draw || d.light) { f.on = !f.on; w.touchBase(); w.sound('click', 'hub', f.x, f.z); tickPower(w, 0); }
       else if (d.station === 'seat') w.act(p, 'Sitting for a minute', 5, () => { G.sanity = Math.min(100, G.sanity + 6); p.stamina = 100; });
   }
@@ -215,7 +220,7 @@ export function document(w: World, id: string, level: 1 | 2, p?: Player): number
 const recorders = (w: World, p: Player) => [p.g.hands, ...pools(w, p).flatMap(c => c.items)].filter((i): i is ItemStack => !!i?.shots?.length);
 function develop(w: World, p: Player) {
   const devs = recorders(w, p); if (!devs.length) { w.toast(p, 'No footage to go through.', 'info'); return; }
-  w.act(p, 'Developing footage', 3, () => {
+  w.act(p, 'Developing footage', w.save.base.furniture.some(f => fdef(f)?.station === 'research' && fdef(f)?.draw && w.powered.get(f.uid)?.powered) ? 1 : 3, () => {
     let rp = 0, n = 0; for (const d of devs) { for (const s of d.shots ?? []) { const a = ARCHIVE.get(s.subject), e = [...DOC.get(s.subject) ?? []][0]; if (!a) continue; const min = a.category === 'entity' ? e?.minQuality ?? 0.45 : a.category === 'resource' ? 0 : 0.45; const full = s.q >= min && !(e?.needsVideo && s.kind !== 'video'); if (!full && s.q < 0.12) continue; rp += document(w, s.subject, full ? 2 : 1, p); n++; } delete d.shots; }
     w.toast(p, n ? `${n} usable ${n === 1 ? 'record' : 'records'}. +${rp} RP.` : 'All of it is blur.', n ? 'good' : 'warn'); w.touchInv(p); w.touchBase();
   });
@@ -232,6 +237,12 @@ export function command(w: World, p: Player, c: Command) {
       if (c.op === 'toggle') { f.on = !f.on; tickPower(w, 0); w.touchBase(); w.sound('click', 'hub', f.x, f.z); }
       if (c.op === 'unplug') { unplug(w, f); tickPower(w, 0); w.touchBase(); }
       if (c.op === 'repair') { if (f.cable?.damaged) { if (!spend(w, p, { 'item.component.wiring': 1 })) return bad('Needs 1 wiring for the cable.'); f.cable.damaged = false; w.sound('plug', 'hub', f.x, f.z); } else if (f.condition < 0.99) { if (!spend(w, p, { 'item.component.scrap': 2, ...(d.draw ? { 'item.component.wiring': 1 } : {}) })) return bad(`Needs 2 scrap${d.draw ? ' and 1 wiring' : ''}.`); f.condition = Math.min(1, f.condition + 0.35); w.sound('craft', 'hub', f.x, f.z); } tickPower(w, 0); w.touchBase(); }
+      if (c.op === 'upgrade') {
+        const next = d.upgrade ? itemDef(d.upgrade) : undefined, bd = next?.furniture?.build; if (!next || !bd) return; if (S.base.tier < bd.tier) return bad(`Needs a bigger base: ${HUB_TIERS[bd.tier]!.name}.`); if (bd.blueprint && !R.blueprints.includes(bd.blueprint)) return bad('You need the blueprint.');
+        const was = { itemId: f.itemId, x: f.x, z: f.z }; f.itemId = next.id; if (!settle(w, f)) { Object.assign(f, was); return bad('The new one needs more room. Move it first.'); } if (!spend(w, p, bd.cost)) { Object.assign(f, was); return bad('Missing materials.'); }
+        f.condition = 1; const st = next.furniture!.storage, old = S.containers[f.uid]; if (st) S.containers[f.uid] = { w: Math.max(st.w, old?.w ?? 0), h: Math.max(st.h, old?.h ?? 0), items: old?.items ?? [] }; if (next.furniture!.fuelCap) f.fuel ??= 0;
+        refresh(w); tickPower(w, 0); w.touchBase(); w.sound('craft', 'hub', f.x, f.z);
+      }
       if (c.op === 'scrap') { if (S.containers[f.uid]?.items.length) return bad('Empty it first.'); unplug(w, f); S.base.furniture.splice(S.base.furniture.indexOf(f), 1); delete S.containers[f.uid]; for (const [id, n] of Object.entries(itemDef(f.itemId)?.salvage ?? { 'item.component.scrap': 2 })) if (ITEMS.has(id)) w.give(p, w.make(id, Math.max(1, Math.round(n * (0.5 + f.condition / 2)))), { stashFirst: true }); refresh(w); tickPower(w, 0); w.touchBase(); w.sound('break', 'hub', f.x, f.z); }
       return;
     }
@@ -259,7 +270,16 @@ export function command(w: World, p: Player, c: Command) {
       if (r.station !== 'hand') { const st = S.base.furniture.find(q => fdef(q)?.station === r.station && (!fdef(q)?.draw || w.powered.get(q.uid)?.powered)); if (!st) return bad(r.station === 'stove' ? 'You need a working stove.' : 'You need a workbench or a table.'); }
       if (Object.entries(r.inputs).some(([id, n]) => have(w, p, id) < n)) return bad('Missing materials.');
       if (r.power && w.power.stored < r.power) return bad('Not enough power.');
-      w.act(p, r.station === 'stove' ? `Cooking ${r.name.toLowerCase()}` : `Making ${r.name.toLowerCase()}`, Math.min(r.time, 12), () => { if (!spend(w, p, r.inputs)) return; if (r.power) w.power.stored = Math.max(0, w.power.stored - r.power); const out = itemDef(r.output.id); if (!out) return; if (out.carryItem) { if (p.carrying) return; p.carrying = { itemId: out.id, condition: 1 }; w.toast(p, 'Built. Put it somewhere.', 'good'); } else w.give(p, w.make(out.id, r.output.count), { stashFirst: r.station !== 'hand' }); w.sound('craft', 'hub', p.m.x, p.m.z); }); return;
+      w.act(p, r.station === 'stove' ? `Cooking ${r.name.toLowerCase()}` : `Making ${r.name.toLowerCase()}`, Math.min(r.time, 12) * (r.station === 'bench' && S.base.furniture.some(q => q.itemId === 'furniture.bench.heavy') ? 0.66 : 1), () => { if (!spend(w, p, r.inputs)) return; if (r.power) w.power.stored = Math.max(0, w.power.stored - r.power); const out = itemDef(r.output.id); if (!out) return; if (out.carryItem) { if (p.carrying) return; p.carrying = { itemId: out.id, condition: 1 }; w.toast(p, 'Built. Put it somewhere.', 'good'); } else w.give(p, w.make(out.id, r.output.count), { stashFirst: r.station !== 'hand' }); w.sound('craft', 'hub', p.m.x, p.m.z); }); return;
+    }
+    case 'build': {
+      const d = itemDef(c.itemId), bd = d?.furniture?.build; if (!d || !bd || ![c.x, c.z, c.rot].every(Number.isFinite)) return;
+      if (S.base.tier < bd.tier) return bad(`Needs a bigger base: ${HUB_TIERS[bd.tier]!.name}.`); if (bd.blueprint && !R.blueprints.includes(bd.blueprint)) return bad('You need the blueprint.');
+      if (dist(p.m.x, p.m.z, c.x, c.z) > 5) return bad('Too far away.'); if (Object.entries(bd.cost).some(([id, n]) => have(w, p, id) < n)) return bad('Missing materials.');
+      const q: FurnitureSave = { uid: w.uid(), itemId: d.id, x: c.x, z: c.z, rot: c.rot, condition: 1, on: true, cable: null, ...(d.furniture!.fuelCap ? { fuel: 0 } : {}) };
+      if (!settle(w, q) || [...w.players.values()].some(o => o.m.room === 'hub' && furnitureSolid(d.furniture!) && furnitureObbs(q, d.furniture!).some(b => pushOut(o.m.x, o.m.z, 0.28, b)))) return bad('It will not fit there.');
+      w.act(p, 'Building', bd.time ?? 2.2, () => { if (!settle(w, q) || !spend(w, p, bd.cost)) return; S.base.furniture.push(q); const st = d.furniture!.storage; if (st) S.containers[q.uid] = { w: st.w, h: st.h, items: [] }; S.stats.built = (S.stats.built ?? 0) + 1; refresh(w); tickPower(w, 0); w.touchBase(); w.sound('craft', 'hub', q.x, q.z); });
+      return;
     }
     case 'reinforce': { const T = HUB_TIERS[S.base.tier + 1]; if (!T) return; if (w.run) return bad('Not while the threshold is open.'); if (!spend(w, p, T.cost)) return bad('Missing materials.'); S.base.tier++; const old = w.hub; w.hub = buildHub(S); w.hub.rev = old.rev + 1; Object.assign(S.stash, { w: T.stash.w, h: T.stash.h });
       for (const o of S.base.outlets) if (o.kind === 'wall') { const E = HUB_TIERS[S.base.tier - 1]!; if (Math.abs(Math.abs(o.x) - E.w / 2) < 0.3) { o.x = Math.sign(o.x) * (T.w / 2 - 0.1); } } S.base.outlets.push({ id: `outlet-t${S.base.tier}`, x: 1.6, z: T.d / 2 - 0.1, kind: 'wall' });

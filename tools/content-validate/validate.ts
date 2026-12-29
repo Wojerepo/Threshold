@@ -255,7 +255,7 @@ export function warnings(pack: ContentPack): string[] {
   if (!active.length) return out;
   const got = obtainable(pack), filmed = new Set(active.flatMap(f => f.modules.flatMap(m => [m.subject, ...m.props.map(p => p.subject)])));
   const spawned = new Set(active.flatMap(f => f.spawns.map(s => s.entity)));
-  for (const i of pack.items) if (i.furniture && !got.has(i.id)) out.push(`${i.id} is not placed, sold or craftable on any active floor`);
+  for (const i of pack.items) if (i.furniture && !i.furniture.build && !got.has(i.id)) out.push(`${i.id} is not placed, sold or craftable on any active floor`);
   for (const a of pack.archive) if (a.category === 'anomaly' && !SYSTEM_ANOMALIES.has(a.id) && !filmed.has(a.id)) out.push(`${a.id} is attached to nothing on an active floor`);
   for (const e of pack.entities) if (!spawned.has(e.id)) out.push(`${e.id} never spawns on an active floor`);
   for (const f of active) for (const s of f.spawns) {

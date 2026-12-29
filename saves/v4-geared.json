@@ -1,0 +1,768 @@
+{
+ "schemaVersion": 4,
+ "id": "fixture-v4",
+ "name": "Played base",
+ "createdAt": "2026-12-29T10:19:22.939Z",
+ "updatedAt": "2026-12-29T10:19:24.508Z",
+ "contentVersion": "0.2.0",
+ "worldTime": 877.7999999997494,
+ "difficulty": {
+  "sealTimer": 1,
+  "aggression": 1,
+  "spoilage": 1,
+  "drain": 1
+ },
+ "seed": 42,
+ "base": {
+  "tier": 0,
+  "power": 56.77666666666631,
+  "outlets": [
+   {
+    "id": "outlet-0",
+    "x": -4.4,
+    "z": 0.9,
+    "kind": "wall"
+   },
+   {
+    "id": "outlet-1",
+    "x": 4.4,
+    "z": 1.6,
+    "kind": "wall"
+   }
+  ],
+  "furniture": [
+   {
+    "uid": "f-gen",
+    "itemId": "furniture.generator.portable",
+    "x": -3.6,
+    "z": 3.2,
+    "rot": 3.141592653589793,
+    "condition": 0.7,
+    "on": true,
+    "fuel": 0,
+    "cable": {
+     "itemId": "item.cable.short",
+     "outlet": "outlet-0",
+     "length": 4,
+     "damaged": false
+    }
+   },
+   {
+    "uid": "f-lamp",
+    "itemId": "furniture.lamp.floor",
+    "x": 3.8,
+    "z": 2.6,
+    "rot": 0,
+    "condition": 0.6,
+    "on": true,
+    "cable": {
+     "itemId": "item.cable.short",
+     "outlet": "outlet-1",
+     "length": 4,
+     "damaged": false
+    }
+   },
+   {
+    "uid": "f-table",
+    "itemId": "furniture.table.folding",
+    "x": 0.4,
+    "z": 3.3,
+    "rot": 3.141592653589793,
+    "condition": 0.8,
+    "on": true,
+    "cable": null
+   },
+   {
+    "uid": "u671-8dew",
+    "itemId": "furniture.fridge.basic",
+    "x": 2.5,
+    "z": 1,
+    "rot": 0,
+    "condition": 0.6,
+    "on": true,
+    "cable": null
+   }
+  ]
+ },
+ "stash": {
+  "w": 10,
+  "h": 8,
+  "items": [
+   {
+    "uid": "s0",
+    "itemId": "item.food.canned_beans",
+    "count": 3,
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "spoil": {
+     "used": 0,
+     "at": 0,
+     "mult": 0.75
+    }
+   },
+   {
+    "uid": "s1",
+    "itemId": "item.food.crackers",
+    "count": 2,
+    "x": 1,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s2",
+    "itemId": "item.water.clean_bottle",
+    "count": 2,
+    "x": 2,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s3",
+    "itemId": "item.water.clean_bottle",
+    "count": 2,
+    "x": 3,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s4",
+    "itemId": "item.water.almond",
+    "count": 2,
+    "x": 4,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s5",
+    "itemId": "item.medical.bandage",
+    "count": 2,
+    "x": 5,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s6",
+    "itemId": "item.power.fuel_can",
+    "count": 1,
+    "x": 6,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s7",
+    "itemId": "item.tool.film",
+    "count": 4,
+    "x": 8,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s8",
+    "itemId": "item.tool.beacon",
+    "count": 1,
+    "x": 9,
+    "y": 0,
+    "rot": 0
+   },
+   {
+    "uid": "s9",
+    "itemId": "item.cable.short",
+    "count": 1,
+    "x": 0,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "s10",
+    "itemId": "item.component.scrap",
+    "count": 10,
+    "x": 1,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "s11",
+    "itemId": "item.component.cloth",
+    "count": 3,
+    "x": 2,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "s12",
+    "itemId": "item.component.wiring",
+    "count": 2,
+    "x": 3,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "u4-f1j",
+    "itemId": "item.weapon.stapler",
+    "count": 1,
+    "x": 4,
+    "y": 1,
+    "rot": 0,
+    "dur": 20
+   },
+   {
+    "uid": "u8-gw7",
+    "itemId": "item.junk.empty_bottle",
+    "count": 5,
+    "x": 5,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "u8-hgb",
+    "itemId": "item.component.scrap",
+    "count": 5,
+    "x": 8,
+    "y": 1,
+    "rot": 0
+   },
+   {
+    "uid": "u0-emc",
+    "itemId": "item.junk.old_newspaper",
+    "count": 4,
+    "x": 0,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u14-ikj",
+    "itemId": "item.junk.mug",
+    "count": 1,
+    "x": 1,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u14-jci",
+    "itemId": "item.power.battery",
+    "count": 4,
+    "x": 2,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u14-k8l",
+    "itemId": "item.weapon.letter_opener",
+    "count": 1,
+    "x": 3,
+    "y": 2,
+    "rot": 0,
+    "dur": 13
+   },
+   {
+    "uid": "u16-mo5",
+    "itemId": "item.food.chips",
+    "count": 2,
+    "x": 4,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u17-ntw",
+    "itemId": "item.food.candy_bar",
+    "count": 4,
+    "x": 5,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u23-pg5",
+    "itemId": "item.component.wood",
+    "count": 6,
+    "x": 6,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u28-r40",
+    "itemId": "item.research.field_notes",
+    "count": 1,
+    "x": 7,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u28-sln",
+    "itemId": "item.junk.paperclips",
+    "count": 5,
+    "x": 8,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u30-u5p",
+    "itemId": "item.component.lens",
+    "count": 4,
+    "x": 9,
+    "y": 2,
+    "rot": 0
+   },
+   {
+    "uid": "u30-w2s",
+    "itemId": "item.research.document_page",
+    "count": 10,
+    "x": 0,
+    "y": 3,
+    "rot": 0
+   },
+   {
+    "uid": "u30-xd4",
+    "itemId": "item.research.meg_report",
+    "count": 3,
+    "x": 1,
+    "y": 3,
+    "rot": 0
+   },
+   {
+    "uid": "u33-10ar",
+    "itemId": "item.tool.film",
+    "count": 1,
+    "x": 2,
+    "y": 3,
+    "rot": 0
+   },
+   {
+    "uid": "u34-12bd",
+    "itemId": "item.blueprint.upholstery",
+    "count": 1,
+    "x": 3,
+    "y": 3,
+    "rot": 0
+   },
+   {
+    "uid": "u34-13x",
+    "itemId": "item.blueprint.generator",
+    "count": 1,
+    "x": 4,
+    "y": 3,
+    "rot": 0
+   },
+   {
+    "uid": "legacy-1",
+    "itemId": "item.removed.test_thing",
+    "count": 1,
+    "x": 9,
+    "y": 7,
+    "rot": 0
+   }
+  ]
+ },
+ "containers": {
+  "u671-8dew": {
+   "w": 5,
+   "h": 6,
+   "items": []
+  }
+ },
+ "players": {
+  "key-bot": {
+   "name": "Bot",
+   "health": 61.77000000000007,
+   "food": 53.05005753968146,
+   "water": 71.47416358023617,
+   "sanity": 78.67122297851397,
+   "sick": 0,
+   "pockets": {
+    "w": 5,
+    "h": 1,
+    "items": [],
+    "oneByOne": true
+   },
+   "rig": null,
+   "rigItem": null,
+   "backpack": {
+    "w": 4,
+    "h": 5,
+    "items": []
+   },
+   "packItem": "item.pack.backpack_school",
+   "secure": {
+    "w": 2,
+    "h": 2,
+    "items": [],
+    "secure": true
+   },
+   "hands": null,
+   "hotbar": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "wear": {
+    "head": {
+     "uid": "u863-cd7r",
+     "itemId": "item.gear.mask_dust",
+     "count": 1,
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "dur": 240
+    },
+    "headwear": null,
+    "body": {
+     "uid": "u863-ceo",
+     "itemId": "item.gear.jacket_field",
+     "count": 1,
+     "x": 0,
+     "y": 0,
+     "rot": 0
+    },
+    "hands": null,
+    "feet": {
+     "uid": "u863-cf4s",
+     "itemId": "item.gear.sneakers",
+     "count": 1,
+     "x": 0,
+     "y": 0,
+     "rot": 0
+    },
+    "accessory1": null,
+    "accessory2": null
+   },
+   "look": {
+    "body": "a",
+    "skin": 0.3696531367721036,
+    "height": 0.6508817332796752
+   }
+  }
+ },
+ "economy": {
+  "rc": 25,
+  "catalog": [
+   {
+    "itemId": "item.tool.film",
+    "cost": 42,
+    "stock": 2
+   },
+   {
+    "itemId": "item.water.clean_bottle",
+    "cost": 24,
+    "stock": 0
+   },
+   {
+    "itemId": "item.cable.extension",
+    "cost": 70,
+    "stock": 1,
+    "blueprint": "item.blueprint.extension_cord",
+    "components": {
+     "item.component.wiring": 3
+    }
+   },
+   {
+    "itemId": "item.tech.radio",
+    "cost": 160,
+    "stock": 1,
+    "components": {
+     "item.component.electronics": 1
+    }
+   },
+   {
+    "itemId": "item.gear.filter",
+    "cost": 48,
+    "stock": 0
+   },
+   {
+    "itemId": "item.gear.hardhat",
+    "cost": 60,
+    "stock": 1
+   }
+  ],
+  "refreshAt": 2062.799999999763,
+  "submitted": {}
+ },
+ "research": {
+  "rp": 5,
+  "archive": {
+   "archive.resource.water.almond": {
+    "level": 1,
+    "at": 15.600000000000087,
+    "shots": 1
+   },
+   "archive.resource.component.electronics": {
+    "level": 1,
+    "at": 695.4999999999152,
+    "shots": 1
+   },
+   "archive.resource.water.dirty_bottle": {
+    "level": 1,
+    "at": 696.849999999914,
+    "shots": 1
+   },
+   "archive.resource.water.clean_bottle": {
+    "level": 1,
+    "at": 700.4499999999107,
+    "shots": 1
+   }
+  },
+  "blueprints": [],
+  "unlocked": [
+   "floor.level_4",
+   "floor.level_3"
+  ],
+  "milestones": []
+ },
+ "floors": {
+  "floor.level_4": {
+   "seed": 1001554867,
+   "visits": 1
+  },
+  "floor.level_3": {
+   "seed": 288145776,
+   "visits": 1
+  }
+ },
+ "caches": [
+  {
+   "id": "cache-u863-cg26",
+   "floorId": "floor.level_3",
+   "seed": 0,
+   "room": "n2r12",
+   "depth": 6,
+   "x": -0.2208034912637768,
+   "z": -3.2155484728441324,
+   "owner": "Bot",
+   "items": [
+    {
+     "uid": "u0-2m8",
+     "itemId": "item.weapon.box_cutter",
+     "count": 1,
+     "x": 0,
+     "y": 0,
+     "rot": 0,
+     "dur": 3
+    },
+    {
+     "uid": "u0-361",
+     "itemId": "item.medical.bandage",
+     "count": 4,
+     "x": 1,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u0-0p1",
+     "itemId": "item.tool.flashlight",
+     "count": 1,
+     "x": 2,
+     "y": 0,
+     "rot": 0,
+     "dur": 900
+    },
+    {
+     "uid": "u36-14iw",
+     "itemId": "item.junk.paperclips",
+     "count": 5,
+     "x": 3,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u62-1apu",
+     "itemId": "item.junk.mug",
+     "count": 1,
+     "x": 4,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u690-8m9o",
+     "itemId": "item.component.fasteners",
+     "count": 10,
+     "x": 5,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u691-8nz3",
+     "itemId": "item.power.battery",
+     "count": 4,
+     "x": 6,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u691-8oox",
+     "itemId": "item.component.cloth",
+     "count": 10,
+     "x": 7,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u695-8r7l",
+     "itemId": "item.component.electronics",
+     "count": 6,
+     "x": 8,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u695-8sa1",
+     "itemId": "item.junk.circuit_tangle",
+     "count": 1,
+     "x": 0,
+     "y": 1,
+     "rot": 0
+    },
+    {
+     "uid": "u697-8tv3",
+     "itemId": "item.water.dirty_bottle",
+     "count": 1,
+     "x": 9,
+     "y": 0,
+     "rot": 0
+    },
+    {
+     "uid": "u700-8v2x",
+     "itemId": "item.water.clean_bottle",
+     "count": 1,
+     "x": 3,
+     "y": 1,
+     "rot": 0
+    },
+    {
+     "uid": "u706-8wko",
+     "itemId": "item.tool.crowbar",
+     "count": 1,
+     "x": 4,
+     "y": 1,
+     "rot": 0,
+     "dur": 53
+    },
+    {
+     "uid": "u714-8yzx",
+     "itemId": "item.tool.flashlight",
+     "count": 1,
+     "x": 5,
+     "y": 1,
+     "rot": 0,
+     "dur": 831
+    },
+    {
+     "uid": "u715-8zqk",
+     "itemId": "item.medical.bandage",
+     "count": 1,
+     "x": 6,
+     "y": 1,
+     "rot": 0
+    },
+    {
+     "uid": "u718-95e0",
+     "itemId": "item.gear.filter",
+     "count": 4,
+     "x": 7,
+     "y": 1,
+     "rot": 0
+    },
+    {
+     "uid": "u719-963j",
+     "itemId": "item.junk.wallet",
+     "count": 3,
+     "x": 8,
+     "y": 1,
+     "rot": 0
+    },
+    {
+     "uid": "u720-972s",
+     "itemId": "item.tool.flashlight",
+     "count": 1,
+     "x": 9,
+     "y": 1,
+     "rot": 0,
+     "dur": 370
+    },
+    {
+     "uid": "u721-9a7c",
+     "itemId": "item.food.chips",
+     "count": 3,
+     "x": 0,
+     "y": 2,
+     "rot": 0
+    },
+    {
+     "uid": "u745-9tup",
+     "itemId": "item.junk.empty_bottle",
+     "count": 2,
+     "x": 1,
+     "y": 2,
+     "rot": 0
+    },
+    {
+     "uid": "u863-cbv9",
+     "itemId": "item.pack.rig_basic",
+     "count": 1,
+     "x": 2,
+     "y": 2,
+     "rot": 0
+    },
+    {
+     "uid": "u863-ccrh",
+     "itemId": "item.pack.backpack_school",
+     "count": 1,
+     "x": 6,
+     "y": 2,
+     "rot": 0
+    },
+    {
+     "uid": "u0-456",
+     "itemId": "item.gear.mask_half",
+     "count": 1,
+     "x": 0,
+     "y": 3,
+     "rot": 0,
+     "dur": 750.2759999997579
+    },
+    {
+     "uid": "u0-5xv",
+     "itemId": "item.gear.jacket_field",
+     "count": 1,
+     "x": 2,
+     "y": 4,
+     "rot": 0
+    },
+    {
+     "uid": "u0-6ol",
+     "itemId": "item.gear.gloves_work",
+     "count": 1,
+     "x": 5,
+     "y": 3,
+     "rot": 0
+    },
+    {
+     "uid": "u0-7xr",
+     "itemId": "item.gear.boots_work",
+     "count": 1,
+     "x": 0,
+     "y": 5,
+     "rot": 0
+    }
+   ],
+   "at": 862.799999999763
+  }
+ ],
+ "stats": {
+  "hint:start:key-bot": 1,
+  "hint:open:key-bot": 1,
+  "runs": 2,
+  "hint:inside:key-bot": 1,
+  "searched": 186,
+  "hint:home:key-bot": 1,
+  "extractions": 1,
+  "hauled": 1,
+  "deaths": 1
+ },
+ "legacy": {
+  "items": [],
+  "furniture": [],
+  "other": {}
+ }
+}

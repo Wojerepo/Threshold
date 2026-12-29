@@ -1,8 +1,9 @@
-import { defaultSettings, furnitureObb, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
+import { BUILD_GRID, defaultSettings, furnitureObb, furnitureObbs, furnitureSolid, snapPlacement, DEFAULT_KEYS, type Command, type InputCmd, type SaveGame, type Settings, type Snapshot } from '@threshold/shared';
 import { ITEMS, itemDef } from '@threshold/content';
 import { World } from '@threshold/sim';
 import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session } from './contracts.ts';
-import { createRenderer } from './render/index.ts';
+import * as render from './render/index.ts';
+const { createRenderer } = render, createPreview = (render as { createPreview?: import('./contracts.ts').UIDeps['createPreview'] }).createPreview;
 import { createUI } from './ui/index.ts';
 import { createAudio } from './audio/index.ts';
 import { connectRemote, type RemoteSession } from './net/remote.ts';
@@ -45,6 +46,7 @@ async function start(s: Session) {
   if (s.mode !== 'solo') (s as RemoteSession).onStatus = st => note(st === 'reconnecting' ? 'Connection lost. Trying to get back in.' : 'Reconnected.', st === 'reconnecting' ? 'warn' : 'good');
 }
 async function leave(error?: string) {
+  building = null;
   const s = session; session = null; voice?.dispose(); voice = null; input.enabled = false; input.unlock();
   if (s) { await s.close().catch(() => {}); if (hostBase) await pull(hostBase.base, hostBase.id).catch(() => {}); hostBase = null; }
   state = new ClientState(); ui.loading(null); ui.showMenu(error);
@@ -90,22 +92,34 @@ const menu: MenuHost = {
 };
 
 // ------------------------------------------------------------------ actions
-let lastPick: Pick | null = null, ghostRot = 0, recording = false;
+let lastPick: Pick | null = null, ghostRot = 0, recording = false, building: string | null = null;
 const recorder = () => itemDef(state.view?.self.hands?.itemId ?? '')?.device?.kind;
 function ghost() {
-  const v = state.view; if (!v || !v.self.carrying || v.pose.room !== 'hub') return null;
-  const p = renderer.floorPoint(v), d = itemDef(v.self.carrying.itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
-  const rot = v.pose.yaw + Math.PI + ghostRot, snap = Math.round(rot / (Math.PI / 12)) * (Math.PI / 12), o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
+  const v = state.view, itemId = v?.self.carrying?.itemId ?? building; if (!v || !itemId || v.pose.room !== 'hub') return null;
+  const p = renderer.floorPoint(v), d = itemDef(itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
+  const s0 = snapPlacement(d, p.x, p.z, v.pose.yaw + Math.PI + ghostRot), snap = s0.rot; if (d.structure) { p.x = s0.x; p.z = s0.z; } const o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;
   const x = Math.max(-r.w / 2 + ex + 0.02, Math.min(r.w / 2 - ex - 0.02, p.x)), z = Math.max(-r.d / 2 + ez + 0.02, Math.min(r.d / 2 - ez - 0.02, p.z));
-  return { itemId: v.self.carrying.itemId, x, z, rot: snap, valid: Math.hypot(x - v.pose.x, z - v.pose.z) < 4 };
+  return { itemId, x: d.structure ? Math.round(x / BUILD_GRID) * BUILD_GRID : x, z: d.structure ? Math.round(z / BUILD_GRID) * BUILD_GRID : z, rot: snap, valid: Math.hypot(x - v.pose.x, z - v.pose.z) < 4.5 && (!building || !v.base || fits(v, itemId, x, z, snap)) };
 }
-const place = () => { const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
+/** Same overlap rule the host applies, so the ghost does not lie. */
+function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: number, rot: number) {
+  const d = itemDef(itemId)!.furniture!; if (!furnitureSolid(d)) return true;
+  const box = (o: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)); return { x: o.x, z: o.z, ex: o.hw * c + o.hd * s, ez: o.hw * s + o.hd * c }; };
+  const mine = furnitureObbs({ x, z, rot }, d).map(box);
+  for (const f of v.base!.furniture) { const q = itemDef(f.itemId)?.furniture; if (!q || !furnitureSolid(q) || (d.structure && q.structure && !(q.structure === d.structure && f.x === x && f.z === z))) continue; for (const a of furnitureObbs(f, q).map(box)) for (const b of mine) if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.03 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.03) return false; }
+  return true;
+}
+const stopBuild = () => { building = null; ghostRot = 0; };
+const place = () => {
+  if (building && !state.view?.self.carrying) { const g = ghost(); if (g?.valid) send({ t: 'build', itemId: building, x: g.x, z: g.z, rot: g.rot }); return; } const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
 input.onAction = (a, down) => {
   const v = state.view; if (!v || !session) return;
   if (a === 'talk') { voice?.setTalking(down); return; }
+  if (down && building && a === 'escape') { stopBuild(); return; }
   if (down && ui.action(a, v)) { if (ui.open) input.unlock(); return; }
   if (ui.open) return;
   const S = v.self;
+  if (building && down) { if (a === 'primary' || a === 'interact') { place(); return; } if (a === 'secondary' || a === 'alt' || a === 'camera') { stopBuild(); return; } if (a === 'reload') { ghostRot += itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12; return; } }
   if (!down) { if (a === 'primary' && recording) { recording = false; send({ t: 'capture', on: false }); } return; }
   if (S.state === 'dead') { if (a === 'interact' || a === 'primary') send({ t: 'respawn' }); return; }
   switch (a) {
@@ -123,7 +137,7 @@ input.onAction = (a, down) => {
 };
 input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
-addEventListener('wheel', e => { if (state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (Math.PI / 12); }, { passive: true });
+addEventListener('wheel', e => { if (building || state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (building && itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12); }, { passive: true });
 
 // Some hosts sandbox the page without form submission. Raise the submit event ourselves so buttons and Enter always work.
 const submit = (e: Event, f: HTMLFormElement | null | undefined) => { if (!f) return; e.preventDefault(); if (f.checkValidity()) f.dispatchEvent(new Event('submit', { cancelable: true })); else f.reportValidity(); };
@@ -144,7 +158,7 @@ function frame(now: number) {
 }
 try {
   renderer = createRenderer(canvas);
-  ui = createUI({ root, send, settings, saveSettings, menu, resume: () => { input.lock(); } });
+  ui = createUI({ root, startBuild: id => { building = id; ghostRot = 0; }, ...(createPreview ? { createPreview } : {}), send, settings, saveSettings, menu, resume: () => { input.lock(); } });
   audio.onCaption = (t, d) => ui.caption(t, d);
   renderer.applySettings(settings); audio.applySettings(settings); ui.applySettings(settings);
   addEventListener('resize', () => renderer.resize()); addEventListener('pointerdown', () => audio.unlock(), { once: true });

@@ -16,7 +16,7 @@ type Extra = Partial<Omit<ItemDef, 'requisition' | 'sourceFloors' | 'gridSize'>>
   loot?: [string, number, number?, number?];
   req?: RequisitionDef;
 };
-function item(id: string, name: string, category: ItemDef['category'], weight: number, value: number, rarity: Rarity, description: string, x: Extra = {}): ItemDef {
+export function item(id: string, name: string, category: ItemDef['category'], weight: number, value: number, rarity: Rarity, description: string, x: Extra = {}): ItemDef {
   const { size = [1, 1], stack = 1, floors = ALL, loot, req: requisition, ...rest } = x;
   if (loot) LOOT_HINTS[id] = { in: loot[0].split(' ') as LootContainerKind[], weight: loot[1], minDepth: loot[2], max: loot[3] };
   return {
@@ -26,7 +26,7 @@ function item(id: string, name: string, category: ItemDef['category'], weight: n
   };
 }
 /** Requisition entry. Cost is always written out so the economy can be read at a glance; the validator enforces cost > value. */
-const req = (rarityWeight: number, rcCost: number, stock = 1, blueprint?: string, components?: Record<string, number>): RequisitionDef =>
+export const req = (rarityWeight: number, rcCost: number, stock = 1, blueprint?: string, components?: Record<string, number>): RequisitionDef =>
   ({ rarityWeight, rcCost, stock, ...(blueprint ? { blueprint: `item.blueprint.${blueprint}` } : {}), ...(components ? { components } : {}) });
 
 /** Food helper. `mins` = minutes to spoil at the 1.0x carried rate; 0 = never. */

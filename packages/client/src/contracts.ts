@@ -76,6 +76,10 @@ export interface IUI {
   fatal(text: string): void;
 }
 export interface UIDeps {
+  /** Hub build mode: start placing a buildable piece (null stops). Placement, rotation (R / wheel) and the build command are handled by main. */
+  startBuild(itemId: string | null): void;
+  /** Live character preview for the equip screen; null until the art is available. */
+  createPreview?: (canvas: HTMLCanvasElement) => { set(wear: string[], look: import('@threshold/shared').Look, hands: string | null): void; rotate(d: number): void; frame(dt: number): void; dispose(): void };
   root: HTMLElement;
   send(c: Command): void;
   settings: Settings;

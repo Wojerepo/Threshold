@@ -3,10 +3,13 @@ import { clamp, dist, forward, wrapAngle, yawTo, type EntityDef } from '@thresho
 import { ENTITIES } from '@threshold/content';
 import type { Entity, Player, Run } from './state.ts';
 import type { World } from './world.ts';
+import { worn } from './gear.ts';
 import { anyDoor, field, fieldDist, freeSpot, inWater, offAxis, sees, travel } from './nav.ts';
 
 /** Seconds after the threshold opens before anything in there notices you. Dread needs a run-up. */
 const QUIET = 45;
+/** What it wears when there is nobody of yours to copy. */
+const STRANGERS = [['mask_surplus', 'coveralls', 'boots_work'], ['mask_half', 'hazmat_light', 'gloves_nitrile', 'boots_rubber'], ['mask_improvised', 'parka', 'beanie', 'boots_winter'], ['mask_fullface', 'jacket_field', 'hardhat', 'boots_work']];
 let eid = 0;
 export function spawn(w: World, run: Run, defId: string, room: string, at?: { x: number; z: number }): Entity | null {
   const def = ENTITIES.get(defId), r = run.rooms.get(room) ?? (room === 'hub' ? w.hub : undefined);
@@ -20,8 +23,8 @@ export function spawn(w: World, run: Run, defId: string, room: string, at?: { x:
     target: null, known: null, goal: null, timer: w.rng.range(1, 6), cd: 0, stun: 0, age: 0, seenBy: 0, mem: {},
   };
   if (def.behavior === 'skin_stealer') {
-    const faces = [...w.players.values()].map(q => ({ name: q.name, hue: q.hue }));
-    e.disguise = faces.length > 1 ? { ...w.rng.pick(faces) } : { name: w.rng.pick(['Mara', 'Ellis', 'Joon', 'Petra', 'Sam', 'Ines']), hue: w.rng.int(0, 359) };
+    const dress = (q: Player) => ({ wear: worn(q), look: q.g.look }), faces = [...w.players.values()].map(q => ({ name: q.name, hue: q.hue, ...dress(q) }));
+    e.disguise = faces.length > 1 ? { ...w.rng.pick(faces) } : { name: w.rng.pick(['Mara', 'Ellis', 'Joon', 'Petra', 'Sam', 'Ines']), hue: w.rng.int(0, 359), wear: w.rng.pick(STRANGERS).map(m => `item.gear.${m}`), look: { body: w.rng.chance(0.5) ? 'a' : 'b', skin: w.rng.next(), height: 0.5 } };
   }
   run.entities.push(e);
   return e;

@@ -10,12 +10,15 @@ import { generate, isAsymmetric, reshape, rewire, wayBack, type Rooms } from './
 import { field, fieldDist, freeSpot, offAxis, sees } from './nav.ts';
 import { damageEntity, hearNoise, spawn, stun, tickEntities } from './ai.ts';
 import * as Hub from './hub.ts';
+import * as Gear from './gear.ts';
 
 const defs = (id: string) => itemDef(id);
 const FOOD_MIN = 28, WATER_MIN = 18;     // minutes to empty at rest on an expedition
 const SEALING_AT = 90;                   // seconds before the seal when the threshold starts to fail
 const REENTRY_GRACE = 60;
 let uidN = 0;
+/** Animation key for a timed action, from its label. */
+const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
 
 export class World {
   save: SaveGame; time: number; rng: Rng;
@@ -47,6 +50,7 @@ export class World {
     if (d?.spoilageRate) s.spoil = { used: 0, at: this.time, mult: SPOIL.carried * this.save.difficulty.spoilage };
     if (d?.weapon) { s.dur = d.weapon.durability; if (d.weapon.mag) s.ammo = 0; }
     if (d?.device) s.dur = d.device.charge;
+    if (d?.wear?.filter) s.dur = d.wear.filter;
     return s;
   }
 
@@ -61,8 +65,9 @@ export class World {
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
-      phantoms: { until: 0, players: [], entities: [], ground: [] },
+      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0,
     };
+    Gear.issue(this, p, !!this.save.players[key]);
     if (g.health <= 0) g.health = 40;
     for (const c of this.packs(p)) for (const it of c.items) setSpoilMult(it, this.carriedRate(), this.time);
     this.players.set(id, p); this.dirty = true;
@@ -127,7 +132,7 @@ export class World {
     if (it.spoil) setSpoilMult(it, this.carriedRate(), this.time);
     const order = o.stashFirst && p.m.room === 'hub' ? [this.save.stash, p.g.backpack, p.g.rig, p.g.pockets] : [p.g.pockets, p.g.rig, p.g.backpack, ...(p.m.room === 'hub' ? [this.save.stash] : [])];
     const d = defs(it.itemId);
-    if (!o.stashFirst && d && ['key', 'food', 'junk', 'component', 'research', 'blueprint', 'furniture'].includes(d.category)) order.sort((a, b) => +(b === p.g.backpack) - +(a === p.g.backpack));
+    if (!o.stashFirst && d && ['key', 'food', 'junk', 'gear', 'component', 'research', 'blueprint', 'furniture'].includes(d.category)) order.sort((a, b) => +(b === p.g.backpack) - +(a === p.g.backpack));
     const uid = it.uid;
     for (const c of order) if (c && insert(c, defs, it, this.time, () => this.uid())) { this.autoHotbar(p, uid); this.touchInv(p); this.touchBase(); return true; }
     this.touchInv(p); this.dropAt(p, it); return false;
@@ -149,6 +154,7 @@ export class World {
     const g = p.g; let w = 0;
     for (const c of this.packs(p)) w += weightOf(c, defs);
     for (const id of [g.rigItem, g.packItem, g.hands?.itemId]) if (id) w += defs(id)?.weight ?? 0;
+    for (const it of Object.values(g.wear)) if (it) w += (defs(it.itemId)?.weight ?? 0) * 0.5; // worn weight sits better than carried weight
     return w;
   }
   speed(p: Player): number {
@@ -157,6 +163,7 @@ export class World {
     const w = this.weight(p); let s = w > WEIGHT_CAP ? 0.1 : 1 - 0.4 * Math.pow(clamp((w - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), 1.3);
     if (p.carrying) { const d = defs(p.carrying.itemId); s *= d?.furniture?.twoPlayer ? (p.helper ? 0.62 : 0.3) : clamp(1 - (d?.weight ?? 10) / 45, 0.45, 0.9); }
     if (p.helping) s *= 0.9;
+    s *= Gear.stats(p).speed;
     if (p.camera) s *= 0.5;
     if (p.g.food < 25) s *= 0.95; if (p.stamina < 8) s *= 0.75;
     if (p.recording) s *= 0.85;
@@ -210,6 +217,7 @@ export class World {
       case 'move': this.moveItem(p, c); return;
       case 'equip': this.equip(p, c.uid); return;
       case 'unequip': this.unequip(p); return;
+      case 'takeoff': Gear.takeOff(this, p, c.slot); return;
       case 'drop': this.drop(p, c.uid, c.count); return;
       case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device) this.equip(p, u); else this.use(p, u); return; }
       case 'attack': this.attack(p); return;
@@ -226,6 +234,7 @@ export class World {
     switch (c.t) {
       case 'select': { const f = FLOORS.get(c.floorId); if (!f || this.run) return; if (!this.save.research.unlocked.includes(f.id)) { this.toast(p, 'That channel is only static.', 'warn'); return; } this.selected = f.id; this.touchBase(); this.sound('click', 'hub', p.m.x, p.m.z); return; }
       case 'open': this.openThreshold(p); return;
+      case 'look': { const l = c.look; if (l) { p.g.look = { body: l.body === 'b' ? 'b' : 'a', skin: clamp(+l.skin || 0), height: clamp(+l.height || 0) }; this.touchInv(p); } return; }
       case 'difficulty': if (p.isHost && !this.run) { const d = c.d; this.save.difficulty = { sealTimer: clamp(+d.sealTimer || 1, 0.5, 3), aggression: clamp(+d.aggression || 0, 0, 2), spoilage: clamp(+d.spoilage || 0, 0, 2), drain: clamp(+d.drain || 0, 0.25, 2) }; this.touchBase(); } return;
       default: Hub.command(this, p, c);
     }
@@ -235,7 +244,7 @@ export class World {
   // ---------------------------------------------------------------- timed actions
   act(p: Player, label: string, dur: number, done: () => void, held?: string) {
     this.endAction(p);
-    p.action = { label, start: this.time, dur, x: p.m.x, z: p.m.z, done, ...(held ? { held } : {}) } satisfies Action;
+    p.action = { label, kind: actKind(label), start: this.time, dur, x: p.m.x, z: p.m.z, done, ...(held ? { held } : {}) } satisfies Action;
     if (held) { const g = this.groundOf(p.m.room).find(g => g.id === held); if (g) { g.held = p.id; g.heldUntil = this.time + dur + 1; } }
   }
   endAction(p: Player) { p.action = null; }
@@ -285,6 +294,7 @@ export class World {
     const f = this.findAny(p, uid);
     if (!f) return;
     const d = defs(f.it.itemId);
+    if (d?.wear) { Gear.put(this, p, uid); return; }
     if (d?.pack) {
       const slot = d.pack.slot, old = p.g[slot], oldItem = slot === 'rig' ? p.g.rigItem : p.g.packItem;
       const next: Container = { w: d.pack.w, h: d.pack.h, items: [] };
@@ -317,7 +327,7 @@ export class World {
   toggleLight(p: Player, on: boolean) {
     if (!on) { p.light = false; return; }
     if (this.dead(this.run?.rooms.has(p.m.room) ? this.run.floor : undefined)) { this.toast(p, 'It clicks. Nothing happens. Nothing works here.', 'eerie'); return; }
-    const l = this.lightItem(p);
+    const l = this.lightItem(p) ?? Gear.lamp(p);
     if (!l) { this.toast(p, 'No working flashlight.', 'warn'); return; }
     p.light = true; this.emit(p, { e: 'sound', key: 'click' });
   }
@@ -330,6 +340,7 @@ export class World {
     if (!d) return;
     if (d.device?.kind === 'radio') { f.it.on = !f.it.on; this.toast(p, f.it.on ? 'Radio on.' : 'Radio off.'); this.touchInv(p); return; }
     if (d.device?.kind === 'flashlight' || d.device?.kind === 'lantern') { this.toggleLight(p, !p.light); return; }
+    if (d.wear) { Gear.put(this, p, uid); return; }
     if (d.key) { this.toast(p, `Keyed to ${FLOORS.get(d.key.floorId)?.name ?? 'somewhere'}. Use it at the Archive in the base.`); return; }
     if (d.weapon?.kind === 'thrown' || u?.special && ['firesalt', 'greekfire', 'chlorine', 'noise', 'cake', 'spray'].includes(u.special)) { if (p.state === 'alive') this.throwItem(p, f.c, f.it); return; }
     if (!u) return;
@@ -342,7 +353,7 @@ export class World {
         const fr = freshness(f.it, d, this.time), spoiled = fr <= 0, k = spoiled ? 0.4 : fr < 0.3 ? 0.8 : 1, g = p.g;
         g.food = clamp(g.food + (u.food ?? 0) * k, 0, 100); g.water = clamp(g.water + (u.water ?? 0) * k, 0, 100);
         g.health = clamp(g.health + (u.health ?? 0), 0, 100); g.sanity = clamp(g.sanity + (u.sanity ?? 0) - (spoiled ? 8 : 0), 0, 100); p.stamina = clamp(p.stamina + (u.stamina ?? 0), 0, 100);
-        if (this.rng.chance(clamp((u.sick ?? 0) + (spoiled ? 0.6 : 0)))) { g.sick = 240; this.toast(p, 'That was a mistake. You feel sick.', 'bad'); }
+        if (this.rng.chance(clamp(((u.sick ?? 0) + (spoiled ? 0.6 : 0))))) { g.sick = 240; this.toast(p, 'That was a mistake. You feel sick.', 'bad'); }
         if (u.curesSick && g.sick > 0) { g.sick = 0; this.toast(p, 'Your stomach settles.', 'good'); }
         this.emit(p, { e: 'sound', key: d.category === 'water' ? 'drink' : d.category === 'medical' ? 'heal' : 'eat' });
         if (p.state === 'downed' && (u.health ?? 0) >= 30) { p.state = 'alive'; g.health = Math.min(g.health, 35); this.toast(p, 'You get back up.', 'good'); }
@@ -380,6 +391,7 @@ export class World {
         this.touchBase(); return true;
       }
       case 'outlet': return Hub.addOutlet(this, p);
+      case 'filter': { const h = p.g.wear.head, max = Gear.wearDef(h)?.filter; if (!h || !max || (h.dur ?? 0) > max * 0.9) { this.toast(p, 'Your filter is still good.', 'warn'); return false; } h.dur = max; this.toast(p, 'New filter. The air tastes of nothing at all.', 'good'); return true; }
       case 'stove': {
         const raw = this.packs(p).flatMap(q => q.items.map(i => ({ q, i }))).find(o => defs(o.i.itemId)?.cooked);
         if (!raw) { this.toast(p, 'Nothing raw to cook.', 'warn'); return false; }
@@ -455,6 +467,7 @@ export class World {
   }
   hurt(p: Player, amount: number, from?: string, quiet = false) {
     if (p.state !== 'alive') { if (p.state === 'downed') p.bleedout -= amount * 0.4; return; }
+    if (!quiet) amount *= 1 - Gear.stats(p).armor;
     p.g.health -= amount; p.lastHurt = this.time;
     if (!quiet) { p.hiding = null; this.endAction(p); this.emit(p, { e: 'hurt', amount, ...(from ? { from } : {}) }); this.sound('hurt', p.m.room, p.m.x, p.m.z, 0.8); p.g.sanity = Math.max(0, p.g.sanity - amount * 0.12); }
     if (p.g.health <= 0) {
@@ -482,6 +495,7 @@ export class World {
     if (g.hands) items.push(g.hands);
     for (const slot of ['pockets', 'rig', 'backpack'] as const) { items.push(...(g[slot]?.items ?? [])); if (g[slot]) g[slot]!.items = []; }
     for (const id of [g.rigItem, g.packItem]) if (id) items.push(this.make(id));
+    items.push(...Gear.strip(p)); Gear.issue(this, p);
     g.hands = null; g.rig = null; g.rigItem = null; g.backpack = null; g.packItem = null; g.hotbar = Array(6).fill(null);
     if (p.carrying) { this.putdown(p); }
     if (!items.length) return;
@@ -497,7 +511,7 @@ export class World {
   respawn(p: Player) {
     const g = p.g; g.health = 60; g.food = Math.max(g.food, 40); g.water = Math.max(g.water, 45); g.sanity = Math.max(g.sanity, 45); g.sick = 0;
     if (!g.backpack) { g.packItem = 'item.pack.backpack_school'; const d = defs(g.packItem)?.pack; g.backpack = { w: d?.w ?? 4, h: d?.h ?? 5, items: [] }; }
-    p.state = 'alive'; p.stamina = 100; p.breath = 1; p.inRun = false; Object.assign(p.m, { room: 'hub', x: 0, z: 1, yaw: 0, vx: 0, vz: 0 });
+    Gear.issue(this, p); p.state = 'alive'; p.stamina = 100; p.breath = 1; p.inRun = false; Object.assign(p.m, { room: 'hub', x: 0, z: 1, yaw: 0, vx: 0, vz: 0 });
     this.emit(p, { e: 'respawned' }); this.touchInv(p);
   }
 
@@ -812,12 +826,12 @@ export class World {
     const run = this.run?.rooms.has(p.m.room) ? this.run : null, r = this.roomOf(p.m.room)!, q = run?.floor.quirks ?? [], D = this.save.difficulty;
     // footsteps and voices carry
     p.stepAcc += moved;
-    if (p.stepAcc > (p.moving === 2 ? 2.1 : 1.5)) { p.stepAcc = 0; if (run) { const soft = ['carpet', 'snow'].includes(run.floor.ambience.footstep) ? 0.7 : 1; this.noise(p, (p.m.crouch ? 1.5 : p.moving === 2 ? 11 : 5) * soft + this.weight(p) * 0.08); } }
+    if (p.stepAcc > (p.moving === 2 ? 2.1 : 1.5)) { p.stepAcc = 0; if (run) { const wear0 = Gear.stats(p), soft = ['carpet', 'snow'].includes(run.floor.ambience.footstep) ? 0.7 : 1; this.noise(p, (p.m.crouch ? 1.5 : p.moving === 2 ? 11 : 5) * soft * wear0.noise + this.weight(p) * 0.08); } }
     if (p.talking > 0.15 && run && this.rng.chance(dt * 3)) this.noise(p, p.talking * 13);
     // vitals
-    const load = clamp((this.weight(p) - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), work = p.moving === 2 ? 2 : 1 + load * 0.4, home = run ? 1 : 0.3;
-    g.food = Math.max(0, g.food - (100 / (FOOD_MIN * 60)) * dt * home * work * (q.includes('cold') ? 1.5 : 1) * D.drain);
-    g.water = Math.max(0, g.water - (100 / (WATER_MIN * 60)) * dt * home * (p.moving === 2 ? 2.4 : 1 + load * 0.4) * (q.includes('heat') ? 1.5 : 1) * (g.sick > 0 ? 1.7 : 1) * D.drain);
+    const load = clamp((this.weight(p) - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), wear = Gear.stats(p), work = p.moving === 2 ? 2 : 1 + load * 0.4, home = run ? 1 : 0.3;
+    g.food = Math.max(0, g.food - (100 / (FOOD_MIN * 60)) * dt * home * work * (q.includes('cold') ? 1.5 - 0.5 * wear.cold : 1) * D.drain);
+    g.water = Math.max(0, g.water - (100 / (WATER_MIN * 60)) * dt * home * (p.moving === 2 ? 2.4 : 1 + load * 0.4) * (q.includes('heat') ? 1.5 : 1) * (run ? wear.thirst : 1) * (g.sick > 0 ? 1.7 : 1) * D.drain);
     if (g.sick > 0) { g.sick -= dt; if (this.rng.chance(dt / 40)) { g.food = Math.max(0, g.food - 6); p.stamina *= 0.5; this.emit(p, { e: 'caption', text: '[you retch]' }); } }
     if (g.food <= 0) this.hurt(p, 0.55 * dt, 'starvation', true);
     if (g.water <= 0) this.hurt(p, 1.1 * dt, 'dehydration', true);
@@ -828,14 +842,17 @@ export class World {
     if (p.carrying) p.stamina = Math.max(0, p.stamina - (p.moving ? 2.5 : 0) * dt);
     // water
     const depth = waterDepthAt(r, p.m.x, p.m.z), under = depth > 1.3 && (p.m.crouch || depth > 1.75);
-    if (under && p.stamina < 12 || depth > 1.3 && p.m.crouch || depth > 1.75 && r.features.water?.dark) p.breath = Math.max(0, p.breath - dt / 16); else p.breath = Math.min(1, p.breath + dt / 3);
+    if (under && p.stamina < 12 || depth > 1.3 && p.m.crouch || depth > 1.75 && r.features.water?.dark) p.breath = Math.max(0, p.breath - dt / (16 + wear.air)); else p.breath = Math.min(1, p.breath + dt / 3);
     if (depth > 1.3) p.stamina = Math.max(0, p.stamina - 9 * dt);
     if (p.breath <= 0) this.hurt(p, 12 * dt, 'drowning', true);
-    if (depth > 0.3 && q.includes('cold')) this.hurt(p, 0.7 * dt, 'the cold', true);
+    if (depth > 0.3 && q.includes('cold')) this.hurt(p, 0.7 * (1 - wear.cold) * (1 - wear.sealed * 0.6) * dt, 'the cold', true);
     if (p.state !== 'alive') return;
-    for (const pt of run?.patches ?? []) if (pt.room === r.id && dist(pt.x, pt.z, p.m.x, p.m.z) < pt.r) { if (pt.kind === 'fire') this.hurt(p, 10 * dt, 'fire', true); if (pt.kind === 'gas') this.hurt(p, 7 * dt, 'chlorine', true); }
+    for (const pt of run?.patches ?? []) if (pt.room === r.id && dist(pt.x, pt.z, p.m.x, p.m.z) < pt.r) { if (pt.kind === 'fire') this.hurt(p, 10 * (1 - wear.heat) * dt, 'fire', true); }
+    p.bad = Gear.badAir(run, r, p); Gear.breathe(this, p, p.bad, wear.gas, dt);
+    // standing in contaminated water without a sealed suit is a slow lottery
+    if (depth > 0.2 && q.includes('contaminated_water') && g.sick <= 0 && this.rng.chance((dt / 70) * (1 - wear.sealed))) { g.sick = 180; this.toast(p, 'The water has got into something. You feel ill.', 'bad'); }
     // light and electronics
-    if (p.light) { const l = this.lightItem(p); if (!l || this.dead(run?.floor)) { p.light = false; this.toast(p, l ? 'Your light goes out. So does everything else.' : 'The flashlight dies.', 'eerie'); this.touchInv(p); } else { l.dur = Math.max(0, (l.dur ?? 0) - dt); } }
+    if (p.light) { const lampOn = Gear.lamp(p), l = lampOn ?? this.lightItem(p); if (!l || this.dead(run?.floor)) { p.light = false; this.toast(p, l ? 'Your light goes out. So does everything else.' : 'The flashlight dies.', 'eerie'); this.touchInv(p); } else if (!lampOn) { l.dur = Math.max(0, (l.dur ?? 0) - dt); } }
     for (const c of this.packs(p)) for (const it of c.items) if (it.on && it.itemId === 'item.tech.radio') { it.dur = Math.max(0, (it.dur ?? 0) - dt); if (!it.dur) { it.on = false; this.touchInv(p); } }
     if (p.camera && !p.g.hands) p.camera = false;
     if (this.time - p.fieldAt > 0.25 || p.field?.room !== p.m.room) { p.field = field(this.roomMap(), p.m.room, p.m.x, p.m.z, 60, (_r, d) => doorPassable(d)); p.fieldAt = this.time; p.frame = p.camera ? this.subjectFor(p) : null; if (p.frame) p.frame = { subject: p.frame.subject, title: (this.save.research.archive[p.frame.subject]?.level ?? 0) > 0 ? p.frame.title : 'Unknown subject', q: p.frame.q }; }
@@ -861,7 +878,7 @@ export class World {
       if (this.isolated(p)) d -= 0.025; else if (mates.some(o => this.gap(p, o) < 9)) d += 0.12; else if (mates.length) d -= 0.05;
       if (r.role === 'outpost') d += 0.35;
     }
-    g.sanity = clamp(g.sanity + d * dt * (d < 0 ? this.save.difficulty.drain : 1), 0, 100);
+    g.sanity = clamp(g.sanity + d * dt * (d < 0 ? this.save.difficulty.drain * Gear.stats(p).sanity : 1), 0, 100);
     // hallucinations: only this player ever sees them
     if (run && g.sanity < 28 && this.time > p.phantoms.until) {
       p.phantoms = { until: this.time + this.rng.range(7, 16), players: [], entities: [], ground: [] };
@@ -869,7 +886,7 @@ export class World {
         const f = p.field ? [...p.field.map].filter(([id, e]) => e.steps <= 1 && id !== 'hub').map(([id]) => id) : [r.id], pr = run.rooms.get(this.rng.pick(f)) ?? r, s = freeSpot(pr, () => this.rng.next()), roll = this.rng.next(), id = `ph${this.uid()}`;
         const other = [...this.players.values()].find(o => o !== p);
         if (roll < 0.4) p.phantoms.ground.push({ id, room: pr.id, x: s.x, z: s.z, itemId: this.rng.pick(['item.water.almond', 'item.food.canned_beans', 'item.tech.radio']), count: 1 });
-        else if (roll < 0.7) p.phantoms.players.push({ id, name: other?.name ?? 'You', hue: other?.hue ?? p.hue, room: pr.id, x: s.x, z: s.z, yaw: this.rng.range(-3, 3), pitch: 0, crouch: false, state: 'alive', hands: null, light: false, radio: false, camera: false, carrying: null, carryHelper: false, moving: 0, swing: -9, idShown: 0, talking: 0 });
+        else if (roll < 0.7) p.phantoms.players.push({ id, name: other?.name ?? 'You', hue: other?.hue ?? p.hue, room: pr.id, x: s.x, z: s.z, yaw: this.rng.range(-3, 3), pitch: 0, crouch: false, state: 'alive', hands: null, light: false, radio: false, camera: false, carrying: null, carryHelper: false, moving: 0, swing: -9, idShown: 0, talking: 0, wear: Gear.worn(other ?? p), look: (other ?? p).g.look, act: null, hiding: false });
         else p.phantoms.entities.push({ id, def: 'entity.duller', room: pr.id, x: s.x, z: s.z, yaw: 0, state: 'idle', heat: 0.6, phase: 3 });
       }
     }
@@ -941,11 +958,11 @@ export class World {
         health: g.health, food: g.food, water: g.water, stamina: p.stamina, weight: w, cap: WEIGHT_CAP, speed: this.speed(p), canSprint: this.canSprint(p), sick: g.sick > 0, breath: p.breath,
         corruption: { sanity: clamp((62 - g.sanity) / 62), stability, proximity: clamp(p.prox), health: clamp((45 - g.health) / 45), base: hubSide && this.power.state !== 'ok' ? (this.power.state === 'blackout' ? 0.35 : 0.12) : 0 },
         signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur } : null, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
-        light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, hiding: !!p.hiding, isHost: p.isHost,
+        wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, hiding: !!p.hiding, isHost: p.isHost,
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
         id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, state: o.state, hands: o.g.hands?.itemId ?? null, light: o.light,
-        radio: this.hasRadio(o) && this.hasRadio(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking,
+        radio: this.hasRadio(o) && this.hasRadio(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],
       ground: [
@@ -960,7 +977,7 @@ export class World {
     const openRev = p.open?.startsWith('c:') ? this.baseRev : 0;
     if (p.sentInv !== p.invRev * 1e6 + openRev) {
       p.sentInv = p.invRev * 1e6 + openRev; const oc = p.open ? this.container(p, p.open) : null;
-      snap.inv = structuredClone({ rev: p.sentInv, pockets: g.pockets, rig: g.rig, backpack: g.backpack, secure: g.secure, rigItem: g.rigItem, packItem: g.packItem, hotbar: g.hotbar, openContainer: oc ? { ref: p.open!, title: p.open!.startsWith('loot:') ? this.run?.boxes.get(p.open!.slice(5))?.title ?? '' : Hub.containerTitle(this, p.open!.slice(2)), c: oc } : null });
+      snap.inv = structuredClone({ rev: p.sentInv, pockets: g.pockets, rig: g.rig, backpack: g.backpack, secure: g.secure, rigItem: g.rigItem, packItem: g.packItem, hotbar: g.hotbar, wear: g.wear, openContainer: oc ? { ref: p.open!, title: p.open!.startsWith('loot:') ? this.run?.boxes.get(p.open!.slice(5))?.title ?? '' : Hub.containerTitle(this, p.open!.slice(2)), c: oc } : null });
     }
     if (p.sentBase !== this.baseRev && (hubSide || p.sentBase < 0 || this.time % 5 < 0.1)) { p.sentBase = this.baseRev; snap.base = Hub.view(this); }
     return snap;

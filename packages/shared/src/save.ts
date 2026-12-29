@@ -6,9 +6,9 @@
  *  - a save written by a NEWER build is refused, never "repaired".
  */
 import { insert, type Container, type ItemStack } from './grid.ts';
-import type { ItemDef } from './content-types.ts';
+import { WEAR_SLOTS, type ItemDef, type WearSlot } from './content-types.ts';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface Difficulty { sealTimer: number; aggression: number; spoilage: number; drain: number } // multipliers, 1 = default
 export const defaultDifficulty = (): Difficulty => ({ sealTimer: 1, aggression: 1, spoilage: 1, drain: 1 });
@@ -21,7 +21,13 @@ export interface PlayerSave {
   name: string; health: number; food: number; water: number; sanity: number; sick: number;
   pockets: Container; rig: Container | null; rigItem: string | null; backpack: Container | null; packItem: string | null; secure: Container;
   hands: ItemStack | null; hotbar: (string | null)[];
+  /** worn gear; `head` always holds a respirator */
+  wear: Record<WearSlot, ItemStack | null>;
+  /** body variation 0..1 per axis and skin tone, chosen in the wardrobe */
+  look: Look;
 }
+export interface Look { body: 'a' | 'b'; skin: number; height: number }
+export const STARTER_WEAR: Record<WearSlot, string | null> = { head: 'item.gear.mask_half', headwear: null, body: 'item.gear.jacket_field', hands: 'item.gear.gloves_work', feet: 'item.gear.boots_work', accessory1: null, accessory2: null };
 export interface CacheSave { id: string; floorId: string; seed: number; room: string; depth: number; x: number; z: number; owner: string; items: ItemStack[]; at: number }
 export interface LegacyBucket { items: (ItemStack & { from: string })[]; furniture: FurnitureSave[]; other: Record<string, unknown> }
 export interface SaveGame {
@@ -80,6 +86,17 @@ export const migrations: Record<number, (s: Json) => Json> = {
       difficulty: { ...defaultDifficulty(), ...(s.difficulty ?? {}) },
     };
   },
+  // v3 -> v4: worn gear. Everyone already in a base is issued the starter set; nobody walks in there without a respirator.
+  3: s => {
+    if (s.schemaVersion !== 3) return s;
+    return {
+      ...s, schemaVersion: 4,
+      players: Object.fromEntries(Object.entries(s.players ?? {}).map(([k, p]: [string, any], n) => [k, {
+        ...p, look: p.look ?? { body: n % 2 ? 'b' : 'a', skin: 0.4, height: 0.5 },
+        wear: p.wear ?? Object.fromEntries(Object.entries(STARTER_WEAR).map(([slot, id]) => [slot, id ? { uid: `m4-${k}-${slot}`, itemId: id, count: 1, x: 0, y: 0, rot: 0 } : null])),
+      }])),
+    };
+  },
 };
 
 export class SaveError extends Error {}
@@ -128,6 +145,8 @@ export function loadSave(raw: unknown, items: Map<string, ItemDef>, blank: SaveG
   for (const [k, c] of Object.entries(s.containers)) sweep(c, `c:${k}`);
   for (const [k, p] of Object.entries(s.players)) {
     for (const slot of ['pockets', 'rig', 'backpack', 'secure'] as const) sweep(p[slot], `p:${k}:${slot}`);
+    for (const w of WEAR_SLOTS) { const it = p.wear[w]; if (it && !items.get(it.itemId)?.wear) { s.legacy.items.push({ ...it, from: `p:${k}:wear` }); p.wear[w] = null; } }
+    p.wear.head ??= { uid: `h-${k}`, itemId: STARTER_WEAR.head!, count: 1, x: 0, y: 0, rot: 0 };
     if (p.hands && !items.has(p.hands.itemId)) { s.legacy.items.push({ ...p.hands, from: `p:${k}:hands` }); p.hands = null; }
   }
   for (const c of s.caches) for (const it of c.items) if (items.has(it.itemId)) fix(it); // unknown ids stay inside the cache untouched

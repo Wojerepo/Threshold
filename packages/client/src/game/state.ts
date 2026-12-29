@@ -1,5 +1,5 @@
 /** Merges snapshots into a GameView, predicts our own movement and interpolates everyone else. */
-import { DOOR_W, EYE_CROUCH, EYE_DOWNED, EYE_STAND, doorPassable, furnitureObb, furnitureSolid, lerp, stepMovement, wrapAngle, type EntityView, type InputCmd, type MoveEnv, type MoveState, type Obb, type PlayerView, type Snapshot } from '@threshold/shared';
+import { DOOR_W, EYE_CROUCH, EYE_DOWNED, EYE_STAND, doorPassable, furnitureObbs, furnitureSolid, lerp, stepMovement, wrapAngle, type EntityView, type InputCmd, type MoveEnv, type MoveState, type Obb, type PlayerView, type Snapshot } from '@threshold/shared';
 import { itemDef } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 
@@ -14,7 +14,7 @@ export class ClientState {
     if (!v) v = this.view = { t: s.t, dt: 0, self: s.self, pose: { room: s.self.room, x: s.self.x, z: s.self.z, yaw: s.self.yaw, pitch: s.self.pitch, eye: EYE_STAND, speed: 0, crouch: false, sprinting: false }, players: [], entities: [], ground: [], patches: [], rooms: new Map(), run: null, inv: null, base: null, uiOpen: false };
     for (const r of s.rooms ?? []) v.rooms.set(r.id, r); for (const id of s.dropRooms ?? []) v.rooms.delete(id);
     if (s.inv) v.inv = s.inv;
-    if (s.base) { v.base = s.base; this.cols = s.base.furniture.flatMap(f => { const d = itemDef(f.itemId)?.furniture; return d && furnitureSolid(d) ? [furnitureObb(f, d)] : []; }); }
+    if (s.base) { v.base = s.base; this.cols = s.base.furniture.flatMap(f => { const d = itemDef(f.itemId)?.furniture; return d && furnitureSolid(d) ? furnitureObbs(f, d) : []; }); }
     v.self = s.self; v.players = s.players; v.entities = s.entities; v.ground = s.ground; v.patches = s.patches; v.run = s.run;
     this.base = s.t; this.at = now;
     // reconcile: start from the host's truth and replay what it has not seen yet

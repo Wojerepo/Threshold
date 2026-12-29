@@ -2,7 +2,7 @@
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'anomalous';
 export type ItemCategory =
   | 'food' | 'water' | 'medical' | 'power' | 'tool' | 'weapon' | 'ammo' | 'pack'
-  | 'furniture' | 'cable' | 'research' | 'key' | 'blueprint' | 'component' | 'junk' | 'tech';
+  | 'gear' | 'furniture' | 'cable' | 'research' | 'key' | 'blueprint' | 'component' | 'junk' | 'tech';
 
 export type SpecialUse =
   | 'beacon'        // place an anchor beacon in the current room
@@ -18,6 +18,7 @@ export type SpecialUse =
   | 'battery'       // recharges the electronic device in hand
   | 'film'          // reloads the camera
   | 'read'          // document: teaches a blueprint / grants RP
+  | 'filter'        // refills the worn respirator
   | 'outlet'        // hub only: installs another outlet
   | 'stove';        // cook the first carried raw food in the field
 
@@ -51,8 +52,34 @@ export interface DeviceDef {
   /** emits a signal that draws the Neighborhood Watch while on */
   signal: boolean;
 }
+/** Worn gear. `head` is the respirator and is never empty. */
+export const WEAR_SLOTS = ['head', 'headwear', 'body', 'hands', 'feet', 'accessory1', 'accessory2'] as const;
+export type WearSlot = (typeof WEAR_SLOTS)[number];
+export interface WearDef {
+  slot: 'head' | 'headwear' | 'body' | 'hands' | 'feet' | 'accessory';
+  /** art model id: characters/<model>.glb */
+  model: string;
+  /** 0..1 reduction of physical damage */
+  armor?: number;
+  /** 0..1 protection from airborne hazards: gas, spores, steam. Needs a live filter when `filter` is set. */
+  gas?: number;
+  /** 0..1 protection from contact contamination (bad water, acid, sickness) */
+  sealed?: number;
+  cold?: number; heat?: number;        // 0..1 insulation from Level 7 water/cold floors, and from fire/heat
+  air?: number;                        // seconds of own air supply under water
+  filter?: number;                     // seconds of filter life in bad air; refilled by filter items
+  thirst?: number;                     // water drain multiplier, 1 = none (sealed suits run hot)
+  speed?: number;                      // movement multiplier
+  noise?: number;                      // footstep/rustle radius multiplier
+  sanity?: number;                     // sanity loss multiplier (fogged visor > 1, familiar comfort < 1)
+  light?: boolean;                     // built-in lamp, uses the item's charge
+  visor?: 'none' | 'half' | 'full' | 'round' | 'panoramic'; // first-person mask framing
+  hood?: boolean;                      // suit hood is up: hides hair, incompatible with bulky headwear
+  /** full-face or hooded pieces that cannot be combined with these slots */
+  blocks?: ('headwear')[];
+}
 export interface StorageDef { w: number; h: number; kind: 'general' | 'shelf' | 'fridge' | 'freezer' }
-export type Station = 'bench' | 'stove' | 'research' | 'bed' | 'watercooler' | 'vending' | 'hydroponics' | 'tv' | 'purifier' | 'compost' | 'radio' | 'seat';
+export type Station = 'bench' | 'stove' | 'research' | 'bed' | 'watercooler' | 'vending' | 'hydroponics' | 'tv' | 'purifier' | 'compost' | 'radio' | 'seat' | 'shower' | 'gearstand' | 'map';
 export interface FurnitureDef {
   footprint: { w: number; d: number; h: number };
   prop: PropKind;
@@ -67,6 +94,14 @@ export interface FurnitureDef {
   sanity?: number;                     // passive hub sanity/min bonus when working
   station?: Station;
   effect: string;                      // one-line functional description
+  /** hangs from the ceiling or wall: never blocks walking */
+  hang?: boolean;
+  /** part of the shelter's structure: snaps to the grid and may touch other structure */
+  structure?: 'wall' | 'door' | 'floor' | 'pillar';
+  /** can be put up in place from the build menu */
+  build?: { group: 'structure' | 'power' | 'storage' | 'living' | 'work' | 'light'; cost: Record<string, number>; tier: number; blueprint?: string; time?: number };
+  /** next step of this station; costs that item's build cost minus what this one is worth */
+  upgrade?: string;
   anomalous?: boolean;
 }
 export interface RequisitionDef { rarityWeight: number; rcCost: number; stock: number; blueprint?: string; components?: Record<string, number> }
@@ -83,7 +118,7 @@ export interface ItemDef {
   value: number;                       // RC appraisal at the terminal; 0 = refused
   unique?: boolean;                    // terminal refuses, warns player
   salvage?: Record<string, number>;
-  use?: UseDef; weapon?: WeaponDef; device?: DeviceDef; furniture?: FurnitureDef;
+  use?: UseDef; weapon?: WeaponDef; device?: DeviceDef; wear?: WearDef; furniture?: FurnitureDef;
   pack?: { slot: 'rig' | 'backpack'; w: number; h: number };
   key?: { floorId: string; rune: string; frequency: number };
   blueprint?: { recipes: string[] };

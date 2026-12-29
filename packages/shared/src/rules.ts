@@ -27,5 +27,19 @@ export const OUTLET_PLUGS = { wall: 3, strip: 4 } as const;
 export const voltage = (metres: number) => Math.max(0.2, 1 - Math.max(0, metres - 3) * 0.05);
 export const furnitureObb = (f: Pick<FurnitureSave, 'x' | 'z' | 'rot'>, def: FurnitureDef): Obb =>
   ({ x: f.x, z: f.z, hw: def.footprint.w / 2, hd: def.footprint.d / 2, rot: f.rot, h: def.footprint.h, y: 0 });
+/** Every solid part of a piece. A doorway is two jambs with a gap. */
+export function furnitureObbs(f: Pick<FurnitureSave, 'x' | 'z' | 'rot'>, def: FurnitureDef): Obb[] {
+  const o = furnitureObb(f, def);
+  if (def.structure !== 'door') return [o];
+  const gap = 0.95, side = (def.footprint.w - gap) / 2, off = gap / 2 + side / 2, c = Math.cos(f.rot), s = Math.sin(f.rot);
+  return [-1, 1].map(k => ({ ...o, x: f.x + c * off * k, z: f.z - s * off * k, hw: side / 2 }));
+}
+export const BUILD_GRID = 0.5;
+/** Structure snaps to a half-metre grid and quarter turns; everything else to 5 cm and 15 degrees. */
+export function snapPlacement(def: FurnitureDef, x: number, z: number, rot: number) {
+  if (!def.structure) return { x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, rot: Math.round(rot / (Math.PI / 12)) * (Math.PI / 12) };
+  const r = Math.round(rot / (Math.PI / 2)) * (Math.PI / 2);
+  return { x: Math.round(x / BUILD_GRID) * BUILD_GRID, z: Math.round(z / BUILD_GRID) * BUILD_GRID, rot: r };
+}
 /** Flat or tiny furniture (rugs, desk lamps, mattresses) does not block walking. */
-export const furnitureSolid = (def: FurnitureDef) => def.footprint.h > 0.4 && Math.max(def.footprint.w, def.footprint.d) > 0.42;
+export const furnitureSolid = (def: FurnitureDef) => !def.hang && def.footprint.h > 0.35 && Math.max(def.footprint.w, def.footprint.d) > 0.42;
