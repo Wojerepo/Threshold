@@ -12,7 +12,7 @@
 - M.E.G. outposts give rest, loot and blueprints, but there is no trading.
 - Perspective tricks and gravity shifts (10.3) are limited to impossible room connections, loops and rearranging rooms.
 - Levels 5, 6 and 37 have no creatures, following the spec's canon table.
-- Rigs and backpacks can be swapped but not taken off. The base plan picks the shortest cable that reaches; there is no manual choice.
+- The base plan picks the shortest cable that reaches; there is no manual choice.
 - Anti-cheat is limited to host authority, rate limits, input checks and movement budgets.
 - No controller or touch support. No custom app icon.
 - Rooms take 30 to 170 ms to build (315 ms worst, in software) and can cause a hitch when a new one appears.

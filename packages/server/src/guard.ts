@@ -29,7 +29,7 @@ const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
   input: c => Array.isArray(c.i) && c.i.length <= 512 && c.i.every(input),
   interact: c => target(c.target) && (c.alt === undefined || bool(c.alt)),
   takeoff: c => id(c.slot), look: c => isObj(c.look) && num(c.look.skin, 10) && num(c.look.height, 10), build: c => id(c.itemId) && num(c.x, 1e3) && num(c.z, 1e3) && num(c.rot, 1e3),
-  cancel: () => true, dig: c => Number.isInteger(c['i']) && Number.isInteger(c['j']),
+  cancel: () => true, raise: () => true, finish: c => typeof c['zone'] === 'string' && typeof c['surface'] === 'string' && (c['id'] === null || (typeof c['id'] === 'string' && (c['id'] as string).length < 64)), dig: c => Number.isInteger(c['i']) && Number.isInteger(c['j']),
   move: c => (c.from === 'hands' || ref(c.from)) && id(c.uid) && ref(c.to) && optNum(c.x) && optNum(c.y) && (c.rot === undefined || c.rot === 0 || c.rot === 1) && optNum(c.count),
   equip: c => id(c.uid), unequip: () => true, use: c => id(c.uid),
   drop: c => id(c.uid) && optNum(c.count),

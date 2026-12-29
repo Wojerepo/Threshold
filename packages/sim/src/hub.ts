@@ -1,6 +1,6 @@
 /** The anchor base: power, cables, furniture, the terminal, crafting and the Archive. All functions act on a World. */
 import {
-  BASE_CAPACITY, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
+  BASE_CAPACITY, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
   type BaseView, type Command, type FurnitureSave, type ItemStack, type OutletSave, type PlayerSave, type PropInst, type RoomInst, type SaveGame, type Target,
 } from '@threshold/shared';
 import { ARCHIVE, CONTENT_VERSION, ENTITIES, FLOORS, ITEMS, MILESTONES, RECIPES, itemDef } from '@threshold/content';
@@ -20,7 +20,7 @@ export function newSave(name: string, seed: number): SaveGame {
   return {
     schemaVersion: SCHEMA_VERSION, id: `base-${seed.toString(36)}-${Date.now().toString(36)}`, name, createdAt: now, updatedAt: now, contentVersion: CONTENT_VERSION, worldTime: 0, difficulty: defaultDifficulty(), seed,
     base: {
-      tier: 0, power: 70, dug: [],
+      tier: 0, power: 70, dug: [], finish: {}, lift: 0,
       outlets: [{ id: 'outlet-0', x: -4.4, z: -5.6, kind: 'wall' }, { id: 'outlet-1', x: 4.4, z: -4.9, kind: 'wall' }],
       furniture: [
         { uid: 'f-gen', itemId: 'furniture.generator.portable', x: -3.6, z: -3.3, rot: Math.PI, condition: 0.7, on: true, fuel: 12, cable: { itemId: 'item.cable.short', outlet: 'outlet-0', length: 4, damaged: false } },
@@ -51,17 +51,17 @@ export function buildHub(save: SaveGame): RoomInst {
   const T = HUB_TIERS[clamp(save.base.tier, 0, HUB_TIERS.length - 1)]!, c = coreRect(save.base.tier), P = hubPlan(save.base), n = c.z0;
   const fx = (kind: PropInst['kind'], x: number, z: number, rot: number): PropInst => ({ id: `hub.${kind}`, kind, x, y: 0, z, rot });
   return {
-    id: 'hub', rev: 1, moduleId: 'hub', floorId: 'hub', name: T.name, depth: 0, w: P.w, d: P.d, h: 2.9, doors: [{ i: 0, wall: 'n', at: 0, to: null, kind: 'threshold' }], walls: P.walls,
+    id: 'hub', rev: 1, moduleId: 'hub', floorId: 'hub', name: T.name, depth: 0, w: P.w, d: P.d, h: HUB_H[clamp(save.base.lift ?? 0, 0, HUB_H.length - 1)]!, doors: [{ i: 0, wall: 'n', at: 0, to: null, kind: 'threshold' }], walls: P.walls,
     props: [
       fx('fix_selector', 2.4, n + 0.45, 0), fx('fix_terminal', c.x0 + 0.45, n + 1.6, Math.PI / 2), fx('fix_stash', -2.7, n + 0.45, 0),
       fx('fix_archive', c.x1 - 0.4, n + 2, -Math.PI / 2),
     ],
-    lights: [{ x: 0, z: hubMid(save.base.tier), y: 2.6, kind: 'bulb', color: 0xffd6a0, intensity: 0.9, range: 9, flicker: 0.12 }], features: {}, seed: save.seed, role: 'hub',
+    lights: [{ x: 0, z: hubMid(save.base.tier), y: HUB_H[clamp(save.base.lift ?? 0, 0, HUB_H.length - 1)]! - 0.3, kind: 'bulb', color: 0xffd6a0, intensity: 1.05 + 0.12 * (save.base.lift ?? 0), range: 10 + (save.base.lift ?? 0), flicker: 0.12 }], features: {}, seed: save.seed, role: 'hub',
   };
 }
 /** Take on the current outline without disturbing an open threshold. */
 export function reshapeHub(w: World) {
-  const S = w.save, n = buildHub(S); Object.assign(w.hub, { w: n.w, d: n.d, walls: n.walls, props: n.props, lights: n.lights }); w.hub.rev++;
+  const S = w.save, n = buildHub(S); Object.assign(w.hub, { w: n.w, d: n.d, h: n.h, walls: n.walls, props: n.props, lights: n.lights }); w.hub.rev++;
   for (const o of S.base.outlets) if (o.kind === 'wall') { const q = nearestWall(S.base, o.x, o.z); if (q.dist > 0.06) { o.x = Math.round(q.x * 100) / 100; o.z = Math.round(q.z * 100) / 100; } } // sockets stay on a wall
   for (const f of S.base.furniture) { const o = f.cable && S.base.outlets.find(o => o.id === f.cable!.outlet); if (o && dist(o.x, o.z, f.x, f.z) > f.cable!.length) unplug(w, f); }
   refresh(w); tickPower(w, 0); w.touchBase();
@@ -126,7 +126,7 @@ export function storageRate(w: World, key: string): number {
   const best = kind === 'freezer' ? SPOIL.freezer : SPOIL.fridge; // a starved compressor drifts back toward room temperature
   return (best + (SPOIL.shelf - best) * clamp((1 - s.volt) * 1.4)) * D;
 }
-export function comfort(w: World): number { let s = 0; const seen = new Set<string>(); for (const f of w.save.base.furniture) { const d = fdef(f); if (!d?.sanity || seen.has(f.itemId)) continue; if (d.draw && !w.powered.get(f.uid)?.powered) continue; seen.add(f.itemId); s += d.sanity; } return Math.min(0.6, s / 60); }
+export function comfort(w: World): number { let s = 0; const seen = new Set<string>(); for (const f of w.save.base.furniture) { const d = fdef(f); if (!d?.sanity || seen.has(f.itemId)) continue; if (d.draw && !w.powered.get(f.uid)?.powered) continue; seen.add(f.itemId); s += d.sanity; } s += finishComfort(w.save.base.finish, w.save.base.lift); return Math.min(0.6, s / 60); }
 
 // ------------------------------------------------------------------ furniture
 export function install(w: World, p: Player, x: number, z: number, rot: number): boolean {
@@ -291,6 +291,16 @@ export function command(w: World, p: Player, c: Command) {
     case 'reinforce': { const T = HUB_TIERS[S.base.tier + 1]; if (!T) return; if (w.run) return bad('Not while the threshold is open.'); if (!spend(w, p, T.cost)) return bad('Missing materials.'); S.base.tier++; Object.assign(S.stash, { w: T.stash.w, h: T.stash.h });
       { const c = coreRect(S.base.tier); S.base.dug = S.base.dug.filter(k => { const [i, j] = k.split(',').map(Number), q = cellRect(i!, j!); return !(q.x0 >= c.x0 && q.x1 <= c.x1 && q.z0 >= c.z0 && q.z1 <= c.z1); }); S.base.outlets.push({ id: `outlet-t${S.base.tier}`, x: 1.6, z: c.z1 - 0.1, kind: 'wall' }); }
       reshapeHub(w); for (const q of S.base.furniture) settle(w, q); refresh(w); w.touchBase(); w.all({ e: 'toast', text: `The room is bigger than it was. ${T.name}.`, tone: 'good' }); w.sound('craft', 'hub', 0, hubMid(S.base.tier)); return; }
+    case 'finish': {
+      const d = c.id === null ? null : finishDef(c.id); if (d === undefined || (d && d.surface !== c.surface) || !['core', 'dug'].includes(c.zone) || !['wall', 'ceiling', 'floor'].includes(c.surface)) return;
+      if (c.zone === 'dug' && !S.base.dug.length) return bad('Dig something out first.'); if ((S.base.finish[c.zone]?.[c.surface] ?? null) === c.id) return;
+      const go = () => { if (d && !spend(w, p, d.cost)) return; const z = { ...S.base.finish[c.zone] }; if (d) z[c.surface] = d.id; else delete z[c.surface]; S.base.finish = { ...S.base.finish, [c.zone]: z }; reshapeHub(w); w.sound('craft', 'hub', p.m.x, p.m.z); };
+      if (!d) { go(); return; } if (Object.entries(d.cost).some(([id, n]) => have(w, p, id) < n)) return bad('Missing materials.'); w.act(p, /paper|damask/i.test(d.name) ? 'Building: hanging paper' : 'Building: finishing', 5, go); return;
+    }
+    case 'raise': {
+      if (S.base.lift >= HUB_H.length - 1) return bad('Any higher and it stops being a ceiling.'); const cost = raiseCost(S.base.lift); if (Object.entries(cost).some(([id, n]) => have(w, p, id) < n)) return bad('Missing materials.');
+      w.act(p, 'Building: raising the ceiling', 8, () => { if (S.base.lift >= HUB_H.length - 1 || !spend(w, p, cost)) return; S.base.lift++; reshapeHub(w); w.all({ e: 'toast', text: 'More air in here now.', tone: 'good' }); w.sound('craft', 'hub', p.m.x, p.m.z); }); return;
+    }
     case 'dig': {
       const no = digRefusal(S.base, c.i, c.j); if (no) return bad(no); const q = cellRect(c.i, c.j), k = cellKey(c.i, c.j), mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2;
       if (dist(p.m.x, p.m.z, mx, mz) > 3.6) return bad('Too far away.'); if (Object.entries(DIG_COST).some(([id, n]) => have(w, p, id) < n)) return bad('Shoring it up takes 2 scrap.');
@@ -308,7 +318,7 @@ export function command(w: World, p: Player, c: Command) {
 export function view(w: World): BaseView {
   const S = w.save, T = HUB_TIERS[S.base.tier + 1];
   return structuredClone({
-    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: S.base.outlets, containers: { stash: S.stash, ...S.containers }, power: w.power,
+    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: S.base.outlets, containers: { stash: S.stash, ...S.containers }, power: w.power,
     rc: S.economy.rc, catalog: S.economy.catalog, refreshIn: Math.max(0, S.economy.refreshAt - w.time), rp: S.research.rp, archive: S.research.archive, blueprints: S.research.blueprints, unlocked: S.research.unlocked, milestones: S.research.milestones,
     undeveloped: [...w.players.values()].reduce((a, p) => a + [p.g.hands, ...w.packs(p).flatMap(c => c.items)].reduce((b, i) => b + (i?.shots?.length ?? 0), 0), 0) + S.stash.items.reduce((a, i) => a + (i.shots?.length ?? 0), 0),
     selected: w.selected, caches: S.caches.map(c => ({ floorId: c.floorId, owner: c.owner, count: c.items.length })), legacy: S.legacy, difficulty: S.difficulty, stats: S.stats, submitted: S.economy.submitted, reinforce: T ? { cost: T.cost, label: T.name } : null,

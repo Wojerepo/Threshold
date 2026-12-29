@@ -282,7 +282,7 @@ void main(){
 #endif
   dif,spc);
   float nv=max(dot(N,V),0.); vec3 amb=ambient(vP,N)*ao*cao; float dao=mix(1.,cao,.4)*mix(1.,ao,.35); vec2 ab=envAB(rough,nv); vec3 R=reflect(-V,N); float so=clamp(pow(nv+ao*cao,exp2(-16.*rough-1.))-1.+ao*cao,0.,1.);
-  vec3 env=mirror(vP,normalize(mix(R,N,rough*rough*.6)),rough);
+  vec3 env=mirror(vP,normalize(mix(R,N,rough*rough*.6)),rough)*(1.-.9*smoothstep(.72,.92,rough)); // matte things do not mirror the room
   vec3 col=dc*(amb+dif*dao)+spc*dao+env*(F0*ab.x+ab.y)*so+emc;
   if(em>0.) col=mix(col,vec3(0.),em*.5)+sqrt(max(alb,0.))*alb*em*5.2+alb*em*1.6;
   if(inWater(vP.xz)){

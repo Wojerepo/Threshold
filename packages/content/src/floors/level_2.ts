@@ -10,7 +10,7 @@ export const level_2: FloorDef = {
   danger: 3, techEra: 'Mid-century utility plant',
   palette: {
     wall: 0x6e4a32, wall2: 0x59392a, floor: 0x4a3a30, ceiling: 0x3c2e27, trim: 0x8a4f26, accent: 0xff9a3c,
-    light: 0xffa94d, fog: 0x5a3a24, fogDensity: 0.075, ambient: 0.2,
+    light: 0xffa94d, fog: 0x5a3a24, fogDensity: 0.05, ambient: 0.2,
     grade: { tint: 0xffd2a0, sat: 0.9, contrast: 1.12 },
     wallTex: 'metal', floorTex: 'concrete', ceilTex: 'metal',
   },

@@ -58,14 +58,15 @@ export function hubPlan(s: Shape): { w: number; d: number; walls: HubWall[] } {
   const cuts = (a: number[]) => [...new Set(a.map(v => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
   const xs = cuts([-half, half, c.x0, c.x1, ...cells.flatMap(([i]) => [i * DIG, (i + 1) * DIG])]), zs = cuts([-HUB_D / 2, HUB_D / 2, c.z0, c.z1, ...cells.flatMap(([, j]) => [cellRect(0, j).z0, cellRect(0, j).z1])]), T = 0.1;
   const open = (a: number, b: number) => a >= 0 && b >= 0 && a < xs.length - 1 && b < zs.length - 1 && hubOpen(s, (xs[a]! + xs[a + 1]!) / 2, (zs[b]! + zs[b + 1]!) / 2), walls: HubWall[] = [];
-  const run = (n: number, solid: (k: number) => boolean, put: (a: number, b: number) => void) => { let st = -1; for (let k = 0; k <= n; k++) { const on = k < n && solid(k); if (on && st < 0) st = k; if (!on && st >= 0) { put(st, k); st = -1; } } };
+  const zone = (a: number, b: number) => (inside(c, (xs[a]! + xs[a + 1]!) / 2, (zs[b]! + zs[b + 1]!) / 2) ? 1 : 2); // walls break where one part of the base becomes the other
+  const run = (n: number, solid: (k: number) => number, put: (a: number, b: number) => void) => { let st = -1, was = 0; for (let k = 0; k <= n; k++) { const on = k < n ? solid(k) : 0; if (on === was) continue; if (was) put(st, k); st = k; was = on; } };
   for (let b = 1; b < zs.length - 1; b++) { // edges along x; the outermost lines are the room's own walls
-    run(xs.length - 1, a => open(a, b - 1) && !open(a, b), (p, q) => walls.push({ x1: xs[q]!, z1: zs[b]! + T, x2: xs[p]!, z2: zs[b]! + T })); // faces -z
-    run(xs.length - 1, a => !open(a, b - 1) && open(a, b), (p, q) => walls.push({ x1: xs[p]!, z1: zs[b]! - T, x2: xs[q]!, z2: zs[b]! - T })); // faces +z
+    run(xs.length - 1, a => (open(a, b - 1) && !open(a, b) ? zone(a, b - 1) : 0), (p, q) => walls.push({ x1: xs[q]!, z1: zs[b]! + T, x2: xs[p]!, z2: zs[b]! + T })); // faces -z
+    run(xs.length - 1, a => (!open(a, b - 1) && open(a, b) ? zone(a, b) : 0), (p, q) => walls.push({ x1: xs[p]!, z1: zs[b]! - T, x2: xs[q]!, z2: zs[b]! - T })); // faces +z
   }
   for (let a = 1; a < xs.length - 1; a++) {
-    run(zs.length - 1, b => open(a - 1, b) && !open(a, b), (p, q) => walls.push({ x1: xs[a]! + T, z1: zs[p]!, x2: xs[a]! + T, z2: zs[q]! })); // faces -x
-    run(zs.length - 1, b => !open(a - 1, b) && open(a, b), (p, q) => walls.push({ x1: xs[a]! - T, z1: zs[q]!, x2: xs[a]! - T, z2: zs[p]! })); // faces +x
+    run(zs.length - 1, b => (open(a - 1, b) && !open(a, b) ? zone(a - 1, b) : 0), (p, q) => walls.push({ x1: xs[a]! + T, z1: zs[p]!, x2: xs[a]! + T, z2: zs[q]! })); // faces -x
+    run(zs.length - 1, b => (!open(a - 1, b) && open(a, b) ? zone(a, b) : 0), (p, q) => walls.push({ x1: xs[a]! - T, z1: zs[q]!, x2: xs[a]! - T, z2: zs[p]! })); // faces +x
   }
   return { w: half * 2, d: HUB_D, walls };
 }

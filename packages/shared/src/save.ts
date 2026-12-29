@@ -8,6 +8,7 @@
 import { insert, type Container, type ItemStack } from './grid.ts';
 import { WEAR_SLOTS, type ItemDef, type WearSlot } from './content-types.ts';
 
+import type { Finish, Zone } from './finishes.ts';
 export const SCHEMA_VERSION = 5;
 
 export interface Difficulty { sealTimer: number; aggression: number; spoilage: number; drain: number } // multipliers, 1 = default
@@ -34,7 +35,7 @@ export interface SaveGame {
   schemaVersion: number; id: string; name: string; createdAt: string; updatedAt: string; contentVersion: string;
   worldTime: number;                   // seconds the base has been running; spoilage is relative to this
   difficulty: Difficulty; seed: number;
-  base: { tier: number; power: number; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[] };
+  base: { tier: number; power: number; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };
@@ -102,7 +103,7 @@ export const migrations: Record<number, (s: Json) => Json> = {
   4: s => {
     if (s.schemaVersion !== 4) return s;
     const depth = [8, 10, 12, 15][Math.max(0, Math.min(3, s.base?.tier ?? 0))]!, dz = (depth - 21) / 2, move = (o: Json): Json => (Number.isFinite(o?.z) ? { ...o, z: Math.round((o.z + dz) * 1000) / 1000 } : o);
-    return { ...s, schemaVersion: 5, base: { ...s.base, dug: s.base?.dug ?? [], furniture: (s.base?.furniture ?? []).map(move), outlets: (s.base?.outlets ?? []).map(move) }, ...(s.legacy ? { legacy: { ...s.legacy, furniture: (s.legacy.furniture ?? []).map(move) } } : {}) };
+    return { ...s, schemaVersion: 5, base: { ...s.base, dug: s.base?.dug ?? [], finish: s.base?.finish ?? {}, lift: s.base?.lift ?? 0, furniture: (s.base?.furniture ?? []).map(move), outlets: (s.base?.outlets ?? []).map(move) }, ...(s.legacy ? { legacy: { ...s.legacy, furniture: (s.legacy.furniture ?? []).map(move) } } : {}) };
   },
 };
 

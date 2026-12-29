@@ -70,6 +70,8 @@ export class Geo {
   }
   /** The current transform, for placing a separate model here. */
   matrix(): THREE.Matrix4 { const m = this.m; return new THREE.Matrix4().set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1); }
+  /** Scale what follows in height only. Call right after push. */
+  stretch(k: number): this { this.m = this.m.map((v, i) => (i % 4 === 1 ? v * k : v)); return this; }
   pop(): this { this.m = this.stack.pop() ?? this.m; return this; }
 
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, shade = 1): number {

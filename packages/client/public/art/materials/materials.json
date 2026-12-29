@@ -488,5 +488,69 @@
   ],
   "wear": 1,
   "avg": "#b1a78b"
+ },
+ "paper_sprig": {
+  "metres": 1.6,
+  "col": "paper_sprig_col.webp",
+  "nrm": "paper_sprig_nrm.webp",
+  "orm": "paper_sprig_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#d9ccaf"
+ },
+ "paper_stripe": {
+  "metres": 1.5,
+  "col": "paper_stripe_col.webp",
+  "nrm": "paper_stripe_nrm.webp",
+  "orm": "paper_stripe_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#b2b69e"
+ },
+ "paper_trellis": {
+  "metres": 1.5,
+  "col": "paper_trellis_col.webp",
+  "nrm": "paper_trellis_nrm.webp",
+  "orm": "paper_trellis_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#546b76"
+ },
+ "paper_retro": {
+  "metres": 1.6,
+  "col": "paper_retro_col.webp",
+  "nrm": "paper_retro_nrm.webp",
+  "orm": "paper_retro_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#ab7240"
+ },
+ "paper_fern": {
+  "metres": 2.2,
+  "col": "paper_fern_col.webp",
+  "nrm": "paper_fern_nrm.webp",
+  "orm": "paper_fern_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#344c3d"
+ },
+ "paper_stars": {
+  "metres": 1.8,
+  "col": "paper_stars_col.webp",
+  "nrm": "paper_stars_nrm.webp",
+  "orm": "paper_stars_orm.webp",
+  "use": [],
+  "wear": 0,
+  "avg": "#293349"
+ },
+ "plaster_clean": {
+  "metres": 1.8,
+  "col": "plaster_clean_col.webp",
+  "nrm": "plaster_clean_nrm.webp",
+  "orm": "plaster_clean_orm.webp",
+  "use": [],
+  "wear": 0,
+  "tint": true,
+  "avg": "#d9d5ca"
  }
 }

@@ -2,6 +2,7 @@ import type { Container, ItemStack, Shot } from './grid.ts';
 import type { WearSlot } from './content-types.ts';
 import type { RoomInst } from './geometry.ts';
 import type { InputCmd } from './movement.ts';
+import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
 export const PROTOCOL = 1;
 export const MAX_PLAYERS = 6;
@@ -32,6 +33,8 @@ export type Command =
   | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
   | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
   | { t: 'craft'; recipe: string }
+  | { t: 'finish'; zone: 'core' | 'dug'; surface: 'wall' | 'ceiling' | 'floor'; id: string | null } // null strips it back to bare
+  | { t: 'raise' }                                         // lift the base ceiling one step
   | { t: 'dig'; i: number; j: number }                       // clear one section of ground next to the base
   | { t: 'reinforce' }                                       // expand the hub one tier
   | { t: 'develop' }                                         // analyse all footage carried or stashed
@@ -115,7 +118,7 @@ export interface RunView {
   inside: string[];                    // player ids still beyond the threshold
 }
 export interface BaseView {
-  rev: number; tier: number; name: string; dug: string[];
+  rev: number; tier: number; name: string; dug: string[]; finish: Partial<Record<Zone, Finish>>; lift: number;
   furniture: (FurnitureSave & { powered: boolean; volt: number })[]; // volt 0..1 after voltage drop
   outlets: OutletSave[];
   containers: Record<string, Container>; // 'stash' and furniture uids

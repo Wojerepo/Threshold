@@ -1,6 +1,6 @@
 /** Build menu: what can be put up, what it takes, and what is already standing. */
 import type { FurnitureDef, ItemDef } from '@threshold/shared';
-import { DIG, DIG_COST, DIG_MAX, HUB_TIERS } from '@threshold/shared';
+import { FINISHES, HUB_H, raiseCost, type Surface, type Zone, DIG, DIG_COST, DIG_MAX, HUB_TIERS } from '@threshold/shared';
 import { ITEMS } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, h, svg } from './dom.ts';
@@ -9,7 +9,7 @@ import { affordable, costs, type Panel } from './stations.ts';
 import { defs, itemName, type Ctx } from './lib.ts';
 
 type Group = NonNullable<FurnitureDef['build']>['group'];
-const GROUPS: [Group | 'built', string, string][] = [['structure', 'Structure', 'wall'], ['power', 'Power', 'bolt'], ['storage', 'Storage', 'box'], ['living', 'Living', 'bed'], ['work', 'Work', 'hammer'], ['light', 'Light', 'lantern'], ['built', 'Already built', 'check']];
+const GROUPS: [Group | 'built' | 'finish', string, string][] = [['structure', 'Structure', 'wall'], ['finish', 'Finishes', 'people'], ['power', 'Power', 'bolt'], ['storage', 'Storage', 'box'], ['living', 'Living', 'bed'], ['work', 'Work', 'hammer'], ['light', 'Light', 'lantern'], ['built', 'Already built', 'check']];
 
 /** Isometric drawing of a piece on a half-metre grid, to scale, with a person-high mark for size. */
 export function pieceDiagram(d: ItemDef): SVGSVGElement {
@@ -41,16 +41,29 @@ export function pieceDiagram(d: ItemDef): SVGSVGElement {
 }
 
 export class BuildPanel implements Panel {
-  readonly el: HTMLElement; private group: Group | 'built' = 'structure'; private sig = ''; private confirm: string | null = null; private nav = h('div', { class: 'bd-nav', role: 'tablist' }); private body = h('div', { class: 'bd-body' });
+  readonly el: HTMLElement; private group: Group | 'built' | 'finish' = 'structure'; private sig = ''; private confirm: string | null = null; private nav = h('div', { class: 'bd-nav', role: 'tablist' }); private body = h('div', { class: 'bd-body' });
   constructor(private ctx: Ctx) { this.el = h('div', { class: 'bd' }, this.nav, this.body); }
   hide() { this.sig = ''; this.confirm = null; }
   update(view: GameView) {
-    const b = view.base; if (!b) return; const sig = [this.group, b.rev, view.inv?.rev, this.confirm].join('|'); if (sig === this.sig) return; const same = this.sig.startsWith(`${this.group}|`), sc = this.body.scrollTop; this.sig = sig;
+    const b = view.base; if (!b) return; const sig = [this.group, b.rev, view.inv?.rev, this.confirm, this.zone, !!view.self.action].join('|'); if (sig === this.sig) return; const same = this.sig.startsWith(`${this.group}|`), sc = this.body.scrollTop; this.sig = sig;
     clear(this.nav, GROUPS.map(([g, l, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(g === this.group), class: `${g === this.group ? 'on' : ''}${g === 'built' ? ' sep' : ''}`, onclick: () => { this.group = g; } }, glyph(ic), l, h('small', null, g === 'built' ? b.furniture.length : ''))));
-    if (this.group === 'built') this.built(view); else { const list = [...ITEMS.values()].filter(i => i.furniture?.build?.group === this.group).sort((x, y) => x.furniture!.build!.tier - y.furniture!.build!.tier); clear(this.body, h('div', { class: 'cards' }, [this.group === 'structure' ? this.dig(view) : null, ...list.map(i => this.card(view, i))])); }
+    if (this.group === 'built') this.built(view); else if (this.group === 'finish') this.finishes(view); else { const list = [...ITEMS.values()].filter(i => i.furniture?.build?.group === this.group).sort((x, y) => x.furniture!.build!.tier - y.furniture!.build!.tier); clear(this.body, h('div', { class: 'cards' }, [this.group === 'structure' ? this.dig(view) : null, ...list.map(i => this.card(view, i))])); }
     this.body.scrollTop = same ? sc : 0;
   }
   private why(v: GameView, d: ItemDef): string { const k = d.furniture!.build!, b = v.base!; return b.tier < k.tier ? `Needs a ${HUB_TIERS[k.tier]?.name.toLowerCase() ?? 'bigger base'}` : k.blueprint && !b.blueprints.includes(k.blueprint) ? `Needs ${itemName(k.blueprint)}` : affordable(v, k.cost) ? '' : 'Missing materials'; }
+  private zone: Zone = 'core';
+  /** Paper, paint, floors and ceilings for one part of the base at a time, and the height of the room. */
+  private finishes(v: GameView) {
+    const b = v.base!, z = this.zone, has = b.finish[z] ?? {}, any = b.dug.length > 0, busy = !!v.self.action, head: Record<Surface, string> = { wall: 'Walls', floor: 'Floor', ceiling: 'Ceiling' };
+    const tab = (k: Zone, l: string) => btn(l, () => { this.zone = k; this.sig = ''; }, { class: `zone${z === k ? ' pri' : ''}`, disabled: k === 'dug' && !any, title: k === 'dug' && !any ? 'Dig something out first' : '' });
+    const put = (surface: Surface, id: string | null) => { this.ctx.send({ t: 'finish', zone: z, surface, id }); if (id) this.ctx.close(); };
+    const up = b.lift < HUB_H.length - 1, cost = raiseCost(b.lift), ok = affordable(v, cost);
+    clear(this.body, h('div', { class: 'row fin-zone' }, h('span', { class: 'mut' }, 'Part of the base'), tab('core', 'Main room'), tab('dug', 'Dug-out rooms')),
+      h('section', { class: 'fin-lift' }, h('div', null, h('h2', null, `Ceiling height: ${HUB_H[b.lift]!.toFixed(1)} m`), h('p', { class: 'mut' }, up ? `Raise it to ${HUB_H[b.lift + 1]!.toFixed(1)} m everywhere. Built walls grow to meet it.` : 'As high as the rock allows.')), up ? costs(v, cost) : null, up ? btn(ok ? 'Raise ceiling' : 'Missing materials', () => { this.ctx.send({ t: 'raise' }); this.ctx.close(); }, { class: 'pri', disabled: !ok || busy }) : null),
+      ...(['wall', 'floor', 'ceiling'] as const).map(s => h('section', null, h('div', { class: 'fin-h' }, h('h2', null, head[s]), has[s] ? btn('Strip back to bare', () => put(s, null)) : h('span', { class: 'mut' }, 'Bare')),
+        h('div', { class: 'swatches' }, FINISHES.filter(f => f.surface === s).map(f => { const on = has[s] === f.id, can = affordable(v, f.cost), sw = h('div', { class: 'sw', style: `background-image:url(./art/materials/${f.mat}_col.webp);background-color:#${f.tint.toString(16).padStart(6, '0')}` });
+          return h('article', { class: `fin${on ? ' on' : ''}` }, sw, h('b', null, f.name), h('p', { class: 'mut' }, f.text), costs(v, f.cost), btn(on ? 'In use' : can ? 'Use' : 'Missing materials', () => put(s, f.id), { class: on ? '' : 'pri', disabled: on || !can || busy })); })))));
+  }
   /** Not a piece: opens the ground next to the base. */
   private dig(v: GameView) {
     const b = v.base!, max = DIG_MAX[Math.min(DIG_MAX.length - 1, b.tier)]!, full = b.dug.length >= max, w = full ? 'Reinforce the base first' : affordable(v, DIG_COST) ? '' : 'Missing materials';

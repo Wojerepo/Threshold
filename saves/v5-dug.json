@@ -3,7 +3,7 @@
  "id": "fixture-v5",
  "name": "Dug-out base",
  "createdAt": "2026-12-29T10:19:22.939Z",
- "updatedAt": "2026-12-29T17:50:45.163Z",
+ "updatedAt": "2026-12-29T18:13:51.845Z",
  "contentVersion": "0.2.0",
  "worldTime": 877.7999999997494,
  "difficulty": {
@@ -22,6 +22,16 @@
    "4,5",
    "-4,5"
   ],
+  "finish": {
+   "core": {
+    "wall": "finish.wall.sprig",
+    "floor": "finish.floor.parquet"
+   },
+   "dug": {
+    "ceiling": "finish.ceiling.plaster"
+   }
+  },
+  "lift": 1,
   "outlets": [
    {
     "id": "outlet-0",

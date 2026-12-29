@@ -42,3 +42,14 @@ describe('digging', () => {
   });
   it('does not drop an open threshold', () => { const w = fresh(), b = new Bot(w); scrap(w, 9); w.power.stored = 100; b.cmd({ t: 'select', floorId: 'floor.level_4' }); b.cmd({ t: 'open' }); expect(w.run).not.toBeNull(); const to = structuredClone(w.hub.doors[0]!.to); digAt(w, b, 3, 4); expect(w.save.base.dug).toEqual(['3,4']); expect(w.hub.doors[0]!.to).toEqual(to); });
 });
+describe('finishes', () => {
+  const rich = (w: World) => { w.save.stash.h = 60; for (const c of ['scrap', 'wood', 'fasteners', 'cloth', 'tape', 'glass']) for (let i = 0; i < 4; i++) w.save.stash.items.push(w.make(`item.component.${c}`, 10)); };
+  it('papers one part of the base for its price, strips it back, and survives a save', () => {
+    const w = fresh(), b = new Bot(w); rich(w); const cloth = () => w.save.stash.items.reduce((a, i) => a + (i.itemId === 'item.component.cloth' ? i.count : 0), 0), n = cloth();
+    b.cmd({ t: 'finish', zone: 'dug', surface: 'wall', id: 'finish.wall.fern' }); run(w, 6); expect(w.save.base.finish).toEqual({}); b.cmd({ t: 'finish', zone: 'core', surface: 'floor', id: 'finish.wall.fern' }); run(w, 6); expect(w.save.base.finish).toEqual({});
+    b.cmd({ t: 'finish', zone: 'core', surface: 'wall', id: 'finish.wall.fern' }); run(w, 6); expect(w.save.base.finish.core).toEqual({ wall: 'finish.wall.fern' }); expect(cloth()).toBe(n - 4);
+    const again = World.load(JSON.parse(JSON.stringify(w.toSave()))); expect(again.save.base.finish).toEqual(w.save.base.finish);
+    b.cmd({ t: 'finish', zone: 'core', surface: 'wall', id: null }); expect(w.save.base.finish.core).toEqual({});
+  });
+  it('raises the ceiling three times and no more', () => { const w = fresh(), b = new Bot(w); rich(w); for (let i = 0; i < 5; i++) { b.cmd({ t: 'raise' }); run(w, 9); } expect(w.save.base.lift).toBe(3); expect(w.hub.h).toBe(3.8); expect(World.load(w.toSave()).hub.h).toBe(3.8); });
+});

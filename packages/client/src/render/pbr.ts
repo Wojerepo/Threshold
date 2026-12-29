@@ -3,7 +3,7 @@
  * of them. Slots are filled on demand and recycled; until a set has arrived its role falls back to a procedural layer.
  */
 import * as THREE from 'three';
-import { hashString } from '@threshold/shared';
+import { FINISHES, hashString } from '@threshold/shared';
 import { image, manifests, enqueue, type MatEntry } from './art.ts';
 import { T, TILE } from './textures.ts';
 
@@ -21,7 +21,7 @@ const STUFF: Record<string, [number, RegExp[], boolean, number, number, number]>
   cardboard: [T.cardboard, [/cardboard/], false, 0.6, 0.9, 0], concrete: [T.concrete, [/^concrete_wall$/, /concrete/], true, 0.4, 0.85, 0], dirt: [T.fur, [/dirt|soil|mud|gravel/], true, 0.4, 0.95, 0], trim: [T.wood, [/^wood_(painted|trim)/, /plaster_painted$/, /wood/], true, 0.8, 0.45, 0], rubber: [T.flat, [/rubber/, /asphalt/], true, 0.97, 0.8, 0],
 };
 interface Role { key: string; fb: number; tag?: string; wear: number; want?: RegExp[]; free: boolean; tint: number; rough: number; metal: number }
-const ROLES: Role[] = [...SHELL.flatMap(([tag, fb, free, rough, metal]) => [0, 1, 2].map((wear): Role => ({ key: `${tag}.${wear}`, tag, fb, wear, free, tint: 0.22, rough, metal }))), ...Object.entries(STUFF).map(([key, [fb, want, free, tint, rough, metal]]): Role => ({ key, fb, wear: 0, want, free, tint, rough, metal }))];
+const ROLES: Role[] = [...SHELL.flatMap(([tag, fb, free, rough, metal]) => [0, 1, 2].map((wear): Role => ({ key: `${tag}.${wear}`, tag, fb, wear, free, tint: 0.22, rough, metal }))), ...Object.entries(STUFF).map(([key, [fb, want, free, tint, rough, metal]]): Role => ({ key, fb, wear: 0, want, free, tint, rough, metal })), ...FINISHES.map((f): Role => ({ key: f.id, fb: f.surface === 'floor' ? T.planks : T.plaster, wear: 0, want: [new RegExp(`^${f.mat}$`)], free: false, tint: f.tint === 0xffffff ? 0 : 0.9, rough: 0.7, metal: 0 }))];
 const INDEX = new Map(ROLES.map((r, i) => [r.key, i]));
 export const mid = (key: string) => { const i = INDEX.get(key); if (i === undefined) throw new Error(`material role ${key}`); return MAT0 + i; };
 /** Procedural layers that have a scanned counterpart when used on fittings and furniture. */
@@ -71,7 +71,7 @@ export class PbrLibrary {
     const j = this.pending.shift(); if (!j || !this.rt || !this.fbo) return false; let s = this.slots.findIndex(q => !q.name); if (s < 0) { let o = Infinity; this.slots.forEach((q, i) => { if (q.at < o) { o = q.at; s = i; } }); const old = this.slots[s]!.name; this.want.delete(old); for (const [i, n] of [...this.roleName]) if (n === old) { this.roleName.delete(i); this.fallback(i); } }
     const gl = this.gl.getContext() as WebGL2RenderingContext, tx = j.imgs.map(m => { if (!m) return null; const t = new THREE.Texture(m as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }), u = this.pack.uniforms; u.c!.value = tx[0]; u.n!.value = tx[1]; u.o!.value = tx[2]; (u.h!.value as THREE.Vector3).set(1, tx[1] ? 1 : 0, tx[2] ? 1 : 0);
     for (let k = 0; k < 2; k++) {
-      u.k!.value = k; this.gl.setRenderTarget(this.rt); this.gl.render(this.sc, this.cam); const src = (this.gl.properties.get(this.rt) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer, [rf, df] = this.fbo; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, df); gl.disable(gl.SCISSOR_TEST);
+      this.gl.resetState(); /* the raw blits below move the framebuffer behind three's back; without this the second pass lands nowhere and colour ends up as relief */ u.k!.value = k; this.gl.setRenderTarget(this.rt); this.gl.render(this.sc, this.cam); const src = (this.gl.properties.get(this.rt) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer, [rf, df] = this.fbo; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, df); gl.disable(gl.SCISSOR_TEST);
       for (let l = 0, z = this.size; l < this.levels; l++, z >>= 1) { gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tex[k]!, l, s); const from = l ? z * 2 : z; gl.blitFramebuffer(0, 0, from, from, 0, 0, z, z, gl.COLOR_BUFFER_BIT, l ? gl.LINEAR : gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, rf); gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tex[k]!, l, s); }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.gl.resetState(); this.gl.setRenderTarget(null); for (const t of tx) t?.dispose(); for (const m of j.imgs) m?.close();

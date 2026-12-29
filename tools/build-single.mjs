@@ -1,9 +1,9 @@
-/** Packs the built client into one self-contained page (solo play only). Usage: node tools/build-single.mjs <out.html> */
+/** Packs the built client into one page (solo play only). It loads ./art/ from beside it. Usage: node tools/build-single.mjs <out.html> */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 const d = new URL('../packages/client/dist/', import.meta.url), a = readdirSync(new URL('assets/', d)), rd = e => a.filter(f => f.endsWith(e)).map(f => readFileSync(new URL(`assets/${f}`, d), 'utf8')).join('\n');
 const js = rd('.js').replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--').replace(/\/\/# sourceMappingURL.*$/gm, '');
 writeFileSync(process.argv[2], `<title>Threshold</title>
-<meta name="claude:search" content="Threshold is a first-person survival horror game set in the Backrooms, solo version. Walk through one door, search strange floors for supplies, film what lives there and get back before the door seals. Dim analog camcorder look, with a base to furnish and power. Needs a keyboard and mouse.">
+<meta name="claude:search" content="Threshold is a first-person survival horror game set in the Backrooms, solo version. Walk through one door, search strange floors for supplies, film what lives there and get back before the door seals. Dim analog camcorder look, with a bunker to dig out, build, furnish and power, and masks and suits to wear. Needs a keyboard and mouse.">
 <style>
 html,body{height:100%;margin:0;background:#0c0b09;color:#d9d3c3;overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}

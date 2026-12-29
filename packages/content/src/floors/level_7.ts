@@ -11,7 +11,7 @@ export const level_7: FloorDef = {
   danger: 4, techEra: 'Cold War offshore',
   palette: {
     wall: 0x5c6f7d, wall2: 0x475865, floor: 0x3b4954, ceiling: 0x35424c, trim: 0x8a9aa5, accent: 0xd8682f,
-    light: 0xcfe4f2, fog: 0xc3d0d8, fogDensity: 0.08, ambient: 0.28,
+    light: 0xcfe4f2, fog: 0xc3d0d8, fogDensity: 0.055, ambient: 0.28,
     grade: { tint: 0xcfe2f0, sat: 0.65, contrast: 1.08 },
     wallTex: 'metal', floorTex: 'grate', ceilTex: 'metal',
   },

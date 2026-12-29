@@ -1,6 +1,6 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
 import type { BaseView } from '@threshold/shared';
-import { OUTLET_PLUGS, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
+import { OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -50,7 +50,7 @@ export class BasePanel implements Panel {
   /** One line of the state of the place: comfort, air, shelter, storage, crew, and what is running low. */
   private overview(view: GameView, b: BaseView) {
     const crew = view.players.filter(p => p.room === 'hub' && p.state !== 'dead').length + (view.self.room === 'hub' ? 1 : 0), all = view.players.length + 1, key = [b.rev, crew, all].join('|'); if (this.over.dataset['k'] === key) return; this.over.dataset['k'] = key;
-    const seen = new Set<string>(); let comfort = 0, shored = 0, scrub = false, fuel = 0, burn = 0, used = 0, size = 0, food = 0, water = 0;
+    const seen = new Set<string>(); let comfort = finishComfort(b.finish, b.lift), shored = 0, scrub = false, fuel = 0, burn = 0, used = 0, size = 0, food = 0, water = 0;
     for (const f of b.furniture) {
       const q = defs(f.itemId)?.furniture; if (!q) continue; if (q.sanity && !seen.has(f.itemId) && (!q.draw || f.powered)) { seen.add(f.itemId); comfort += q.sanity; }
       if (q.structure && q.structure !== 'floor') shored++; if (f.itemId === 'furniture.scrubber.air' && f.powered) scrub = true; if (q.fuelPerMin && f.on) { fuel += f.fuel ?? 0; burn += q.fuelPerMin; }
