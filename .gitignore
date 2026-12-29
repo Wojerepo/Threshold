@@ -5,3 +5,5 @@ release
 .DS_Store
 test-output
 threshold-solo.html
+__pycache__
+*.pyc

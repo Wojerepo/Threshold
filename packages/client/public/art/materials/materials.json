@@ -1,0 +1,115 @@
+{
+ "wallpaper": {
+  "metres": 2.12,
+  "col": "wallpaper_col.webp",
+  "nrm": "wallpaper_nrm.webp",
+  "orm": "wallpaper_orm.webp",
+  "use": [
+   "wall.wallpaper"
+  ],
+  "wear": 0,
+  "avg": "#bda456"
+ },
+ "wallpaper_stained": {
+  "metres": 2.12,
+  "col": "wallpaper_stained_col.webp",
+  "nrm": "wallpaper_stained_nrm.webp",
+  "orm": "wallpaper_stained_orm.webp",
+  "use": [
+   "wall.wallpaper"
+  ],
+  "wear": 1,
+  "avg": "#b89e51"
+ },
+ "wallpaper_peeling": {
+  "metres": 2.12,
+  "col": "wallpaper_peeling_col.webp",
+  "nrm": "wallpaper_peeling_nrm.webp",
+  "orm": "wallpaper_peeling_orm.webp",
+  "use": [
+   "wall.wallpaper"
+  ],
+  "wear": 2,
+  "avg": "#ac924c"
+ },
+ "hotel_damask": {
+  "metres": 2.12,
+  "col": "hotel_damask_col.webp",
+  "nrm": "hotel_damask_nrm.webp",
+  "orm": "hotel_damask_orm.webp",
+  "use": [
+   "wall.hotel"
+  ],
+  "wear": 0,
+  "avg": "#682728"
+ },
+ "carpet": {
+  "metres": 1.4,
+  "col": "carpet_col.webp",
+  "nrm": "carpet_nrm.webp",
+  "orm": "carpet_orm.webp",
+  "use": [
+   "floor.carpet"
+  ],
+  "wear": 0,
+  "avg": "#7e6b40"
+ },
+ "carpet_damp": {
+  "metres": 1.8,
+  "col": "carpet_damp_col.webp",
+  "nrm": "carpet_damp_nrm.webp",
+  "orm": "carpet_damp_orm.webp",
+  "use": [
+   "floor.carpet"
+  ],
+  "wear": 1,
+  "avg": "#5a4a29"
+ },
+ "hotel_carpet": {
+  "metres": 1.8,
+  "col": "hotel_carpet_col.webp",
+  "nrm": "hotel_carpet_nrm.webp",
+  "orm": "hotel_carpet_orm.webp",
+  "use": [
+   "floor.hotelcarpet"
+  ],
+  "wear": 0,
+  "avg": "#562826"
+ },
+ "droptile": {
+  "metres": 2.4,
+  "col": "droptile_col.webp",
+  "nrm": "droptile_nrm.webp",
+  "orm": "droptile_orm.webp",
+  "tint": true,
+  "use": [
+   "ceil.droptile"
+  ],
+  "wear": 0,
+  "avg": "#aea48b"
+ },
+ "droptile_stained": {
+  "metres": 2.4,
+  "col": "droptile_stained_col.webp",
+  "nrm": "droptile_stained_nrm.webp",
+  "orm": "droptile_stained_orm.webp",
+  "tint": true,
+  "use": [
+   "ceil.droptile"
+  ],
+  "wear": 1,
+  "avg": "#a79b7e"
+ },
+ "droptile_missing": {
+  "metres": 2.4,
+  "col": "droptile_missing_col.webp",
+  "nrm": "droptile_missing_nrm.webp",
+  "orm": "droptile_missing_orm.webp",
+  "tint": true,
+  "use": [
+   "ceil.droptile"
+  ],
+  "wear": 2,
+  "avg": "#928468"
+ }
+}

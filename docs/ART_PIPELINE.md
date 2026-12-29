@@ -1,6 +1,6 @@
 # Art pipeline
 
-Goal: grounded, photoreal, dated. Mundane first, wrong second. Analog found footage of real places. No stylised low-poly, no flat colour surfaces.
+Goal: believable, worn and interesting to look at. Grounded realism, NOT hyperrealism: solid shapes, rich surfaces and strong light matter more than micro-detail. Dated. Mundane first, wrong second. Analog found footage of real places. No stylised low-poly, no flat colour surfaces.
 
 **Direction.** Heavy, tactile, used. Materials are layered: base, wear on edges, dirt in creases, dust on top, stains with a cause. Muted, slightly desaturated colour with a few honest accents (safety orange, hazard yellow, rust, enamel green). High-frequency scanned detail up close, clear readable shapes at distance. Fabric has weight, seams, stitching and folds; rubber is matte and scuffed; metal is chipped paint over primer over steel. Light is practical: a fixture you can see, falling off hard, with deep but readable shadow, haze and dust in the beams. The base is a cramped, improvised shelter: concrete, welded steel, timber props, tarps, pipes, cable runs, enamel lamps, stencilled crates, things repaired many times by people who live there. Gear is surplus and industrial, bulky and plausible, layered on the body.
 
@@ -10,7 +10,7 @@ Goal: grounded, photoreal, dated. Mundane first, wrong second. Analog found foot
 - Everything else is modelled by us in Blender (`python3` has `bpy` 5.3) with scripts in `art/`.
 Nothing with a non-commercial, no-derivatives, unclear or editorial licence. No brands, logos or recognisable product designs, no copies of designs from films, games or artworks.
 
-## Output: `packages/client/public/art/` (committed, total budget 110 MB, no single file above 20 MB)
+## Output: `packages/client/public/art/` (committed, total budget 60 MB, no single file above 20 MB)
 - `materials/<name>_{col,nrm,orm}.webp` 1024 px tileable. nrm = OpenGL tangent normal. orm = R occlusion, G roughness, B metalness. `materials.json`: `{ "<name>": { "metres": 2.0, "col":..., "nrm":..., "orm":..., "tint?": true } }` (metres = real size of one tile).
 - `props/<PropKind>[_a|_b].glb` metres, +Y up, front faces +Z, origin at floor centre, footprint and height matching `PROPS` in `packages/shared/src/props.ts`. meshopt-compressed geometry, webp textures (512 to 1024), metallic-roughness PBR with normal maps, 1.5k to 12k triangles, one or two materials. `props.json`: `{ "<PropKind>": ["file.glb", ...] }`.
 - `items/<item id>.glb` hand-held and ground items, same rules, real size, grip at origin with the handle along +Y and the business end up/forward (-Z).
@@ -26,4 +26,5 @@ Clips: idle, idle_look, walk, walk_back, strafe_l, strafe_r, run, crouch_idle, c
 Creature clips: idle, move, hunt, attack, stunned, die (+ special ones as needed).
 
 ## Quality bar
+Stop when it looks solid and characterful in game at normal viewing distance. Do not polish past that.
 Look at every asset rendered next to a 1.78 m human before accepting it. Silhouette, proportion, bevels on every hard edge, material breakup (wear on edges, dust on tops, grime in creases), no visible tiling, no faceting on curves, no floating or intersecting parts.

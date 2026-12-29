@@ -1,0 +1,33 @@
+{
+ "carpet": [
+  "acg:Carpet016"
+ ],
+ "carpet_damp": [
+  "acg:Carpet016"
+ ],
+ "droptile": [
+  "acg:Plaster001"
+ ],
+ "droptile_missing": [
+  "acg:Plaster001"
+ ],
+ "droptile_stained": [
+  "acg:Plaster001"
+ ],
+ "hotel_carpet": [
+  "acg:Carpet013"
+ ],
+ "hotel_damask": [
+  "acg:Wallpaper001A"
+ ],
+ "wallpaper": [
+  "acg:Wallpaper001A"
+ ],
+ "wallpaper_peeling": [
+  "acg:Wallpaper001C",
+  "acg:Plaster005"
+ ],
+ "wallpaper_stained": [
+  "acg:Wallpaper001B"
+ ]
+}
