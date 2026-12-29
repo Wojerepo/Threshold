@@ -1,0 +1,156 @@
+import type { Container, ItemStack, Shot } from './grid.ts';
+import type { RoomInst } from './geometry.ts';
+import type { InputCmd } from './movement.ts';
+import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket } from './save.ts';
+export const PROTOCOL = 1;
+export const MAX_PLAYERS = 6;
+export const TICK_HZ = 20;
+
+/** Where an item can live. 'c:<id>' = a hub container (stash or furniture storage uid); 'loot:<propId>' = an opened level container. */
+export type ContainerRef = 'pockets' | 'rig' | 'backpack' | 'secure' | `c:${string}` | `loot:${string}`;
+export type TargetKind = 'door' | 'prop' | 'ground' | 'furniture' | 'outlet' | 'player' | 'entity';
+export interface Target { kind: TargetKind; id: string }
+
+/** client -> host */
+export type Command =
+  | { t: 'input'; i: InputCmd[] }
+  | { t: 'interact'; target: Target; alt?: boolean }        // alt (hold/alternate): haul furniture instead of looting it, toggle power on hub furniture
+  | { t: 'cancel' }                                          // stop the current timed action / close container
+  | { t: 'move'; from: ContainerRef | 'hands'; uid: string; to: ContainerRef; x?: number; y?: number; rot?: 0 | 1; count?: number } // no x/y = auto place
+  | { t: 'equip'; uid: string } | { t: 'unequip' }          // hands (weapon/tool) or rig/backpack swap, decided by item category
+  | { t: 'use'; uid: string }                                // eat, drink, heal, deploy, read
+  | { t: 'drop'; uid: string; count?: number }
+  | { t: 'hotbar'; slot: number; uid: string | null } | { t: 'slot'; slot: number } // assign / activate 0..5
+  | { t: 'attack' } | { t: 'reload' }
+  | { t: 'light'; on: boolean }                              // toggle carried flashlight
+  | { t: 'camera'; raised: boolean } | { t: 'capture'; on: boolean } // photo/scan fires on on:true; video records while on
+  | { t: 'putdown'; x?: number; z?: number; rot?: number }   // release carried furniture; position used in the hub
+  | { t: 'furniture'; uid: string; op: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug' }
+  | { t: 'nudge'; uid: string; x: number; z: number; rot: number } // re-place installed furniture
+  | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
+  | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
+  | { t: 'craft'; recipe: string }
+  | { t: 'reinforce' }                                       // expand the hub one tier
+  | { t: 'develop' }                                         // analyse all footage carried or stashed
+  | { t: 'unlock'; floorId: string }
+  | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
+  | { t: 'select'; floorId: string } | { t: 'open' } | { t: 'seal' } // threshold console
+  | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
+  | { t: 'sort'; ref: ContainerRef }
+  | { t: 'difficulty'; d: Difficulty }                       // host only, hub only
+  | { t: 'voice'; to: string; data: unknown }                // WebRTC signalling relay
+  | { t: 'talking'; level: number }                          // mic loudness 0..1: entities hear it
+  | { t: 'respawn' };
+
+export interface PlayerView {
+  id: string; name: string; hue: number;
+  room: string; x: number; z: number; yaw: number; pitch: number; crouch: boolean;
+  state: 'alive' | 'downed' | 'dead';
+  hands: string | null; light: boolean; radio: boolean; camera: boolean;
+  carrying: string | null;             // furniture item id
+  carryHelper: boolean;
+  moving: 0 | 1 | 2;                   // still / walk / sprint
+  swing: number;                       // world time of last attack, for animation
+  idShown: number;                     // world time until which "show ID" is up
+  talking: number;
+}
+export interface EntityView {
+  id: string; def: string; room: string; x: number; z: number; yaw: number;
+  state: 'idle' | 'alerted' | 'hunting' | 'lost' | 'stunned' | 'dead';
+  /** set when a Skin-Stealer is wearing a face: render as a player with this look (moves subtly wrong) */
+  disguise?: { name: string; hue: number };
+  /** 0..1 how committed it is; drives glitch intensity on the model */
+  heat: number;
+  phase: number;                       // free-running animation seed
+}
+export interface GroundView { id: string; room: string; x: number; z: number; itemId: string; count: number; cache?: string; held?: string } // cache = death cache owner; held = player id with reservation
+export interface PatchView { id: string; kind: 'fire' | 'gas' | 'salt' | 'cake' | 'noise' | 'beacon'; room: string; x: number; z: number; r: number; until: number }
+/** 0..1 inputs of the corruption stack. There is deliberately no sanity readout anywhere in the UI. */
+export interface Corruption { sanity: number; stability: number; proximity: number; health: number; base: number }
+export interface SelfView {
+  id: string; ack: number;
+  room: string; x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; crouch: boolean;
+  state: 'alive' | 'downed' | 'dead'; bleedout: number; // seconds left when downed
+  health: number; food: number; water: number; stamina: number; // 0..100
+  weight: number; cap: number; speed: number; canSprint: boolean;
+  sick: boolean; breath: number;       // 0..1 air left when submerged
+  corruption: Corruption;
+  /** compass: bearing (yaw in room space) of the next door toward the threshold; strength 0..1; jitter 0..1. null in the hub. */
+  signal: { yaw: number; strength: number; jitter: number } | null;
+  action: { label: string; start: number; dur: number } | null;
+  hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;
+  light: boolean; camera: boolean; recording: number; // seconds of current take
+  /** live framing feedback while the camera is up */
+  frame: { subject: string; title: string; q: number } | null;
+  open: ContainerRef | null;           // container currently open
+  station: string | null;              // hub fixture/furniture UI to show: 'selector' | 'terminal' | 'archive' | 'stash' | 'bench' | 'stove'
+  hiding: boolean;
+  isHost: boolean;
+}
+export interface InvView {
+  rev: number;
+  pockets: Container; rig: Container | null; backpack: Container | null; secure: Container;
+  rigItem: string | null; packItem: string | null;
+  hotbar: (string | null)[];
+  openContainer: { ref: ContainerRef; title: string; c: Container } | null;
+}
+export interface RunView {
+  floorId: string; phase: 'open' | 'sealing' | 'sealed';
+  t: number; total: number;            // elapsed / total seconds
+  blackout: boolean;
+  inside: string[];                    // player ids still beyond the threshold
+}
+export interface BaseView {
+  rev: number; tier: number; name: string;
+  furniture: (FurnitureSave & { powered: boolean; volt: number })[]; // volt 0..1 after voltage drop
+  outlets: OutletSave[];
+  containers: Record<string, Container>; // 'stash' and furniture uids
+  power: { stored: number; capacity: number; generation: number; draw: number; state: 'ok' | 'brownout' | 'blackout' };
+  rc: number; catalog: CatalogSlot[]; refreshIn: number;
+  rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[];
+  undeveloped: number;
+  selected: string | null;
+  caches: { floorId: string; owner: string; count: number }[];
+  legacy: LegacyBucket;
+  difficulty: Difficulty;
+  stats: Record<string, number>;
+  reinforce: { cost: Record<string, number>; label: string } | null;
+}
+export type Tone = 'info' | 'good' | 'warn' | 'bad' | 'eerie';
+export type GameEvent =
+  | { e: 'toast'; text: string; tone: Tone }
+  | { e: 'sound'; key: SoundKey; room?: string; x?: number; z?: number; vol?: number }
+  | { e: 'caption'; text: string }     // subtitles for a sound; also emitted by the audio engine for ambience
+  | { e: 'transit' }                   // passed a door: flash the corrupted frame
+  | { e: 'shift' }                     // a nearby room rearranged
+  | { e: 'hurt'; amount: number; from?: string }
+  | { e: 'died'; text: string } | { e: 'respawned' }
+  | { e: 'runStart'; floorId: string } | { e: 'runEnd'; summary: RunSummary }
+  | { e: 'doc'; archiveId: string; level: 1 | 2; rp: number; title: string }
+  | { e: 'shot'; shot: Shot; title: string }
+  | { e: 'chat'; from: string; name: string; text: string; radio?: boolean }
+  | { e: 'voice'; from: string; data: unknown }
+  | { e: 'ping'; from: string; room: string; x: number; z: number }
+  | { e: 'milestone'; text: string }
+  | { e: 'kick'; reason: string };
+export interface RunSummary { floorId: string; seconds: number; extracted: string[]; lost: string[]; rooms: number; docs: number; reason: string }
+export const SOUND_KEYS = [
+  'step', 'door', 'transit', 'pickup', 'drop', 'open_container', 'eat', 'drink', 'heal', 'craft', 'plug', 'power_down', 'power_up', 'generator',
+  'swing', 'hit', 'break', 'gun', 'dry', 'reload', 'spray', 'fire', 'glass', 'shutter', 'record', 'scan', 'beacon', 'hurt', 'down', 'die', 'revive',
+  'threshold_open', 'threshold_pulse', 'threshold_seal', 'shift', 'terminal', 'reject', 'coin', 'page', 'unlock', 'light_break', 'blackout',
+  'e_growl', 'e_chitter', 'e_wind', 'e_laugh', 'e_mimic', 'e_flutter', 'e_wet', 'e_boom', 'e_click', 'e_screech', 'e_steps', 'ping', 'noise', 'splash', 'click',
+] as const;
+export type SoundKey = (typeof SOUND_KEYS)[number];
+
+/** host -> client, ~15 Hz. Optional fields are only present when they changed. */
+export interface Snapshot {
+  t: number;
+  self: SelfView;
+  players: PlayerView[]; entities: EntityView[]; ground: GroundView[]; patches: PatchView[];
+  run: RunView | null;
+  rooms?: RoomInst[];                  // new or changed rooms (match by id + rev)
+  dropRooms?: string[];
+  inv?: InvView; base?: BaseView;
+  events: GameEvent[];
+}
+export interface HelloOk { playerId: string; roomCode: string; isHost: boolean; protocol: number }

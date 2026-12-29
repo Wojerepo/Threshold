@@ -1,0 +1,28 @@
+{
+  "name": "threshold",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @threshold/client dev",
+    "start": "pnpm build && pnpm --filter @threshold/server start",
+    "build": "pnpm --filter @threshold/client build && pnpm --filter @threshold/server build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "validate": "tsx tools/content-validate/index.ts",
+    "migrate": "tsx tools/save-migrate/index.ts",
+    "check": "pnpm typecheck && pnpm validate && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

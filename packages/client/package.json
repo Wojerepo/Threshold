@@ -1,0 +1,1 @@
+{"name":"@threshold/client","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"vite --open","build":"vite build"},"dependencies":{"@colyseus/sdk":"0.18.11","@threshold/content":"workspace:*","@threshold/shared":"workspace:*","@threshold/sim":"workspace:*","three":"0.188.0"},"devDependencies":{"@types/three":"0.188.0"}}

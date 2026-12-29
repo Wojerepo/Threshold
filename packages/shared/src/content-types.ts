@@ -1,0 +1,250 @@
+/** Static content definitions. Everything is keyed by a stable string id; saves only ever store those ids. */
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'anomalous';
+export type ItemCategory =
+  | 'food' | 'water' | 'medical' | 'power' | 'tool' | 'weapon' | 'ammo' | 'pack'
+  | 'furniture' | 'cable' | 'research' | 'key' | 'blueprint' | 'component' | 'junk' | 'tech';
+
+export type SpecialUse =
+  | 'beacon'        // place an anchor beacon in the current room
+  | 'relay'         // hub only: reopen a sealed threshold
+  | 'spray'         // anti-entity spray: cone, repels and stuns
+  | 'firesalt'      // thrown burst of light/heat at the feet: repels fire-fearing entities
+  | 'greekfire'     // thrown burning patch
+  | 'chlorine'      // thrown gas patch
+  | 'noise'         // thrown decoy noise
+  | 'cake'          // party cake decoy
+  | 'purify'        // turns one carried dirty water into clean
+  | 'repair'        // repairs the item in hand
+  | 'battery'       // recharges the electronic device in hand
+  | 'film'          // reloads the camera
+  | 'read'          // document: teaches a blueprint / grants RP
+  | 'outlet'        // hub only: installs another outlet
+  | 'stove';        // cook the first carried raw food in the field
+
+export interface UseDef {
+  time: number;                 // seconds to use
+  food?: number; water?: number; health?: number; sanity?: number; stamina?: number;
+  /** 0..1 chance of the "sick" condition (faster water drain) */
+  sick?: number;
+  curesSick?: boolean; stopsBleed?: boolean;
+  returns?: string;             // item id left behind (e.g. empty bottle)
+  special?: SpecialUse;
+  keep?: boolean;               // not consumed (loses durability by 1 if it has any)
+}
+export interface WeaponDef {
+  kind: 'melee' | 'gun' | 'thrown';
+  damage: number; reach: number;       // metres; for guns the effective range
+  cooldown: number; stamina: number;
+  noise: number;                       // metres of audible radius
+  durability: number;                  // uses until broken
+  ammo?: string; mag?: number; reload?: number;
+  pry?: boolean;                       // opens locked containers/doors
+  breach?: boolean;                    // breaks barricades
+  /** Extra damage multiplier per entity id */
+  bonus?: Record<string, number>;
+  unstable?: boolean;                  // deep-zone weapon: random behaviour
+}
+export interface DeviceDef {
+  kind: 'flashlight' | 'camera' | 'video' | 'scanner' | 'radio' | 'lantern' | 'purifier';
+  /** seconds of use, or number of shots for the camera */
+  charge: number;
+  /** emits a signal that draws the Neighborhood Watch while on */
+  signal: boolean;
+}
+export interface StorageDef { w: number; h: number; kind: 'general' | 'shelf' | 'fridge' | 'freezer' }
+export type Station = 'bench' | 'stove' | 'research' | 'bed' | 'watercooler' | 'vending' | 'hydroponics' | 'tv' | 'purifier' | 'compost' | 'radio' | 'seat';
+export interface FurnitureDef {
+  footprint: { w: number; d: number; h: number };
+  prop: PropKind;
+  twoPlayer: boolean;                  // needs two carriers (solo: very slow drag)
+  draw?: number;                       // units/min while on
+  generation?: number;                 // units/min while fuelled
+  fuelPerMin?: number;                 // fuel units burned per minute (generation needs it)
+  fuelCap?: number;
+  capacity?: number;                   // extra battery capacity
+  storage?: StorageDef;
+  light?: { color: number; intensity: number; range: number };
+  sanity?: number;                     // passive hub sanity/min bonus when working
+  station?: Station;
+  effect: string;                      // one-line functional description
+  anomalous?: boolean;
+}
+export interface RequisitionDef { rarityWeight: number; rcCost: number; stock: number; blueprint?: string; components?: Record<string, number> }
+export interface ItemDef {
+  id: string; name: string; category: ItemCategory;
+  gridSize: { w: number; h: number };
+  weight: number;                      // kg each
+  stackable: boolean; maxStack: number; rotatable: boolean; carryItem: boolean;
+  rarity: Rarity;
+  /** Fraction of freshness lost per minute at the 1.0x carried rate. 0 = never spoils. */
+  spoilageRate: number;
+  sourceFloors: string[];
+  description: string;
+  value: number;                       // RC appraisal at the terminal; 0 = refused
+  unique?: boolean;                    // terminal refuses, warns player
+  salvage?: Record<string, number>;
+  use?: UseDef; weapon?: WeaponDef; device?: DeviceDef; furniture?: FurnitureDef;
+  pack?: { slot: 'rig' | 'backpack'; w: number; h: number };
+  key?: { floorId: string; rune: string; frequency: number };
+  blueprint?: { recipes: string[] };
+  fuel?: number;                       // fuel units when poured in a generator
+  cable?: { length: number };          // metres
+  requisition?: RequisitionDef;
+  /** secure container only takes items with secure:true */
+  secure?: boolean;
+  cooked?: string;                     // item id produced by cooking this raw item
+}
+export interface RecipeDef {
+  id: string; name: string;
+  station: 'hand' | 'bench' | 'stove';
+  inputs: Record<string, number>;
+  output: { id: string; count: number };
+  time: number; power?: number;
+  /** null = known from the start */
+  blueprint: string | null;
+  /** archive ids that must be fully documented */
+  requiresDocs?: string[];
+}
+
+export type Wall = 'n' | 'e' | 's' | 'w';
+export type LootContainerKind =
+  | 'desk' | 'cabinet' | 'locker' | 'crate' | 'vending' | 'fridge' | 'toolbox' | 'medkit' | 'suitcase'
+  | 'barrel' | 'corpse' | 'nest' | 'car' | 'meg' | 'dresser' | 'kitchen' | 'poolbin' | 'mailbox' | 'floor';
+
+/** Every prop the renderer knows how to draw. Footprints live in props.ts. */
+export type PropKind = keyof typeof import('./props.ts').PROPS;
+
+export interface PropPlacement {
+  kind: PropKind; x: number; z: number;
+  rot?: number;                        // quarter turns: 0..3 (0 = front faces +Z / south)
+  y?: number;                          // height offset, for stacked/hung props
+  chance?: number;                     // 0..1, default 1
+  haul?: string;                       // furniture item id if it can be carried home (overrides PROPS default)
+  noHaul?: boolean;
+  subject?: string;                    // archive id documented by filming this prop
+}
+export interface LightPlacement { x: number; z: number; y?: number; kind?: 'panel' | 'bulb' | 'sodium' | 'chandelier' | 'street' | 'pool' | 'glow'; color?: number; intensity?: number; range?: number; flicker?: number }
+export interface RoomFeatures {
+  /** Standing water covering the room (or rect). depth in metres: <0.6 wade, >1.3 swim/drown. */
+  water?: { depth: number; dark?: boolean; current?: { x: number; z: number }; rect?: { x: number; z: number; w: number; d: number } };
+  steam?: boolean; fog?: number;       // extra fog 0..1
+  dark?: boolean;                      // no working lights
+  outdoor?: boolean;                   // no ceiling: draw sky
+  vents?: { x: number; z: number }[];  // ambush points for clumps
+  webs?: { x: number; z: number; r: number }[];
+  boundary?: boolean;                  // "edge" room: Neighborhood Watch territory
+  narrow?: boolean;
+}
+export interface RoomModuleDef {
+  id: string; name: string;
+  w: number; d: number; h: number;     // interior size, centred on origin
+  /** Door openings. `at` is metres along the wall from its centre (+x for n/s walls, +z for e/w walls). 2..4 doors. */
+  doors: { wall: Wall; at: number }[];
+  /** Interior partitions, axis-aligned thin walls (0.2 thick), full height unless h given. */
+  walls?: { x1: number; z1: number; x2: number; z2: number; h?: number }[];
+  props: PropPlacement[];
+  lights: LightPlacement[];
+  features?: RoomFeatures;
+  minDepth?: number; maxDepth?: number;
+  weight?: number;                     // relative frequency, default 1
+  role?: 'normal' | 'threshold' | 'cache' | 'outpost' | 'anomaly' | 'deep';
+  subject?: string;                    // archive id documented by filming the room
+}
+export interface LootEntry { id: string; weight: number; min?: number; max?: number; minDepth?: number }
+export interface SpawnRule {
+  entity: string; weight: number; minDepth: number; max: number;
+  /** when the rule is active */
+  when?: 'always' | 'dark' | 'lowSanity' | 'boundary' | 'water' | 'vents' | 'late';
+}
+export type FloorQuirk =
+  | 'isolation'          // Phenomenon 15: players are separated, radio is static
+  | 'no_live_shift'      // rooms never rearrange (Level 2)
+  | 'fast_shift'         // rearranges aggressively
+  | 'heat' | 'cold'
+  | 'contaminated_water' | 'contaminated_food'
+  | 'electronics_dead' | 'lights_out'
+  | 'signal_hazard'      // electronics draw the Neighborhood Watch
+  | 'light_attracts'
+  | 'sanity_drain'
+  | 'drowning' | 'hallucinations' | 'safe'
+  | 'blackouts';         // lights fail floor-wide for a while
+export interface FloorPalette {
+  wall: number; wall2: number; floor: number; ceiling: number; trim: number; accent: number;
+  light: number; fog: number;
+  fogDensity: number;                  // 0.01 (clear) .. 0.2 (thick)
+  ambient: number;                     // 0..1
+  /** colour grade: tint multiplies, sat 0..1.5, contrast 0.8..1.3 */
+  grade: { tint: number; sat: number; contrast: number };
+  wallTex: 'wallpaper' | 'concrete' | 'metal' | 'panel' | 'tile' | 'rock' | 'brick' | 'hotel' | 'siding' | 'void';
+  floorTex: 'carpet' | 'concrete' | 'tile' | 'wood' | 'rock' | 'asphalt' | 'hotelcarpet' | 'grate' | 'snow' | 'water';
+  ceilTex: 'droptile' | 'concrete' | 'metal' | 'plaster' | 'rock' | 'sky' | 'tile';
+}
+export interface AmbienceDef {
+  hum: number; hvac: number; drip: number; wind: number; machinery: number; water: number; // 0..1 layer gains
+  tone: number;                        // Hz of the base drone
+  reverb: number;                      // 0..1
+  footstep: 'carpet' | 'concrete' | 'metal' | 'tile' | 'wood' | 'rock' | 'snow' | 'water' | 'asphalt';
+  oneshots: ('knock' | 'creak' | 'distant_steps' | 'pipe' | 'splash' | 'moan' | 'phone' | 'tv' | 'whisper' | 'dog' | 'siren' | 'flutter' | 'elevator')[];
+}
+export interface FloorDef {
+  id: string; number: number; name: string; subtitle: string;
+  status: 'active' | 'pending';
+  summary: string;                     // selector card text, player-facing
+  danger: 0 | 1 | 2 | 3 | 4 | 5;
+  techEra: string;
+  palette: FloorPalette; ambience: AmbienceDef;
+  quirks: FloorQuirk[];
+  rooms: { min: number; max: number };
+  runSeconds: number;                  // 900..1500
+  powerCost: number;                   // power units to open the threshold
+  modules: RoomModuleDef[];
+  loot: Partial<Record<LootContainerKind, LootEntry[]>>;
+  spawns: SpawnRule[];
+  unlock: { key: string | null; docs: number; hint: string }; // docs = archive entries (any) needed on ANY floor
+  killEvent: { id: string; text: string };
+  radio: 'clear' | 'distorted' | 'blocked';
+  megCache: number;                    // chance per run that a M.E.G. cache room exists
+  outpost: number;
+  /** 0 = generous, 1 = everything already taken */
+  scarcity: number;
+  canonNote: string;                   // short, own-words note of what the wiki establishes
+  wikiUrl: string;
+}
+
+export type SenseKind = 'sound' | 'sight' | 'light' | 'signal' | 'sanity' | 'smell';
+export interface EntityDef {
+  id: string; name: string;
+  threat: 0 | 1 | 2 | 3 | 4 | 5;
+  hp: number;                          // Infinity-like 9999 = cannot be killed
+  speed: { patrol: number; hunt: number };
+  damage: number; attackRange: number; attackCooldown: number;
+  radius: number; height: number;
+  senses: Partial<Record<SenseKind, number>>; // metres (sanity: threshold 0..100)
+  /** Selects the special-case logic in sim/ai */
+  behavior: 'smiler' | 'deathmoth_male' | 'deathmoth_female' | 'mortisdoptera' | 'troglosidae' | 'clump' | 'duller' | 'hound'
+    | 'faceling' | 'faceling_hostile' | 'skin_stealer' | 'partygoer' | 'neighborhood_watch' | 'the_thing' | 'mangled' | 'observer' | 'window' | 'false_puddle' | 'stalker';
+  lightReaction: 'flee' | 'attract' | 'slow' | 'none' | 'stall';
+  repelledBy: SpecialUse[];
+  searchSeconds: number;
+  drops?: { id: string; chance: number; min?: number; max?: number }[];
+  /** documentation */
+  doc: { archive: string; needsVideo: boolean; alertsOnFlash: boolean; minQuality: number };
+  /** rendering + audio hints */
+  look: { shape: 'humanoid' | 'tall' | 'grin' | 'moth' | 'swarm' | 'spider' | 'limbs' | 'wraith' | 'quadruped' | 'eye' | 'leviathan' | 'window' | 'puddle'; tint: number; scale: number; glow?: number };
+  voice: 'growl' | 'chitter' | 'wind' | 'laugh' | 'mimic' | 'flutter' | 'wet' | 'silence' | 'boom' | 'click';
+  habitat: string[];
+}
+export interface ArchiveDef {
+  id: string; category: 'entity' | 'room' | 'anomaly' | 'resource';
+  title: string; subject: string;      // entity id / module id / item id / phenomenon id
+  rp: number;                          // RP for the first full documentation
+  partial: string;                     // text after a partial capture
+  full: string;                        // behaviour dossier
+  weakness?: string; found?: string; drops?: string; threat?: number;
+  variants?: { source: string; claim: string; verdict: string }[];
+}
+export interface MilestoneDef { id: string; category: ArchiveDef['category'] | 'any'; count: number; rp: number; text: string; reward?: string }
+export interface ContentPack {
+  version: string;
+  items: ItemDef[]; recipes: RecipeDef[]; floors: FloorDef[]; entities: EntityDef[]; archive: ArchiveDef[]; milestones: MilestoneDef[];
+}

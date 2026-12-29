@@ -1,0 +1,96 @@
+/** Interfaces between client subsystems. main.ts wires them together; subsystems never import each other. */
+import type {
+  BaseView, Command, EntityView, GameEvent, GroundView, InvView, PatchView, PlayerView, RoomInst, RunView, SelfView, Settings, Snapshot, Target,
+} from '@threshold/shared';
+
+/** Everything the client knows, merged from snapshots. `pose` is the locally predicted camera pose (use it, not self.x/z). */
+export interface GameView {
+  t: number;                           // host world time, advanced smoothly every frame
+  dt: number;                          // seconds since last frame
+  self: SelfView;
+  pose: { room: string; x: number; z: number; yaw: number; pitch: number; eye: number; speed: number; crouch: boolean; sprinting: boolean };
+  players: PlayerView[];               // everyone else, already interpolated
+  entities: EntityView[];              // interpolated
+  ground: GroundView[]; patches: PatchView[];
+  rooms: Map<string, RoomInst>;
+  run: RunView | null;
+  inv: InvView | null; base: BaseView | null;
+  uiOpen: boolean;                     // a panel has the mouse
+}
+export interface Pick { target: Target; dist: number }
+
+export interface IRenderer {
+  readonly canvas: HTMLCanvasElement;
+  applySettings(s: Settings): void;
+  /** Draw one frame. */
+  render(view: GameView): void;
+  onEvent(ev: GameEvent, view: GameView): void;
+  /** What is under the crosshair within `reach` metres (through open doors too). */
+  pick(view: GameView, reach: number): Pick | null;
+  /** Hub build mode: floor point under the crosshair in room space, or null. */
+  floorPoint(view: GameView): { x: number; z: number } | null;
+  /** Ghost furniture preview while carrying in the hub. */
+  setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null): void;
+  resize(): void;
+  dispose(): void;
+}
+export interface IAudio {
+  /** Must be called from a user gesture. */
+  unlock(): void;
+  applySettings(s: Settings): void;
+  update(view: GameView): void;
+  onEvent(ev: GameEvent, view: GameView): void;
+  /** Routes a remote player's microphone stream through spatialisation, occlusion and radio filtering. */
+  attachVoice(playerId: string, stream: MediaStream): void;
+  detachVoice(playerId: string): void;
+  /** Subtitle sink: (text, direction in radians relative to camera yaw or null, tone) */
+  onCaption: ((text: string, dir: number | null) => void) | null;
+}
+export interface MenuHost {
+  /** Start or continue a solo save. */
+  playSolo(saveId: string | null, name: string): Promise<void>;
+  hostLobby(saveId: string | null, name: string): Promise<void>;      // desktop app or same-origin server
+  joinLobby(address: string, code: string): Promise<void>;
+  listSaves(): Promise<{ id: string; name: string; updatedAt: string; tier: number; hours: number }[]>;
+  deleteSave(id: string): Promise<void>;
+  exportSave(id: string): Promise<void>;
+  importSave(file: File): Promise<void>;
+  leave(): Promise<void>;
+  canHost: boolean;
+  quit?: () => void;
+}
+export interface IUI {
+  applySettings(s: Settings): void;
+  showMenu(error?: string): void;
+  /** Enter the game HUD. */
+  enterGame(info: { roomCode: string | null; address?: string }): void;
+  update(view: GameView, pick: Pick | null): void;
+  onEvent(ev: GameEvent, view: GameView): void;
+  caption(text: string, dir: number | null): void;
+  /** true while a panel needs the cursor */
+  readonly open: boolean;
+  /** Raw key press from the input layer (KeyboardEvent.code, already mapped to an action). Return true if consumed. */
+  action(name: string, view: GameView): boolean;
+  closePanels(): void;
+  loading(text: string | null): void;
+  fatal(text: string): void;
+}
+export interface UIDeps {
+  root: HTMLElement;
+  send(c: Command): void;
+  settings: Settings;
+  saveSettings(s: Settings): void;     // persists and re-applies everywhere
+  menu: MenuHost;
+  /** request pointer lock again (called on panel close / Resume) */
+  resume(): void;
+}
+/** One interface for solo (in-page sim) and networked play. */
+export interface Session {
+  mode: 'solo' | 'host' | 'client';
+  roomCode: string | null; address?: string;
+  playerId: string;
+  send(c: Command): void;
+  onSnapshot: ((s: Snapshot) => void) | null;
+  onClose: ((reason: string) => void) | null;
+  close(): Promise<void>;
+}
