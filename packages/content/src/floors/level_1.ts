@@ -10,7 +10,7 @@ export const level_1: FloorDef = {
   danger: 2, techEra: '1980s to 2000s industrial',
   palette: {
     wall: 0x8c8a84, wall2: 0x77756f, floor: 0x6a6863, ceiling: 0x5e5d59, trim: 0x4a4946, accent: 0xd9a441,
-    light: 0xfff0d6, fog: 0x8f8b82, fogDensity: 0.05, ambient: 0.35,
+    light: 0xfff0d6, fog: 0x6b665c, fogDensity: 0.028, ambient: 0.35,
     grade: { tint: 0xfff4e4, sat: 0.75, contrast: 1.05 },
     wallTex: 'concrete', floorTex: 'concrete', ceilTex: 'concrete',
   },

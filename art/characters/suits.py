@@ -67,9 +67,9 @@ def hoodroll(g, mat, drop=.0, size=1.0):
 
 def fur(g, pts, mat, r=.022, ln=.03, n=260, seed=1, rigid='head', out=None, closed=True):
     """fur trim: soft core plus tapering locks"""
-    rng = np.random.default_rng(seed); m = len(pts); g.tube(pts, r, mat, 8, 32, closed=closed, rigid=rigid); V, F, uv = [], [], []; T_ = nz(np.roll(pts, -1, 0) - np.roll(pts, 1, 0)); c = pts.mean(0)
+    n = int(n * 2.4); ln = ln * .5; rng = np.random.default_rng(seed); m = len(pts); g.tube(pts, r * 1.15, mat, 9, 40, closed=closed, rigid=rigid); V, F, uv = [], [], []; T_ = nz(np.roll(pts, -1, 0) - np.roll(pts, 1, 0)); c = pts.mean(0)
     for i in range(n):
-        k = rng.integers(m); p = pts[k] + (pts[(k + 1) % m] - pts[k]) * rng.random() * (closed or k < m - 1); u = nz(p - c) if out is None else nz(np.array(out, float)); w = np.cross(T_[k], u); a = rng.uniform(-2.2, 2.2); d = nz(u * np.cos(a) + w * np.sin(a) + rng.normal(size=3) * .25); q = p + d * r * .7; l = ln * rng.uniform(.6, 1.25); s1 = nz(np.cross(d, rng.normal(size=3))) * .0055; s2 = np.cross(d, s1); b = len(V); V += [q + s1, q - s1 * .5 + s2 * .87, q - s1 * .5 - s2 * .87, q + d * l + rng.normal(size=3) * .004 - [0, l * .15, 0]]; F += [(b, b + 1, b + 3), (b + 1, b + 2, b + 3), (b + 2, b, b + 3)]; o = rng.random(2) * .05; uv += [o, o + [.005, 0], o + [.0025, .03]] * 3
+        k = rng.integers(m); p = pts[k] + (pts[(k + 1) % m] - pts[k]) * rng.random() * (closed or k < m - 1); u = nz(p - c) if out is None else nz(np.array(out, float)); w = np.cross(T_[k], u); a = rng.uniform(-2.2, 2.2); d = nz(u * np.cos(a) + w * np.sin(a) + rng.normal(size=3) * .25); q = p + d * r * .7; l = ln * rng.uniform(.5, 1.2); s1 = nz(np.cross(d, rng.normal(size=3))) * .0075; s2 = np.cross(d, s1); b = len(V); V += [q + s1, q - s1 * .5 + s2 * .87, q - s1 * .5 - s2 * .87, q + d * l + rng.normal(size=3) * .004 - [0, l * .15, 0]]; F += [(b, b + 1, b + 3), (b + 1, b + 2, b + 3), (b + 2, b, b + 3)]; o = rng.random(2) * .05; uv += [o, o + [.005, 0], o + [.0025, .03]] * 3
     g.add(np.array(V), F, np.array(uv), mat, rigid=rigid)
 def tapes(g, mat, spots, w=.05, **k):
     for s in 'lr':

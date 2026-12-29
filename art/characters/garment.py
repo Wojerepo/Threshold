@@ -117,7 +117,7 @@ class Garment:
             if warp: V = warp(V, V0)
             faces, fuv = F.tolist(), list(uv)
             if skirt:
-                rows, drop, flare = skirt; nb = {}; 
+                rows, drop, flare = skirt; nb = {}; g.under = list(g.parts)
                 for a, b in be: nb.setdefault(a, []).append(b); nb.setdefault(b, []).append(a)
                 low = min((v for v in nb if abs(V0[v][0]) < .3), key=lambda v: V0[v][1]); lp = [low, nb[low][0]]
                 while True:
@@ -125,10 +125,10 @@ class Garment:
                     if q == lp[0]: break
                     lp.append(q)
                 if np.cross(V[lp[0]] - V[lp].mean(0), V[lp[1]] - V[lp].mean(0))[1] < 0: lp = lp[::-1]
-                lp = np.array(lp); c = V[lp].mean(0); base = V[lp].copy(); base[:, 1] = base[:, 1].mean(); m = len(lp); rad = nz((base - c) * [1, 0, 1]); per = np.r_[0, np.cumsum(np.linalg.norm(np.roll(base, -1, 0) - base, axis=1))]; prev = lp; o = np.array([-3., 0]); NV = [V]; NW = [W]
+                lp = np.array(lp); g.hem_y = V[lp][:, 1].mean() - drop; c = V[lp].mean(0); base = V[lp].copy(); base[:, 1] = base[:, 1].mean(); m = len(lp); rad = nz((base - c) * [1, 0, 1]); per = np.r_[0, np.cumsum(np.linalg.norm(np.roll(base, -1, 0) - base, axis=1))]; prev = lp; o = np.array([-3., 0]); NV = [V]; NW = [W]
                 hipw = np.zeros(mh.NSKIN); hipw[JI['hips']] = 1
                 for r in range(1, rows + 1):
-                    f = r / rows; ring = base + rad * flare * f; ring[:, 1] -= drop * f; tl = np.clip(ring[:, 0] / .10, -1, 1); w = np.zeros((m, mh.NSKIN)); q = .62 * f ** .7; w[:, JI['hips']] = 1 - q; w[:, JI['thigh_l']] = q * (.5 + .5 * tl); w[:, JI['thigh_r']] = q * (.5 - .5 * tl)
+                    f = r / rows; ring = base + rad * flare * f; ring[:, 1] -= drop * f; tl = np.clip(ring[:, 0] / .10, -1, 1); w = np.zeros((m, mh.NSKIN)); q = .92 * f ** .5; w[:, JI['hips']] = 1 - q; w[:, JI['thigh_l']] = q * (.5 + .5 * tl); w[:, JI['thigh_r']] = q * (.5 - .5 * tl)
                     if r <= 2: w = w * .5 * r + W[lp] * (1 - .5 * r)
                     ids = np.arange(m) + sum(len(x) for x in NV); NV.append(ring); NW.append(w)
                     for i in range(m):
@@ -188,6 +188,9 @@ class Garment:
                 if mixd:
                     mm = np.array(mixd); kd1 = cKDTree(v1[len(V):]); mid = (v1[mm[:, 0]] + v1[mm[:, 1]]) / 2; j = kd1.query(mid)[1] + len(V); X[j] = (X[mm[:, 0]] + X[mm[:, 1]]) / 2
             F2 = np.concatenate([Fb[~fine], f1[np.repeat(fine, 4)]]) if fine.any() else Fb; U2 = np.concatenate([Ub[~fine], u1[np.repeat(fine, 4)]]) if fine.any() else Ub; us, inv = np.unique(F2, return_inverse=True); F2 = inv.reshape(-1, 4); Vl = X[us]; W = W1[us]; d1 = np.linalg.norm(Vl[F2[:, 0]] - Vl[F2[:, 2]], axis=1) <= np.linalg.norm(Vl[F2[:, 1]] - Vl[F2[:, 3]], axis=1); A1, A2 = np.where(d1[:, None], [[0, 1, 2]], [[0, 1, 3]]), np.where(d1[:, None], [[0, 2, 3]], [[1, 2, 3]]); T = np.concatenate([np.take_along_axis(F2, A1, 1), np.take_along_axis(F2, A2, 1)]); u = np.concatenate([np.take_along_axis(U2, A1[..., None], 1), np.take_along_axis(U2, A2[..., None], 1)]).reshape(-1, 2)
+        if low != 'dec' and mesh is None:   # trouser legs keep to their own side
+            hW = W[cKDTree(Vl).query(hv)[1]]
+            for X_, W_ in ((Vl, W), (hv, hW)): sd = W_[:, JI['thigh_l']] + W_[:, JI['shin_l']] - W_[:, JI['thigh_r']] - W_[:, JI['shin_r']]; k = (X_[:, 1] < .80) & (np.abs(sd) > .12); q = np.sign(sd[k]); X_[k, 0] = q * np.maximum(q * X_[k, 0], .002 + .010 * np.clip((.80 - X_[k, 1]) / .1, 0, 1))
         bpy.data.objects.remove(o); bpy.data.objects.remove(o1); hi = bl.mesh('hi', hv, hf, hu); return g._shell_done(hi, hv, hf, Vl, T, u, W, mat, hem)
     def _shell_done(g, hi, hv, hf, Vl, T, u, W, mat, hem):
         hl = hf.ravel(); g.highs.append(hi); p = Part(Vl, T, u, mat, W); p.shell = True; g.bv = bvh(Vl, T); g.hv = hv; g.shells.append(p); g.parts.append(p); 
@@ -396,6 +399,18 @@ class Garment:
     # -------------------------------------------------------------------------------------------- finish
     def finish(g, size=1024, slot='body', hides=(), extra=None, ao=20, skip_b=False, out=None, density=None, meta=None, stitch=True, nrm_scale=1.0):
         """pack, bake, paint, skin, export. density: {mat: uv scale}"""
+        def drop(p, test):
+            keep, uk, c = [], [], 0
+            for f in p.F:
+                f = tuple(f); n_ = len(f)
+                if not all(test(p.V[i]) for i in f): keep.append(f); uk.append(p.uv[c:c + n_])
+                c += n_
+            p.F = keep; p.uv = np.concatenate(uk) if uk else np.zeros((0, 2))
+        for p in getattr(g, 'under', []): drop(p, lambda v: v[1] > g.hem_y + .045)   # nothing hides under a coat
+        if g.name.startswith('hazmat'):
+            for p in g.parts:
+                if getattr(p, 'shell', False): drop(p, lambda v: v[1] < .115)
+        g.parts = [p for p in g.parts if len(p.F)]
         VV, FF, UU, MI, WW, VB, SH, HARD = [], [], [], [], [], [], [], []; names = []; off = 0
         for p in g.parts:
             if p.mat not in names: names.append(p.mat)

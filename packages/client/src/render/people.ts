@@ -61,10 +61,26 @@ function armsOnly(g: THREE.BufferGeometry, sk: THREE.Skeleton, tuck: boolean, re
   o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]!); o.setIndex(ix); c.set(tuck, o); return o;
 }
 
+/** Tall boots end inside the trouser leg when a suit or trousers are worn over them. */
+const shortCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function anklesOnly(g: THREE.BufferGeometry, m: THREE.Matrix4): THREE.BufferGeometry {
+  let o = shortCache.get(g); if (o) return o; const P = g.attributes.position!, v = new THREE.Vector3(), s = g.index!, ix: number[] = [], low = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) low[i] = v.fromBufferAttribute(P, i).applyMatrix4(m).y < 0.16 ? 1 : 0;
+  for (let i = 0; i < s.count; i += 3) { const a = s.getX(i), b = s.getX(i + 1), c = s.getX(i + 2); if (low[a] && low[b] && low[c]) ix.push(a, b, c); }
+  o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]!); o.setIndex(ix); o.morphAttributes = g.morphAttributes; o.morphTargetsRelative = g.morphTargetsRelative; shortCache.set(g, o); return o;
+}
+
+/** Clothes are cut for body a and carry a second fit for body b as their first morph target. */
+const fitCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function fitB(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const d = g.morphAttributes.position?.[0]; if (!d) return g; let o = fitCache.get(g); if (o) return o; const P = g.attributes.position!, a = new Float32Array(P.count * 3), rel = g.morphTargetsRelative;
+  for (let i = 0; i < P.count; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] = d.getComponent(i, k) + (rel ? P.getComponent(i, k) : 0);
+  o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, k === 'position' ? new THREE.BufferAttribute(a, 3) : g.attributes[k]!); o.setIndex(g.index); fitCache.set(g, o); return o;
+}
+
 const SKIN_LIGHT = [0.9, 0.56, 0.42], SKIN_DARK = [0.17, 0.088, 0.055]; // the skin maps are neutral: this carries the hue
 export class Person {
   root = new THREE.Group(); twin = new THREE.Group(); rig: Rig; u: SkinUniforms = skinU(); private skinTint = { value: new THREE.Color(1, 1, 1) }; private bones = new Map<string, THREE.Bone>(); private meshes: THREE.SkinnedMesh[] = []; private twins: THREE.SkinnedMesh[] = []; private mats: THREE.ShaderMaterial[] = []; private own: THREE.BufferGeometry[] = []; private skels = new Map<string, THREE.Skeleton>(); private inner: THREE.Object3D;
-  phase = Math.random(); key = ''; vf = 0; vs = 0; private run = 0; private crouch = 0; private actName = ''; private swingAt = -9; private last = 'alive'; private changed = -9; private headYaw = 0; private pitch = 0; private lean = 0; hold: THREE.Object3D | null = null; holdId = ''; lampFile = '';
+  phase = Math.random(); key = ''; vf = 0; vs = 0; private run = 0; private crouch = 0; private actName = ''; private swingAt = -9; private last = 'alive'; private changed = -9; private headYaw = 0; private pitch = 0; private lean = 0; private second = false; hold: THREE.Object3D | null = null; holdId = ''; lampFile = '';
   constructor(body: Glb, anims: Glb, private m: Pick<Materials, 'textured' | 'drop'>, private arms = false) {
     this.inner = cloneSkinned(body.gltf.scene); this.inner.rotation.y = Math.PI; const drop: THREE.Object3D[] = []; this.inner.traverse(o => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone); if ((o as THREE.Mesh).isMesh) drop.push(o); }); for (const d of drop) d.removeFromParent(); this.root.add(this.inner); this.rig = new Rig(this.inner, clipsOf(anims, manifests.characters?.clips));
   }
@@ -72,14 +88,14 @@ export class Person {
   /** Everything needed for this outfit is in memory. */
   static ready(look: Look | undefined, models: string[]): boolean { const c = manifests.characters; if (!c) return false; let ok = !!glb(bodyFile(look), 3) && !!glb('characters/anims.glb', 3); for (const m of models) { const w = c.wear?.[m]; if (w && !glb(path(w.file, 'characters'), 3)) ok = false; } return ok; }
   dress(look: Look | undefined, models: string[]) {
-    const key = `${look?.body}${look?.skin}${models.join()}`; if (key === this.key) return; this.key = key; this.strip(); const c = manifests.characters!, body = glb(bodyFile(look))!; const worn = models.map(n => ({ n, w: c.wear?.[n] })).filter(x => x.w && glb(path(x.w.file, 'characters'))), hide = new Set(worn.flatMap(x => x.w!.hides ?? []));
+    const key = `${look?.body}${look?.skin}${models.join()}`; if (key === this.key) return; this.key = key; this.second = look?.body === 'b'; this.strip(); const c = manifests.characters!, body = glb(bodyFile(look))!; const worn = models.map(n => ({ n, w: c.wear?.[n] })).filter(x => x.w && glb(path(x.w.file, 'characters'))), hide = new Set(worn.flatMap(x => x.w!.hides ?? []));
     const t = clamp(look?.skin ?? 0.4), c3 = [0, 1, 2].map(i => SKIN_LIGHT[i]! * (SKIN_DARK[i]! / SKIN_LIGHT[i]!) ** t); this.skinTint.value.setRGB(c3[0]!, c3[1]!, c3[2]!); this.root.scale.setScalar(0.95 + 0.1 * (look?.height ?? 0.5));
-    this.add(body, r => !hide.has(r), true); const gloved = worn.some(x => /hand|glove/.test(x.w!.slot)); for (const x of worn) this.add(glb(path(x.w!.file, 'characters'))!, () => true, false, gloved && x.w!.slot === 'body');
+    this.add(body, r => !hide.has(r), true); const gloved = worn.some(x => /hand|glove/.test(x.w!.slot)); for (const x of worn) this.add(glb(path(x.w!.file, 'characters'))!, () => true, false, gloved && x.w!.slot === 'body', x.w!.slot === 'feet' && worn.some(y => y.w!.slot === 'body'));
   }
-  private add(g: Glb, keep: (r: string) => boolean, skin: boolean, tuck = false) {
+  private add(g: Glb, keep: (r: string) => boolean, skin: boolean, tuck = false, short = false) {
     for (const p of pieces(g.gltf.scene, keep)) {
-      const isSkin = skin && /^skin/.test(p.mat.name), u: SkinUniforms = { ...this.u, uTint: isSkin ? this.skinTint : this.u.uTint }, mat = this.m.textured(p.mat, { skin: u }); this.mats.push(mat); if (p.own) this.own.push(p.geo); const id = p.skel.bones.map(b => b.name).join(); let sk = this.skels.get(id); if (!sk) { sk = new THREE.Skeleton(p.skel.bones.map(b => this.bones.get(b.name) ?? this.bones.get('root')!), p.skel.boneInverses); this.skels.set(id, sk); }
-      const geo = this.arms ? armsOnly(p.geo, p.skel, tuck, s => this.bones.get(`hand_${s}`)?.position) : p.geo; if (geo.index && !geo.index.count) continue; const a = new THREE.SkinnedMesh(geo, mat); a.bind(sk, new THREE.Matrix4()); a.frustumCulled = false; this.inner.add(a); this.meshes.push(a); if (!this.arms) { const b = new THREE.SkinnedMesh(geo, mat); b.bindMode = THREE.DetachedBindMode; b.bind(sk, new THREE.Matrix4()); b.frustumCulled = false; b.matrixAutoUpdate = false; this.twins.push(b); this.twin.add(b); }
+      const own = !skin && this.second ? fitB(p.geo) : p.geo, isSkin = skin && /^skin/.test(p.mat.name), u: SkinUniforms = { ...this.u, uTint: isSkin ? this.skinTint : this.u.uTint }, mat = this.m.textured(p.mat, { skin: u }); this.mats.push(mat); if (p.own) this.own.push(p.geo); const id = p.skel.bones.map(b => b.name).join(); let sk = this.skels.get(id); if (!sk) { sk = new THREE.Skeleton(p.skel.bones.map(b => this.bones.get(b.name) ?? this.bones.get('root')!), p.skel.boneInverses); this.skels.set(id, sk); }
+      const geo = this.arms ? armsOnly(own, p.skel, tuck, s => this.bones.get(`hand_${s}`)?.position) : short ? anklesOnly(own, p.skel.boneInverses[Math.max(0, p.skel.bones.findIndex(b => b.name === 'root'))]!) : own; if (geo.index && !geo.index.count) continue; const a = new THREE.SkinnedMesh(geo, mat); a.bind(sk, new THREE.Matrix4()); a.frustumCulled = false; this.inner.add(a); this.meshes.push(a); if (!this.arms) { const b = new THREE.SkinnedMesh(geo, mat); b.bindMode = THREE.DetachedBindMode; b.bind(sk, new THREE.Matrix4()); b.frustumCulled = false; b.matrixAutoUpdate = false; this.twins.push(b); this.twin.add(b); }
     }
   }
   private strip() { for (const x of [...this.meshes, ...this.twins]) x.removeFromParent(); for (const x of this.mats) this.m.drop(x); for (const g of this.own) g.dispose(); for (const s of this.skels.values()) s.dispose(); this.meshes = []; this.twins = []; this.mats = []; this.own = []; this.skels.clear(); }
