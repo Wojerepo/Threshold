@@ -1,6 +1,6 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
 import type { BaseView } from '@threshold/shared';
-import { OUTLET_PLUGS, clamp, doorPos, voltage } from '@threshold/shared';
+import { OUTLET_PLUGS, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -19,11 +19,11 @@ const norm = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
 export class BasePanel implements Panel {
   readonly el: HTMLElement;
   private view: GameView | null = null; private sig = ''; private sel: string | null = null; private plugging: string | null = null; private confirm = false; private drag: Drag | null = null;
-  private plan = h('div', { class: 'plan' }); private s: SVGSVGElement | null = null; private side = h('div', { class: 'base-side' }); private help = h('p', { class: 'mut plan-help' });
+  private plan = h('div', { class: 'plan' }); private s: SVGSVGElement | null = null; private side = h('div', { class: 'base-side' }); private over = h('div', { class: 'over' }); private help = h('p', { class: 'mut plan-help' });
   private pw = h('div', { class: 'pw' }); private pBar = h('b'); private pTxt = h('span'); private pState = h('b', { class: 'pw-state' }); private pRate = h('span', { class: 'mut' });
   constructor(private ctx: Ctx) {
     this.pw.append(glyph('bolt'), this.pState, h('div', { class: 'bar' }, this.pBar), this.pTxt, this.pRate);
-    this.el = h('div', { class: 'base' }, h('div', { class: 'base-main' }, this.pw, this.plan, this.help), this.side);
+    this.el = h('div', { class: 'base' }, h('div', { class: 'base-main' }, this.pw, this.over, this.plan, this.help), this.side);
     window.addEventListener('pointermove', e => this.move(e)); window.addEventListener('pointerup', () => this.up());
   }
   get dragging() { return !!this.drag; }
@@ -40,10 +40,28 @@ export class BasePanel implements Panel {
     sty(this.pBar, 'width', `${clamp(p.stored / (p.capacity || 1)) * 100}%`); txt(this.pTxt, `${Math.floor(p.stored)} of ${Math.floor(p.capacity)} stored`);
     const net = p.generation - p.draw, mins = net < 0 ? p.stored / -net : 0;
     txt(this.pRate, `${p.generation.toFixed(1)} in, ${p.draw.toFixed(1)} out per minute. ${net > 0.05 ? 'Charging' : net >= 0 ? 'Holding' : `Empty in about ${mins < 1.5 ? 'a minute' : `${Math.round(mins)} minutes`}`}`);
+    this.overview(view, b);
     const sig = [b.rev, view.inv?.rev, this.sel, this.plugging, this.confirm, view.rooms.get('hub')?.rev].join('|');
     if (sig === this.sig || this.drag) return; this.sig = sig;
     if (this.sel && !b.furniture.some(f => f.uid === this.sel)) this.sel = null;
     this.drawPlan(view, b); this.drawSide(view, b);
+  }
+
+  /** One line of the state of the place: comfort, air, shelter, storage, crew, and what is running low. */
+  private overview(view: GameView, b: BaseView) {
+    const crew = view.players.filter(p => p.room === 'hub' && p.state !== 'dead').length + (view.self.room === 'hub' ? 1 : 0), all = view.players.length + 1, key = [b.rev, crew, all].join('|'); if (this.over.dataset['k'] === key) return; this.over.dataset['k'] = key;
+    const seen = new Set<string>(); let comfort = 0, shored = 0, scrub = false, fuel = 0, burn = 0, used = 0, size = 0, food = 0, water = 0;
+    for (const f of b.furniture) {
+      const q = defs(f.itemId)?.furniture; if (!q) continue; if (q.sanity && !seen.has(f.itemId) && (!q.draw || f.powered)) { seen.add(f.itemId); comfort += q.sanity; }
+      if (q.structure && q.structure !== 'floor') shored++; if (f.itemId === 'furniture.scrubber.air' && f.powered) scrub = true; if (q.fuelPerMin && f.on) { fuel += f.fuel ?? 0; burn += q.fuelPerMin; }
+    }
+    for (const c of Object.values(b.containers)) { size += c.w * c.h; for (const i of c.items) { const d = defs(i.itemId), z = sizeOf(d, i.rot); used += z.w * z.h; food += Math.max(0, d?.use?.food ?? 0) * i.count; water += Math.max(0, d?.use?.water ?? 0) * i.count; } }
+    const cans = Object.values(b.containers).reduce((a, c) => a + countOf(c, 'item.power.fuel_can'), 0), days = (n: number) => n / 30 / 3 / Math.max(1, all), mins = burn ? fuel / burn : 0, full = size ? used / size : 0;
+    const low = [burn && mins < 6 && `fuel, ${Math.floor(mins)} min${cans ? ` and ${cans} ${cans === 1 ? 'can' : 'cans'}` : ', no spare cans'}`, days(food) < 1.5 && `food, ${days(food).toFixed(1)} days`, days(water) < 1.5 && `water, ${days(water).toFixed(1)} days`, full > 0.9 && 'storage space'].filter(Boolean) as string[];
+    const cell = (ic: string, k: string, v: string, note: string, tone = '') => h('div', { class: `ov ${tone}` }, glyph(ic), h('div', null, h('span', null, k), h('b', null, v), h('small', null, note)));
+    clear(this.over, cell('heart', 'Comfort', comfort < 2 ? 'Bleak' : comfort < 6 ? 'Bearable' : comfort < 14 ? 'Homely' : 'Snug', `${seen.size} ${seen.size === 1 ? 'thing helps' : 'things help'}`), cell('wind', 'Air', scrub ? 'Scrubbed' : 'Stale', scrub ? 'Masks refill here' : 'No scrubber running'),
+      cell('wall', 'Shelter', `${shored} ${shored === 1 ? 'piece' : 'pieces'}`, shored ? `Breaches ${Math.round(Math.min(1.5, shored * 0.08) * 100)}% slower` : 'Walls and props slow a breach'), cell('box', 'Storage', `${Math.round(full * 100)}% full`, `${used} of ${size} cells`, full > 0.9 ? 'warn' : ''), cell('people', 'Crew', `${crew} of ${all} home`, view.run ? 'Threshold open' : 'Threshold sealed'),
+      cell(low.length ? 'warn' : 'check', 'Running low', low.length ? low[0]!.replace(/^./, c => c.toUpperCase()) : 'Nothing', low.slice(1).join('; ') || (low.length ? '' : `Food ${days(food).toFixed(1)} days, water ${days(water).toFixed(1)}`), low.length ? 'warn' : ''));
   }
 
   // --- floor plan
@@ -60,8 +78,9 @@ export class BasePanel implements Panel {
       const o = f.cable && b.outlets.find(q => q.id === f.cable!.outlet);
       if (o) s.append(part(`<path class="pl-cable${f.cable!.damaged ? ' bad' : f.volt < 0.7 ? ' weak' : ''}" d="M${f.x} ${f.z}Q${(f.x + o.x) / 2 + 0.3} ${(f.z + o.z) / 2 + 0.4} ${o.x} ${o.z}"/>`));
     }
-    for (const f of b.furniture) {
-      const g = part<SVGGElement>(this.furn(f)); s.append(g);
+    const order = (f: Furn) => { const k = defs(f.itemId)?.furniture?.structure; return k === 'floor' ? 0 : k ? 2 : 1; };
+    for (const f of [...b.furniture].sort((x, y) => order(x) - order(y))) {
+      const g = part<SVGGElement>(this.furn(f)); if (order(f)) s.append(g); else s.insertBefore(g, s.querySelector('.pl-fix'));
       g.addEventListener('pointerdown', ev => {
         const e = ev as PointerEvent, pt = this.pt(e), kind = (e.target as Element).closest('.pl-plug') ? 'plug' : 'move'; if (e.button !== 0) return;
         this.drag = { kind, f, el: g, ox: pt.x - f.x, oz: pt.z - f.z, x: f.x, z: f.z, rot: f.rot, moved: false };
@@ -75,24 +94,31 @@ export class BasePanel implements Panel {
       g.addEventListener('click', () => { if (this.plugging) this.plug(this.plugging, o.id); }); s.append(g);
     }
     this.s = s; clear(this.plan, s);
-    txt(this.help, this.plugging ? 'Click an outlet to run the cable to.' : `Drag furniture to move it, ${keyLabel(this.ctx.settings.keys['rotate'])} turns it. Drag from a plug to an outlet to run a cable.`);
+    txt(this.help, this.plugging ? 'Click an outlet to run the cable to.' : `Drag furniture to move it, ${keyLabel(this.ctx.settings.keys['rotate'])} turns it. Structure snaps to the grid. Drag from a plug to an outlet to run a cable.`);
   }
   private furn(f: Furn) {
     const def = defs(f.itemId), fu = def?.furniture, w = fu?.footprint.w ?? 0.8, d = fu?.footprint.d ?? 0.8, k = Math.min(w, d, 1) * 0.85;
+    if (fu?.structure) return this.structure(f, w, d, fu.structure);
     const st = f.condition <= 0 ? 'broken' : fu?.draw ? (f.powered ? 'live' : 'dead') : '';
     return `<g class="pl-f ${st}${f.uid === this.sel ? ' sel' : ''}" transform="${this.tf(f.x, f.z, f.rot)}"><rect x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx=".05"/><path class="pl-front" d="M${-w * 0.3} ${d / 2 - 0.05}H${w * 0.3}"/><g class="pl-g" transform="scale(${k / 24}) translate(-12 -12)">${glyphMarkup(def ? glyphFor(f.itemId, def) : 'unknown')}</g>`
       + `${wires(fu) ? `<g class="pl-plug" transform="translate(${w / 2 + 0.06} ${-d / 2 - 0.06})"><circle r=".18"/><path d="M-.06 -.08V0M.06 -.08V0M0 .02V.09"/></g>` : ''}<title>${esc(itemName(f.itemId))}</title></g>`;
+  }
+  private structure(f: Furn, w: number, d: number, kind: string) {
+    const D = Math.max(d, 0.14), k = f.itemId, r = (x: number, ww: number, c = 'pl-solid') => `<rect class="${c}" x="${x}" y="${-D / 2}" width="${ww}" height="${D}"/>`; let s = '';
+    if (kind === 'floor') { s = `<rect class="pl-tile" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}"/>`; const n = /wood/.test(k) ? 7 : 4; for (let i = 1; i < n; i++) s += `<path class="pl-seam" d="M${-w / 2} ${-d / 2 + (i * d) / n}h${w}${/wood/.test(k) ? '' : `M${-w / 2 + (i * w) / n} ${-d / 2}v${d}`}"/>`; }
+    else if (kind === 'door') s = `<rect class="pl-hit" x="${-w / 2}" y="${-D / 2}" width="${w}" height="${D}"/>` + r(-w / 2, (w - 0.95) / 2) + r(0.475, (w - 0.95) / 2) + '<path class="pl-swing" d="M-.475 0V.95A.95 .95 0 0 0 .475 0"/>';
+    else s = r(-w / 2, w, /window/.test(k) ? 'pl-solid glass' : /mesh/.test(k) ? 'pl-solid mesh' : /tarp/.test(k) ? 'pl-solid tarp' : 'pl-solid') + (kind === 'pillar' ? `<path class="pl-seam" d="M${-w / 2} ${-D / 2}l${w} ${D}M${w / 2} ${-D / 2}l${-w} ${D}"/>` : '');
+    return `<g class="pl-f pl-st ${kind}${f.uid === this.sel ? ' sel' : ''}" transform="${this.tf(f.x, f.z, f.rot)}">${s}<title>${esc(itemName(f.itemId))}</title></g>`;
   }
   private tf(x: number, z: number, rot: number) { return `translate(${x.toFixed(3)} ${z.toFixed(3)}) rotate(${deg(rot)})`; }
   private pt(e: PointerEvent) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.s!.getScreenCTM()!.inverse()); return { x: p.x, z: p.y }; }
   private place(g: Drag) { g.el.setAttribute('transform', this.tf(g.x, g.z, g.rot)); g.el.classList.toggle('bad', !this.fits(g)); }
   /** Local preview only; the host has the final say. */
   private fits(g: Drag) {
-    const v = this.view!, room = v.rooms.get('hub'), flat = (id: string) => (defs(id)?.furniture?.footprint.h ?? 1) < 0.4;
-    const ext = (id: string, rot: number) => { const p = defs(id)?.furniture?.footprint ?? { w: 0.8, d: 0.8 }, c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); return { w: (p.w * c + p.d * s) / 2, d: (p.w * s + p.d * c) / 2 }; };
-    const e = ext(g.f.itemId, g.rot);
-    if (room && (Math.abs(g.x) + e.w > room.w / 2 + 0.02 || Math.abs(g.z) + e.d > room.d / 2 + 0.02)) return false;
-    return flat(g.f.itemId) || !v.base!.furniture.some(o => { if (o.uid === g.f.uid || flat(o.itemId)) return false; const q = ext(o.itemId, o.rot); return Math.abs(o.x - g.x) < e.w + q.w - 0.02 && Math.abs(o.z - g.z) < e.d + q.d - 0.02; });
+    const v = this.view!, room = v.rooms.get('hub'), q = defs(g.f.itemId)?.furniture; if (!q || !room) return true;
+    const box = (o: { x: number; z: number; hw: number; hd: number; rot: number }) => { const c = Math.abs(Math.cos(o.rot)), s = Math.abs(Math.sin(o.rot)); return { x: o.x, z: o.z, w: o.hw * c + o.hd * s, d: o.hw * s + o.hd * c }; }, all = furnitureObbs({ x: g.x, z: g.z, rot: g.rot }, q).map(box);
+    if (all.some(e => Math.abs(e.x) + e.w > room.w / 2 + 0.02 || Math.abs(e.z) + e.d > room.d / 2 + 0.02)) return false;
+    return !furnitureSolid(q) || !v.base!.furniture.some(o => { const p = defs(o.itemId)?.furniture; if (!p || o.uid === g.f.uid || !furnitureSolid(p) || (q.structure && p.structure && !(p.structure === q.structure && o.x === g.x && o.z === g.z))) return false; return furnitureObbs(o, p).map(box).some(a => all.some(e => Math.abs(a.x - e.x) < a.w + e.w - 0.03 && Math.abs(a.z - e.z) < a.d + e.d - 0.03)); });
   }
   private move(e: PointerEvent) {
     const g = this.drag; if (!g || !this.s) return;
@@ -103,7 +129,7 @@ export class BasePanel implements Panel {
       g.line!.setAttribute('d', `M${g.f.x} ${g.f.z}L${p.x} ${p.z}`); g.line!.classList.toggle('bad', d > max);
       txt(this.help, max ? `${d.toFixed(1)} m run, ${Math.round(voltage(d) * 100)}% voltage. Your longest cable is ${max} m.` : 'You have no cables.'); return;
     }
-    const nx = Math.round((p.x - g.ox) * 10) / 10, nz = Math.round((p.z - g.oz) * 10) / 10;
+    const q = defs(g.f.itemId)?.furniture, sn = q ? snapPlacement(q, p.x - g.ox, p.z - g.oz, g.rot) : { x: p.x - g.ox, z: p.z - g.oz }, nx = sn.x, nz = sn.z;
     if (Math.hypot(nx - g.f.x, nz - g.f.z) > 0.12) g.moved = true;
     if (g.moved) { g.x = nx; g.z = nz; this.place(g); }
   }

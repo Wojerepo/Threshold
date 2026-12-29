@@ -28,7 +28,7 @@ function forearm(s: 1 | -1): THREE.BufferGeometry {
 }
 export class ViewModel {
   private scene = new THREE.Scene(); private rig = new THREE.Group(); private right = new THREE.Group(); private left = new THREE.Group(); private armR: THREE.Mesh; private fistR: THREE.Mesh; private armL: THREE.Mesh; private fistL: THREE.Mesh; private item: THREE.Object3D | null = null; private torch: THREE.Object3D; private card: THREE.Object3D | null = null; private carry: THREE.Object3D | null = null; private id = ''; private carryId = ''; private up = 0; private want = ''; private swing = 9; private kind: 'swing' | 'gun' | 'spray' = 'swing'; private lagX = 0; private lagY = 0; private py = NaN; private pp = 0; private cam = new THREE.PerspectiveCamera(56, 1, 0.01, 10); private leftK = 0;
-  constructor(private mats: Materials) {
+  constructor(private mats: Materials) { this.scene.matrixWorldAutoUpdate = true;
     this.armR = new THREE.Mesh(forearm(1), mats.solid); this.armL = new THREE.Mesh(forearm(-1), mats.solid); this.fistR = new THREE.Mesh(fist(1), mats.solid); this.fistL = new THREE.Mesh(fist(-1), mats.solid); this.torch = itemMesh('item.tool.flashlight', mats); this.right.add(this.armR, this.fistR); this.left.add(this.armL, this.fistL, this.torch); this.torch.rotation.x = this.fistL.rotation.x = -1.45; this.torch.position.set(0, 0.0, 0); this.rig.add(this.right, this.left); this.rig.matrixAutoUpdate = false; this.scene.add(this.rig); this.scene.traverse(o => { o.frustumCulled = false; });
   }
   trigger(k: 'swing' | 'gun' | 'spray') { this.swing = 0; this.kind = k; }
@@ -39,7 +39,7 @@ export class ViewModel {
     if (carrying !== this.carryId) { this.carry?.removeFromParent(); this.carryId = carrying; this.carry = carrying ? itemMesh(carrying, this.mats) : null; if (this.carry) { this.carry.traverse(o => { o.frustumCulled = false; }); this.rig.add(this.carry); } }
     if (Number.isNaN(this.py)) { this.py = v.pose.yaw; this.pp = v.pose.pitch; } let dy = v.pose.yaw - this.py; if (Math.abs(dy) > 1) dy = 0; const k = Math.min(1, s.dt * 9); this.lagX += (clamp(dy * 1.6, -0.09, 0.09) - this.lagX) * k; this.lagY += (clamp((v.pose.pitch - this.pp) * 1.6, -0.07, 0.07) - this.lagY) * k; this.py = v.pose.yaw; this.pp = v.pose.pitch;
     const both = !!this.id && self.light && this.id !== 'item.tool.flashlight' && itemModel(this.id).hold !== 'long'; this.leftK += ((both ? 1 : 0) - this.leftK) * Math.min(1, s.dt * 7);
-    const hide = s.cam > 0.75 || self.state !== 'alive' || self.hiding; gl.clearDepth(); if (hide || (!this.id && !this.carry && this.leftK < 0.02)) { // still render so the resolve happens
+    const hide = s.cam > 0.75 || self.state !== 'alive' || self.hiding; if (hide || (!this.id && !this.carry && this.leftK < 0.02)) { // still render so the resolve happens
       this.rig.visible = false; gl.render(this.scene, cam); return; } this.rig.visible = true;
     const bx = Math.cos(s.walk) * 0.012 * s.bob, by = -Math.abs(Math.sin(s.walk)) * 0.014 * s.bob, br = Math.sin(s.time * 1.3) * 0.003 * s.sway, low = (1 - this.up) * 0.35 + s.cam * 0.4, act = self.action ? 0.05 + 0.02 * Math.sin(s.time * 9) : 0;
     this.right.visible = !!this.id; if (this.id) {

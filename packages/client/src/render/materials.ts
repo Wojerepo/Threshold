@@ -83,7 +83,7 @@ void lit(vec3 P, vec3 N, vec3 V, vec3 F0, float rough, float wrap, out vec3 dif,
     // representative point on the emitter for the highlight
     vec3 q=uLP[i].xyz; float ext;
     if(k<.5){ float t=(q.y-P.y)/(abs(R.y)<1e-3?1e-3:R.y); vec3 h=t>0.?P+R*t:P+R*30.; q.xz+=clamp(h.xz-q.xz,-uLA[i].xy,uLA[i].xy); ext=.33; } else { vec3 cr=dot(L,R)*R-L; q+=cr*clamp(uLA[i].x/max(length(cr),1e-4),0.,1.); ext=uLA[i].x; }
-    vec3 l2=normalize(q-P); float ap=clamp(a+ext/(2.*d),0.,1.); float nm=a/ap; spc+=c*(k<.5?1.3:1.)*spec1(N,V,l2,F0,a,nm*nm);
+    vec3 l2=normalize(q-P); float ap=clamp(a+ext/(2.*d),0.,1.); float nm=a/ap; spc+=c*(k<.5?max(l2.y,0.)*1.45:.8)*spec1(N,V,l2,F0,a,nm*nm);
   }
   for(int i=0;i<uND;i++){
     vec3 L=uDP[i].xyz-P; float d2=dot(L,L); float w=win(d2,uDP[i].w); if(w<=0.) continue; L*=inversesqrt(d2+1e-4); vec3 c=uDC[i].rgb*(w*3./(.5+d2));
@@ -98,7 +98,7 @@ void lit(vec3 P, vec3 N, vec3 V, vec3 F0, float rough, float wrap, out vec3 dif,
 /** Diffuse light arriving from everything that is not a lamp: bounced light from the baked probe volume plus the sky/ambient floor. */
 vec3 ambient(vec3 P, vec3 N){ vec3 a=uAmb*(.72+.28*(N.y*.5+.5));
 #ifdef VOL
-  if(uVN.w>.5){ vec3 q=vec3((P.x+N.x*.24)/uRoom.x+.5,(P.y+N.y*.2)/uRoom.y,(P.z+N.z*.24)/uRoom.z+.5); q=(clamp(q,0.,1.)*(uVN.xyz-1.)+.5)/uVN.xyz; vec4 r=texture(uVR,q),g=texture(uVG,q),b=texture(uVB,q); vec3 e=vec3(r.x+dot(r.yzw,N),g.x+dot(g.yzw,N),b.x+dot(b.yzw,N)); return a*.75+max(e,vec3(r.x,g.x,b.x)*.12)*uPower; }
+  if(uVN.w>.5){ vec3 q=vec3((P.x+N.x*.24)/uRoom.x+.5,(P.y+N.y*.2)/uRoom.y,(P.z+N.z*.24)/uRoom.z+.5); q=(clamp(q,0.,1.)*(uVN.xyz-1.)+.5)/uVN.xyz; vec4 r=texture(uVR,q),g=texture(uVG,q),b=texture(uVB,q); vec3 e=vec3(r.x+dot(r.yzw,N),g.x+dot(g.yzw,N),b.x+dot(b.yzw,N)); return a*.75+max(e,vec3(r.x,g.x,b.x)*.12)*uPower*1.7; }
 #endif
   vec3 b2=texture(uBounce,P.xz/uGrid.xy+.5).rgb*uPower; float up=N.y*.5+.5; return a+b2*(N.y<-.5?.95:.78+.3*up); }
 #ifdef PROBE
@@ -234,8 +234,8 @@ void main(){
     float st=g1.r*.6+g2.g*.45+(g1.b-.5)*.12; float stain=smoothstep(.5,.85,st)+.45*smoothstep(.03,.0,abs(st-.63))*smoothstep(.3,.6,g2.r);
     float damp=0.; if(an<.5){ damp=smoothstep(.55,0.,vP.y-.35*g1.g)*(.35+uWear.x)*.9+smoothstep(1.3,0.,uRoom.y-vP.y)*smoothstep(.45,.75,g1.b)*smoothstep(.42,.65,g2.g)*(.4+uWear.x); }
     else if(G.y>.5) damp=smoothstep(.62-.28*uWear.x,.78-.2*uWear.x,g2.r*.7+g1.g*.35)*uWear.x;
-    float crease=G.y>.5?smoothstep(.55,0.,min(wd0.x,wd0.y)):0.; float gr=dirt*(stain*.5+crease*.5*(.5+g3.r)); alb*=mix(vec3(1.),vec3(.52,.45,.35),clamp(gr,0.,1.)); alb*=1.-.45*clamp(damp*dirt,0.,1.)*vec3(.7,.85,1.);
-    float wet=clamp(damp*dirt,0.,1.); rough=mix(rough,rough*(G.y>.5?.28:.72),wet); if(G.y>.5&&wet>.55){ float pud=smoothstep(.6,.85,wet); N=normalize(mix(N,G,pud)); rough=mix(rough,.05,pud); }
+    float crease=G.y>.5?smoothstep(.55,0.,min(wd0.x,wd0.y)):0.; float gr=dirt*(stain*.5+crease*.5*(.5+g3.r)); alb*=mix(vec3(1.),vec3(.52,.45,.35),clamp(gr,0.,1.)); damp*=.75; alb*=1.-.42*clamp(damp*dirt,0.,1.)*vec3(.7,.85,1.); float hard=smoothstep(.93,.8,rough); // pile and cloth go dark when wet, not shiny
+    float wet=clamp(damp*dirt,0.,1.); rough=mix(rough,rough*(G.y>.5?.45:.85),wet*hard); if(G.y>.5&&wet>.6&&hard>.5&&uWear.x>.5){ float pud=smoothstep(.6,.85,wet); N=normalize(mix(N,G,pud)); rough=mix(rough,.05,pud); }
     // worn edges: chamfer strips interpolate to short normals
     edge=smoothstep(.012,.05,1.-nlen); if(edge>0.){ float w=edge*smoothstep(.35,.7,g3.r*.7+g1.b*.4); alb=mix(alb,metal>.3?vec3(.36,.34,.32):alb*1.5+.03,w*.65); rough=mix(rough,metal>.3?.38:rough,w); }
     if(G.y>.75&&vP.y>.2){ float du=(.25+.5*g3.g)*abs(uWear.y); alb=mix(alb,vec3(.30,.275,.235),du*.55); rough=mix(rough,.95,du); metal*=1.-du; }
@@ -296,10 +296,11 @@ ${COMMON}
 void main(){ // iPos xyz + type; iMisc: width, height, rotation, seed
   vec3 c=iPos.xyz; vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
   float ty=iPos.w; if(ty>1.5&&ty<2.5||ty>4.5&&ty<5.5){ rt=normalize(vec3(rt.x,0.,rt.z)); up=vec3(0.,1.,0.); }
-  if(ty>3.5&&ty<4.5||ty>6.5){ rt=vec3(1.,0.,0.); up=vec3(0.,0.,-1.); }
+  if(ty>3.5&&ty<4.5||ty>6.5&&ty<7.5){ rt=vec3(1.,0.,0.); up=vec3(0.,0.,-1.); }
   float ca=cos(iMisc.z),sa=sin(iMisc.z); vec2 q=vec2(ca*position.x-sa*position.y,sa*position.x+ca*position.y);
   if(ty<.5) { vec3 t=normalize(cameraPosition-c); c+=t*min(.12,iMisc.x*.2); }
-  vP=c+rt*q.x*iMisc.x+up*q.y*iMisc.y; vQ=position.xy*2.; vC=iCol; vM=vec4(ty,iMisc.w,0.,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+  vec3 mote=vec3(1.); if(ty>7.5){ mote=uAmb*.5; for(int i=0;i<uNS;i++){ vec3 L=c-uSP[i].xyz; float d2=dot(L,L); float a=acos(clamp(dot(normalize(L),uSD[i].xyz),-1.,1.))/uSD[i].w; mote+=uSC[i].rgb*smoothstep(1.,.3,a)*9./(2.+d2); } for(int i=0;i<min(uNL,4);i++){ vec3 L=uLP[i].xyz-c; float d2=dot(L,L); mote+=uLC[i].rgb*(uLA[i].z<.5?max(L.y,0.)*inversesqrt(d2):1.)*.7/(1.+d2); } }
+  vP=c+rt*q.x*iMisc.x+up*q.y*iMisc.y; vQ=position.xy*2.; vC=iCol; vC.rgb*=mote; vM=vec4(ty,iMisc.w,0.,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
 const SPR_F = /* glsl */`
 in vec2 vQ; in vec4 vC; flat in vec4 vM; in vec3 vP; out vec4 oC;
@@ -312,6 +313,7 @@ void main(){ float r=length(vQ); int t=int(vM.x+.5); float s=vM.y; vec4 c=vec4(0
   else if(t==4){ float a=smoothstep(.1,.0,abs(r-.84))+.18*smoothstep(1.,.2,r)+.25*step(.5,vn(vQ*7.+s))*smoothstep(1.,.7,r); a*=step(r,1.); c=vec4(vC.rgb*a*vC.a,0.); }
   else if(t==5){ float a=exp(-vQ.x*vQ.x*9.)*smoothstep(1.,-.6,vQ.y)*(.75+.25*sin(vP.y*9.-uTime*2.5)); c=vec4(vC.rgb*a*vC.a*(.3+.7*nf),0.)*mix(.5,1.,fo); }
   else if(t==6){ float n=vn(vQ*3.+s); float a=smoothstep(1.,.6,r+n*.25)*vC.a; c=vec4(vC.rgb*a,a); }
+  else if(t==8){ float a=smoothstep(1.,.2,r); c=vec4(vC.rgb*a*vC.a*nf,0.); }
   else if(t==7){ float a=smoothstep(1.,.05,r); c=vec4(0.,0.,0.,a*a*vC.a); }
   oC=c; }`;
 
@@ -375,6 +377,7 @@ export interface CharUniforms { uBones: { value: Float32Array }; uGl: { value: T
 export class Materials {
   all = new Set<THREE.ShaderMaterial>(); private uberF = UBER_F; private defs: Record<string, number> = { QUAL: 1 };
   solid: THREE.ShaderMaterial; cut: THREE.ShaderMaterial; sprite: THREE.ShaderMaterial; water: THREE.ShaderMaterial; sky: THREE.ShaderMaterial;
+  depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main(){ vec3 transformed=position; vec3 objectNormal=vec3(0.,1.,0.);\n#ifdef USE_SKINNING\n#include <skinbase_vertex>\n#include <skinning_vertex>\n#endif\nvec4 p=vec4(transformed,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*viewMatrix*modelMatrix*p; }', fragmentShader: 'precision mediump float; out vec4 o; void main(){ o=vec4(1.); }' });
   mask: THREE.ShaderMaterial; clearDepth: THREE.ShaderMaterial; ghost: THREE.ShaderMaterial;
   constructor() {
     this.solid = this.reg(mk(UBER_V, this.uberF));

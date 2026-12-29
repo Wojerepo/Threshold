@@ -15,7 +15,7 @@ def out(name, col, a, metres, where, aspect=1., rough=None, tags=()):
     c = np.ones((n, n, 3), np.float32) * (hexc(col) if isinstance(col, str) else col); edge0 = np.minimum(np.minimum(xx, 1 - xx), np.minimum(yy, 1 - yy)); a = a * sm(0, .015, edge0)
     h = int(round(n * aspect)); im = Image.fromarray((np.clip(np.dstack([c, a]), 0, 1) * 255).astype(np.uint8), 'RGBA')
     if h != n: im = im.resize((n, h), Image.LANCZOS)
-    im.save(f'{OUT}/{name}.webp', 'WEBP', quality=80, method=5); J[name] = {'col': f'materials/decals/{name}.webp', 'metres': metres, 'w': metres, 'h': round(metres * aspect, 3), 'where': where, 'tags': list(tags) or [where]}
+    im.save(f'{OUT}/{name}.webp', 'WEBP', quality=80, method=5); J[name] = {'col': f'decals/{name}.webp', 'metres': metres, 'w': metres, 'h': round(metres * aspect, 3), 'where': where, 'tags': list(tags) or [where]}
 def bloom(seed, sx=.36, sy=.36, cy=.5):
     d = np.hypot((xx - .5 + (nz(seed, 2.6, 1, 10) - .5) * .25) / sx, (yy - cy + (nz(seed + 1, 2.6, 1, 10) - .5) * .25) / sy) + (nz(seed + 2, 2., 6, 60) - .5) * .1
     return (1 - sm(.8, 1.04, d)) * (.35 + .65 * sm(.1, .95, d)), np.exp(-((d - .95) / .04) ** 2) + .4 * np.exp(-((d - .7) / .03) ** 2)
@@ -26,8 +26,9 @@ c = nz(51, 1.5, 3, 160); fall = np.exp(-((np.hypot(xx - .5, yy - .6)) / .3) ** 2
 def crack(seed, k):
     im = Image.new('L', (n * 2, n * 2), 0); d = ImageDraw.Draw(im); g = np.random.default_rng(seed)
     def go(x, y, a, L, w, dep):
+        a0 = a
         for _ in range(int(L)):
-            a += g.normal(0, .28); nx, ny = x + math.cos(a) * 14, y + math.sin(a) * 14; d.line([(x, y), (nx, ny)], fill=255, width=max(1, int(w))); x, y = nx, ny; w = max(1, w * .985)
+            a = a * .96 + a0 * .04 + g.normal(0, .17); nx, ny = x + math.cos(a) * 14, y + math.sin(a) * 14; d.line([(x, y), (nx, ny)], fill=255, width=max(1, int(w))); x, y = nx, ny; w = max(1, w * .985)
             if dep < 3 and g.random() < .07: go(x, y, a + g.choice([-1, 1]) * g.uniform(.5, 1.1), L * .5, w * .6, dep + 1)
     import math
     for q in range(k): go(n * g.uniform(.7, 1.3), n * .12, 1.5 + g.normal(0, .2), 110, 7, 0)
@@ -50,7 +51,7 @@ def text_decal(name, W, H, draw, metres, where, wear=.5, seed=1, bg=None, tags=(
     im = Image.new('RGBA', (W * 2, H * 2), bg or (0, 0, 0, 0)); draw(ImageDraw.Draw(im), W * 2, H * 2); a = np.asarray(im.resize((W, H), Image.LANCZOS), np.float32) / 255; N2 = max(W, H)
     w = noise(N2, seed, 1.1, 4, 200)[:H, :W]; g = noise(N2, seed + 1, 1.8, 1, 30)[:H, :W]; al = a[..., 3] * (1 - wear * sm(.55, .72, w)); c = a[..., :3]
     if bg: c = c * (.72 + .4 * g)[..., None] * np.array([1, .95, .84]); fr = np.minimum.reduce([np.tile(np.arange(W), (H, 1)), np.tile(np.arange(W)[::-1], (H, 1)), np.tile(np.arange(H)[:, None], (1, W)), np.tile(np.arange(H)[::-1, None], (1, W))]); c = c * (.7 + .3 * sm(0, 14, fr + g * 14))[..., None]; al = al * sm(1, 4, fr + (w - .5) * 12)
-    Image.fromarray((np.clip(np.dstack([c, al]), 0, 1) * 255).astype(np.uint8), 'RGBA').save(f'{OUT}/{name}.webp', 'WEBP', quality=82, method=5); J[name] = {'col': f'materials/decals/{name}.webp', 'metres': metres, 'w': metres, 'h': round(metres * H / W, 3), 'where': where, 'tags': list(tags) or [where]}
+    Image.fromarray((np.clip(np.dstack([c, al]), 0, 1) * 255).astype(np.uint8), 'RGBA').save(f'{OUT}/{name}.webp', 'WEBP', quality=82, method=5); J[name] = {'col': f'decals/{name}.webp', 'metres': metres, 'w': metres, 'h': round(metres * H / W, 3), 'where': where, 'tags': list(tags) or [where]}
 def arrow(d, W, H): d.line([(W * .1, H * .55), (W * .8, H * .48)], fill=(150, 40, 28, 235), width=34); d.line([(W * .6, H * .2), (W * .84, H * .48), (W * .62, H * .8)], fill=(150, 40, 28, 235), width=34, joint='curve'); [d.line([(x, H * .52), (x + 3, H * .52 + l)], fill=(150, 40, 28, 190), width=8) for x, l in ((W * .3, 120), (W * .52, 70), (W * .7, 160))]
 text_decal('arrow_paint', 512, 256, arrow, .9, 'wall', .7, 3)
 def graf(d, W, H): f = font(150); d.text((30, 20), 'IT HUMS', font=f, fill=(24, 22, 22, 235)); d.text((60, 210), 'BACK', font=f, fill=(24, 22, 22, 225)); d.line([(50, 200), (W - 60, 180)], fill=(24, 22, 22, 220), width=14); d.line([(420, 380), (W - 70, 250)], fill=(24, 22, 22, 220), width=14)

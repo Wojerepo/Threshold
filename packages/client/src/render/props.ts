@@ -2,6 +2,7 @@
 import { PROPS, propDef, Rng, type PropKind } from '@threshold/shared';
 import type { Geo } from './geo.ts';
 import { D, S, T } from './textures.ts';
+import { SHELTER } from './shelter.ts';
 
 export interface PropCtx {
   r: Rng;
@@ -15,7 +16,7 @@ export interface PropCtx {
 /** Things that belong on a wall/ceiling but were placed at y=0. */
 const HANG: Partial<Record<PropKind, number>> = {
   whiteboard: 0.9, corkboard: 1.1, exit_sign: 2.32, painting: 1.3, vent: 0.25, electrical_panel: 0.8, extinguisher: 0.7, valve: 0.8, porthole: 1.1,
-  neon_sign: 1.9, medkit_wall: 1.25, meg_banner: 1.3, graffiti: 0.9, anomaly_clock: 1.6,
+  neon_sign: 1.9, map_board: 0.9, wall_lamp: 1.7, string_lights: 2.15, medkit_wall: 1.25, meg_banner: 1.3, graffiti: 0.9, anomaly_clock: 1.6,
 };
 export const propY = (kind: string, y: number) => (y > 0.001 ? y : (HANG as Record<string, number>)[kind] ?? y);
 
@@ -42,6 +43,7 @@ const drawers = (g: Geo, x: number, y: number, z: number, w: number, h: number, 
 };
 
 const M: Record<PropKind, F> = {
+  ...SHELTER,
   // ---------------------------------------------------------------- office
   desk(g, c) {
     wood(g, 0xa88457).box(0, 0.71, 0, 1.5, 0.035, 0.75); metal(g, 0x8d8a7c); g.box(-0.52, 0.06, 0.02, 0.4, 0.65, 0.66); g.box(0.71, 0, 0, 0.03, 0.71, 0.66); g.box(0.1, 0.3, -0.33, 1.25, 0.4, 0.02);

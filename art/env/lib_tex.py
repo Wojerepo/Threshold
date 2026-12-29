@@ -13,7 +13,7 @@ def mix(a, b, m):
     if m.ndim == 2 and max(a.ndim, b.ndim) == 3 or (m.ndim == 2 and (a.ndim == 1 or b.ndim == 1) and (a.shape == (3,) or b.shape == (3,))): m = m[..., None]
     return a * (1 - m) + b * m
 def blur(x, s):
-    if s <= 0: return x
+    if np.isscalar(s) and s <= 0: return x
     sig = (s, s) if np.isscalar(s) else s
     if x.ndim == 3: return np.dstack([nd.gaussian_filter(x[..., i], sig, mode='wrap') for i in range(x.shape[2])])
     return nd.gaussian_filter(x, sig, mode='wrap')

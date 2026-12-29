@@ -126,6 +126,11 @@ const G: Record<string, string> = {
   purifier: '<path d="M7 3h10v18H7zM7 8h10M7 16h10M10 5.500h4M12 10c1.300 1.800 1.300 3.500 0 3.500s-1.300-1.700 0-3.500z"/>',
   unknown: '<path d="M8.500 9c0-5 7-5 7 0 0 3-3.500 3-3.500 6M12 18.500h.1" stroke-width="2"/><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/>',
   // interface
+  mask: '<path d="M12 4c5 0 7 3 7 7 0 3-1 5-3 6l-2 2h-4l-2-2c-2-1-3-3-3-6 0-4 2-7 7-7z"/><circle cx="9" cy="10" r="1.7"/><circle cx="15" cy="10" r="1.7"/><circle cx="12" cy="15.500" r="2"/>',
+  wind: '<path d="M3 8h10c4 0 4-5 1-5M3 12h15c4 0 4 6 0 5M3 16h8c4 0 3 5 0 5"/>',
+  hammer: '<path d="M4 20l9-10M9 5l4-2 6 6-3 3zM11 8l4 4"/>',
+  wall: '<path d="M3 5h18v14H3zM3 9.700h18M3 14.300h18M9 5v4.700M15 9.700v4.600M9 14.300V19"/>',
+  people: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-9 12-9 12 0M16 5.500c3 0 3 5 0 5M18 13c2 1 3 4 3 7"/>',
   heart: '<path d="M12 20S4 15 4 9.500C4 5 10 4 12 8c2-4 8-3 8 1.500C20 15 12 20 12 20z"/>',
   fork: '<path d="M7 3v6c0 2 4 2 4 0V3M9 3v18M17 21V3c-3 1-4 5-3.500 9H17"/>',
   run: '<circle cx="14.5" cy="4.5" r="1.8"/><path d="M6 9l5-2 3 3 4 1M11 7l-1.500 6 4 3v5M9.500 13L8 17l-4 1"/>',
@@ -154,6 +159,7 @@ export const glyphMarkup = (name: string) => G[name] ?? G['unknown']!;
 
 /** First match on the item id wins; category glyph as the fallback. */
 const RULES: [RegExp, string][] = [
+  [/gear\.(harness|tool_belt|kneepads)/, 'rig'], [/gear\.scarf/, 'cloth'], [/gear\.lanyard/, 'page'], [/gear\.dosimeter/, 'scanner'], [/gear\.(glow|chest_lamp)/, 'flashlight'],
   [/desk\.office/, 'desk'], [/chair\.office/, 'officechair'], [/cabinet/, 'cabinet'], [/cooler/, 'cooler'], [/vending/, 'vending'], [/plant\./, 'plant'],
   [/shelf/, 'shelf'], [/locker/, 'locker'], [/furniture\.generator/, 'generator'], [/workbench/, 'workbench'], [/\.table\./, 'table'], [/bed\./, 'bed'], [/mattress/, 'mattress'],
   [/couch|sofa/, 'couch'], [/armchair/, 'armchair'], [/chair/, 'chair'], [/lamp\.desk/, 'desklamp'], [/furniture\.lamp/, 'floorlamp'], [/furniture\.rug/, 'rug'], [/\.tv\b/, 'tv'], [/fridge/, 'fridge'],

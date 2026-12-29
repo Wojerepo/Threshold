@@ -304,15 +304,16 @@ simple('void_wall', 2.5, 'wall.void', 'ph:plastered_wall_05', 0, True, target='#
 # ------------------------------------------------------------------ prop surfaces
 def crumple(m):
     p = M('acg:Paper003'); a, b = nslope(m.nrm); c, d = nslope(p.nrm); m.nrm = slope2n(a * .6 + c * 1.6, b * .6 + d * 1.6); m.col = np.clip(m.col * (lum(p.col) / lum(p.col).mean())[..., None] ** 1.6, 0, 1); m.rough = np.clip(m.rough - .2, .3, 1); damp_over(191, .2, .5)(m)
-simple('tarp', 1.2, 'prop.tarp', 'acg:Fabric063', 0, False, target='#4b5446', sat=.6, con=1.1, extra=crumple)
+simple('tarp_green', 1.2, 'prop.tarp', 'acg:Fabric063', 0, False, target='#4b5446', sat=.6, con=1.1, extra=crumple)
 simple('canvas_green', .6, 'prop.fabric', 'acg:Fabric063', 0, False, target='#5a5a43', sat=.8, con=1.1, extra=damp_over(193, .15, .4))
-simple('pipe_rust', 1.0, 'prop.metal', 'acg:Rust006', 1, False, target='#5c3a28', sat=.75, con=1.15)
+simple('rust', 1.0, 'prop.metal', 'acg:Rust006', 1, False, target='#5c3a28', sat=.75, con=1.15)
 simple('brass', .6, 'prop.metal', 'acg:Metal008', 0, False, target='#8f7440', sat=.8, con=1.1, r=(1., .06), extra=lambda m: (setattr(m, 'metal', np.ones_like(m.metal)), m.dirt(sm(.45, .85, noise(m.n, 197, 1.5, 3, 90)), '#3b2f16', .8, .5)))
 simple('steel_worn', .8, 'prop.metal', 'acg:Metal046B', 1, False, target='#7b7974', sat=.7, con=1.2)
 simple('rubber', .5, 'prop.rubber', 'acg:Rubber004', 0, False, target='#232322', con=1.1, extra=lambda m: m.dirt(np.zeros((m.n, m.n)), k=0))
 simple('leather_worn', .6, 'prop.leather', 'acg:Leather014', 1, False, target='#46301f', sat=.75, con=1.25)
-simple('upholstery', .5, 'prop.fabric', 'acg:Fabric045', 0, False, target='#77694c', sat=.8, con=1.1, extra=damp_over(199, .15, .4), repaint=True, keep=.3)
+simple('fabric', .5, 'prop.fabric', 'acg:Fabric045', 0, False, target='#77694c', sat=.8, con=1.1, extra=damp_over(199, .15, .4), repaint=True, keep=.3)
 simple('cardboard', .8, 'prop.cardboard', 'acg:Cardboard004', 0, False, target='#8a6b45', sat=.8, con=1.2, repaint=True, keep=0., extra=damp_over(201, .2, .6))
+simple('wood_furn', 1.4, 'prop.wood', 'acg:Wood066', 0, False, target='#5a4030', sat=.75, con=1.15, crease=0)
 simple('plastic_aged', .5, 'prop.plastic', 'acg:Plastic018B', 1, True, target='#b7ad91', sat=1., con=1.2)
 
 def write(name):
@@ -324,7 +325,7 @@ def manifest():
         if all(os.path.exists(f'{OUT}/{k}_{x}.webp') for x in ('col', 'nrm', 'orm')):
             j[k] = {'metres': metres, 'col': f'{k}_col.webp', 'nrm': f'{k}_nrm.webp', 'orm': f'{k}_orm.webp', **({'tint': True} if tint else {}), 'use': role.split(), 'wear': wear, 'avg': '#%02x%02x%02x' % tuple(int(v) for v in np.asarray(Image.open(f'{OUT}/{k}_col.webp').resize((8, 8), Image.BOX)).reshape(-1, 3).mean(0))}
     open(p + '.tmp', 'w').write(json.dumps(j, indent=1)); os.replace(p + '.tmp', p)
-KEEP = 'wallpaper wallpaper_stained wallpaper_peeling hotel_damask carpet carpet_damp carpet_office hotel_carpet droptile droptile_stained droptile_missing plaster_ceiling concrete_wall concrete_wall_stained concrete_floor concrete_floor_stained plaster_painted office_partition metal_painted metal_corrugated_rust diamond_plate metal_grate brick pool_tile pool_tile_dirty rock_wall rock_floor snow asphalt siding wood_panel parquet plywood tarp upholstery leather_worn cardboard rubber steel_worn plastic_aged'.split()
+KEEP = 'wallpaper wallpaper_stained wallpaper_peeling hotel_damask carpet carpet_damp carpet_office hotel_carpet droptile droptile_stained droptile_missing plaster_ceiling concrete_wall concrete_wall_stained concrete_floor concrete_floor_stained plaster_painted office_partition metal_painted metal_corrugated_rust diamond_plate metal_grate brick pool_tile pool_tile_dirty rock_wall rock_floor snow asphalt siding wood_panel parquet plywood tarp_green fabric rust wood_furn leather_worn cardboard rubber steel_worn plastic_aged'.split()
 R = {k: v for k, v in R.items() if k in KEEP}
 if __name__ == '__main__':
     names = sys.argv[1:] or list(R); srcs = {}; sp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'material_sources.json')

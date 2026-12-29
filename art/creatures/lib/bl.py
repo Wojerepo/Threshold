@@ -58,7 +58,7 @@ def decimate(m, tris, weight=None, sym=False):
         for k in range(1, 21):
             i = np.where(q == k)[0]
             if len(i): g.add(i.tolist(), k/20, 'REPLACE')
-        x.vertex_group = 'k'; x.vertex_group_factor = 1.0
+        x.vertex_group = 'k'; x.vertex_group_factor = .3
     a = from_obj(o); drop(o); return a
 def remesh(m, h): return mod(m, ('REMESH', dict(mode='VOXEL', voxel_size=h, adaptivity=0.0)))
 def unwrap(m, smart=None, margin=0.004, density=None, angle=66):

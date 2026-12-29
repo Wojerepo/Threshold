@@ -3,7 +3,9 @@ import type { GameEvent, RunSummary, Settings } from '@threshold/shared';
 import type { GameView, IUI, Pick, UIDeps } from '../contracts.ts';
 import { btn, clear, h, show, txt } from './dom.ts';
 import { ArchivePanel } from './archive.ts';
+import { onItemArt, probeItemArt } from './art.ts';
 import { BasePanel } from './base.ts';
+import { BuildPanel } from './build.ts';
 import { Hud } from './hud.ts';
 import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
@@ -11,22 +13,22 @@ import { SettingsPanel } from './settings.ts';
 import { CraftPanel, SelectorPanel, TerminalPanel, type Panel } from './stations.ts';
 import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
 
-type Tab = 'inventory' | 'craft' | 'base' | 'archive';
+type Tab = 'inventory' | 'craft' | 'build' | 'base' | 'archive';
 type Screen = Tab | 'selector' | 'terminal' | 'desk' | 'bench' | 'stove';
 const TITLES: Partial<Record<Screen, string>> = { selector: 'Threshold selector', terminal: 'Requisition terminal', desk: 'Archive', bench: 'Workbench', stove: 'Stove' };
 
 export function createUI(deps: UIDeps): IUI {
   let settings = deps.settings, view: GameView | null = null, mode: 'boot' | 'menu' | 'game' = 'boot', info: { roomCode: string | null; address?: string } = { roomCode: null };
-  let tab: Tab | null = null, suppressed: string | null = null, peek = false, screen: Screen | null = null, paused: false | 'main' | 'settings' = false, summary: RunSummary | null = null, deathText: string | null = null, deadAt = 0, dead = false;
+  let tab: Tab | null = null, suppressed: string | null = null, peek = false, screen: Screen | null = null, paused: false | 'main' | 'settings' = false, summary: RunSummary | null = null, deathText: string | null = null, deadAt = 0, dead = false, placing: string | null = null;
   const root = h('div', { class: 'ui', style: 'pointer-events:none' }); // inline: only panels may catch the mouse, whatever the host page says
   const ctx: Ctx = {
-    deps, get settings() { return settings; }, send: c => deps.send(c), toast: (t, tone) => hud.toast(t, tone), view: () => view, close: () => closePanels(),
+    deps, get settings() { return settings; }, send: c => deps.send(c), toast: (t, tone) => hud.toast(t, tone), view: () => view, close: () => closePanels(), build: id => { closePanels(); placing = id; deps.startBuild(id); },
     save: patch => { settings = { ...settings, ...patch }; apply(settings); deps.saveSettings(settings); },
   };
   const hud = new Hud(ctx, () => { if (!isOpen()) deps.resume(); });
-  const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
+  const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), build = new BuildPanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
   hand.station = 'hand';
-  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench };
+  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench };
 
   // --- layers
   const tabs = h('div', { class: 'shell-tabs', role: 'tablist' }), title = h('h2'), body = h('div', { class: 'shell-body' });
@@ -56,7 +58,7 @@ export function createUI(deps: UIDeps): IUI {
       if (s === 'selector' || s === 'terminal' || s === 'bench' || s === 'stove') return s;
       return s === 'archive' ? 'desk' : 'inventory';
     }
-    if (tab === 'base' && !inHub(v)) tab = null;
+    if ((tab === 'base' || tab === 'build') && !inHub(v)) tab = null;
     return peek ? 'inventory' : tab;
   }
   function sync() {
@@ -65,7 +67,7 @@ export function createUI(deps: UIDeps): IUI {
     if (next !== screen) {
       const prev = screen; if (prev) panelOf[prev].hide?.();
       screen = next; show(shell, !!next); win.dataset['screen'] = next ?? '';
-      if (next) { if (next === 'bench' || next === 'stove') bench.station = next; if (next === 'archive' || next === 'desk') arch.readOnly = next === 'archive'; clear(body, panelOf[next].el); drawTabs(); hud.closeChat(true); freeMouse(); }
+      if (next) { stopPlacing(); if (next === 'bench' || next === 'stove') bench.station = next; if (next === 'archive' || next === 'desk') arch.readOnly = next === 'archive'; clear(body, panelOf[next].el); drawTabs(); hud.closeChat(true); freeMouse(); }
       else { body.replaceChildren(); if (!isOpen()) deps.resume(); }
     }
     if (!screen || (pressed && !inv.dragging && !base.dragging && screen !== 'selector')) return; // never rebuild a button between press and release
@@ -76,11 +78,15 @@ export function createUI(deps: UIDeps): IUI {
   let pressed = false;
   shell.addEventListener('pointerdown', () => { pressed = true; });
   for (const e of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(e, () => setTimeout(() => { pressed = false; }, 0));
+  /** The host page owns placement and can end it on its own keys, so watch for the same ones. */
+  function stopPlacing() { if (placing) { placing = null; deps.startBuild(null); } }
+  window.addEventListener('keydown', e => { const k = settings.keys; if (placing && !isOpen() && (e.code === 'Escape' || e.code === k['alt'] || e.code === k['camera'])) placing = null; }, true);
+  window.addEventListener('mousedown', e => { if (placing && e.button === 2 && !isOpen()) placing = null; }, true);
   let tabSig = '';
   function drawTabs() {
     const t = TITLES[screen!], hub = !!view && inHub(view), sig = `${screen}|${hub}`; if (sig === tabSig) return; tabSig = sig;
     txt(title, t ?? ''); show(title, !!t); show(tabs, !t); if (t) return;
-    const list: [Tab, string][] = [['inventory', 'Inventory'], ['craft', 'Craft by hand'], ...(hub ? [['base', 'Base'] as [Tab, string]] : []), ['archive', 'Archive']];
+    const list: [Tab, string][] = [['inventory', 'Gear'], ['craft', 'Craft by hand'], ...(hub ? [['build', 'Build'], ['base', 'Base']] as [Tab, string][] : []), ['archive', 'Archive']];
     clear(tabs, list.map(([id, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === screen), class: id === screen ? 'on' : '', onclick: () => { leaveStation(); tab = id; sync(); } }, l)));
   }
   /** Tell the host we are done with a station or container, and ignore it until the host agrees. */
@@ -113,10 +119,10 @@ export function createUI(deps: UIDeps): IUI {
   }
   function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
   function loading(t: string | null) { show(load, t !== null); if (t !== null) txt(load.lastElementChild!, t); }
-  function resetGame() { closeAll(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
+  function resetGame() { closeAll(); stopPlacing(); inv.dispose(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
   function closeAll() { tab = null; suppressed = null; peek = false; if (screen) panelOf[screen].hide?.(); screen = null; tabSig = ''; show(shell, false); body.replaceChildren(); }
 
-  apply(settings);
+  apply(settings); probeItemArt(); onItemArt(() => inv.redraw());
   return {
     applySettings: apply,
     showMenu(error) { mode = 'menu'; resetGame(); show(hud.el, false); loading(null); menu.show(error); },
@@ -126,7 +132,8 @@ export function createUI(deps: UIDeps): IUI {
       view = v;
       if ((v.self.state === 'dead') !== dead) { dead = v.self.state === 'dead'; if (dead) { deadAt = performance.now(); closeAll(); hud.closeChat(true); } else deathText = null; drawModal(); if (!isOpen()) deps.resume(); }
       sync(); if (screen) drawTabs();
-      hud.update(v, pick, !!screen || !!paused || !!summary || dead);
+      if (placing && (!inHub(v) || dead || v.self.state !== 'alive' || v.self.carrying)) stopPlacing();
+      hud.placing(v, placing); hud.update(v, placing ? null : pick, !!screen || !!paused || !!summary || dead);
     },
     onEvent(ev: GameEvent, v) {
       if (mode !== 'game') return;
@@ -150,7 +157,8 @@ export function createUI(deps: UIDeps): IUI {
       view = v;
       if (pauseSet.rebinding) return true;
       if (name === 'escape') {
-        if (hud.chatOpen) hud.closeChat(); else if (inv.dragging) inv.cancelDrag(); else if (inv.menuOpen) inv.closeMenu();
+        if (placing && !isOpen()) { stopPlacing(); return true; }
+        if (hud.chatOpen) hud.closeChat(); else if (inv.dragging) inv.cancelDrag(); else if (inv.menuOpen) inv.closeMenu(); else if (inv.inspecting) inv.closeInspect();
         else if (paused === 'settings') { paused = 'main'; drawModal(); } else if (paused) unpause(); else if (summary && !dead) { summary = null; drawModal(); if (!isOpen()) deps.resume(); }
         else if (screen) closePanels(); else { paused = 'main'; drawModal(); }
         return true;
@@ -163,6 +171,7 @@ export function createUI(deps: UIDeps): IUI {
         sync(); return true;
       }
       if (name === 'archive') { if (screen === 'archive' || screen === 'desk') closePanels(); else { leaveStation(); tab = 'archive'; sync(); } return true; }
+      if (name === 'build') { if (screen === 'build') closePanels(); else if (inHub(v)) { leaveStation(); tab = 'build'; sync(); } else if (!screen) hud.toast('You can only build in the base', 'info'); return true; }
       if (name === 'chat') { if (!screen) hud.openChat(); return true; }
       if (!screen) return false;
       if ((name === 'rotate' || name === 'reload') && (inv.rotate() || base.rotate())) return true;

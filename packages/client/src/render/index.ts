@@ -15,6 +15,9 @@ import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, pos
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
 import { Post } from './post.ts';
+import { Shadows } from './shadows.ts';
+import { PbrLibrary } from './pbr.ts';
+import { loadManifests, manifests, onArt } from './art.ts';
 import { poolDrop, surfaceY } from './pool.ts';
 import { pick as pickRay } from './pick.ts';
 
@@ -46,15 +49,16 @@ class Sprites {
 const n1 = (t: number) => { const h = (k: number) => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(t), f = t - i; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
 class Renderer implements IRenderer {
-  private gl: THREE.WebGLRenderer; private mats: Materials; private post: Post; private set: Settings = defaultSettings(); private builds = new Map<string, RoomBuild>(); private vm: ViewModel;
+  private gl: THREE.WebGLRenderer; private mats: Materials; private post: Post; private set: Settings = defaultSettings(); private builds = new Map<string, RoomBuild>(); private vm: ViewModel; private lib: PbrLibrary; private shadows: Shadows; private artRev = 0; private stale = new Set<string>(); private qual = 1; private torchM: THREE.Matrix4[] = [];
   private mask: THREE.Mesh; private maskScene = new THREE.Scene(); private clearScene = new THREE.Scene(); private fillGeo = new THREE.PlaneGeometry(DOOR_W, DOOR_H); private fillStatic: THREE.ShaderMaterial; private fillDark: THREE.ShaderMaterial; private shimmer: THREE.ShaderMaterial; private sealed: THREE.ShaderMaterial;
   private skyMesh: THREE.Mesh; private fillPool: THREE.Mesh[] = []; private sprites: Sprites[] = []; private cams: THREE.PerspectiveCamera[] = []; private people = new Map<string, Figure>(); private ents = new Map<string, Figure>(); private grounds = new Map<string, { o: THREE.Object3D; key: string }>();
-  private samples = 4; private maxL = 8; private depth = 2; private tick = 0; private time = 0; private walk = 0; private bobK = 0; private dip = 0; private downK = 0; private camK = 0; private fovNow = 75; private transit = 0; private hurt = 0; private stutter = 0; private power = 1; private hubPower = 1; private flashes: Flash[] = []; private frame = 0;
+  private samples = 4; private maxL = 8; private depth = 2; private tick = 0; private time = 0; private walk = 0; private bobK = 0; private dip = 0; private downK = 0; private camK = 0; private fovNow = 75; private transit = 0; private hurt = 0; private stutter = 0; private power = 1; private hubPower = 1; private flashes: Flash[] = []; private frame = 0; private rebuilt = -1;
   private grade: { tint: V3; sat: number; contrast: number; ex: number } | null = null; private ghost: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null = null; private ghostObj: THREE.Object3D | null = null; private ghostId = ''; private eye = { x: 0, y: 1.6, z: 0 }; private pulse = 1; private pulsePhase = 0; private threshCol: V3 = TEAL; private swingAt = -9; private w = 0; private h = 0; private lost = false;
   constructor(readonly canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, alpha: false, powerPreference: 'high-performance' });
     this.gl.autoClear = false; this.gl.info.autoReset = false; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.toneMapping = THREE.NoToneMapping;
-    this.mats = new Materials(); U.uTex.value = buildTextures(Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.post = new Post(this.gl); this.vm = new ViewModel(this.mats);
+    this.mats = new Materials(); U.uTex.value = buildTextures(Math.min(8, this.gl.capabilities.getMaxAnisotropy())); this.post = new Post(this.gl); this.lib = new PbrLibrary(this.gl); this.shadows = new Shadows(this.gl, this.mats); this.vm = new ViewModel(this.mats);
+    void loadManifests(); onArt(k => { if (k.startsWith('props/') || k === 'manifests') { this.artRev++; for (const b of this.builds.values()) for (const n of b.kinds) if (manifests.props?.[n]?.some(f => k === `props/${f}`)) this.stale.add(b.id); if (k === 'manifests') for (const b of this.builds.values()) for (const n of b.kinds) if (manifests.props?.[n]) this.stale.add(b.id); } });
     const box = new THREE.BoxGeometry(DOOR_W, DOOR_H, 0.45); box.translate(0, DOOR_H / 2, -0.225); this.mask = new THREE.Mesh(box, this.mats.mask); this.mask.frustumCulled = false; this.maskScene.add(this.mask);
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const cd = new THREE.Mesh(tri, this.mats.clearDepth); cd.frustumCulled = false; this.clearScene.add(cd);
     this.fillGeo.translate(0, DOOR_H / 2, 0); this.fillStatic = this.mats.fill(0); this.fillDark = this.mats.fill(1); this.shimmer = this.mats.fill(2, 0xa8ffe4); this.sealed = this.mats.fill(3, 0x6a8a84);
@@ -66,11 +70,11 @@ class Renderer implements IRenderer {
   resize() {
     const q = this.set.quality, cw = this.canvas.clientWidth || this.canvas.width || 1280, ch = this.canvas.clientHeight || this.canvas.height || 720, dpr = Math.min(globalThis.devicePixelRatio || 1, q === 'high' ? 1.5 : 1);
     if (cw === this.w && ch === this.h) return; this.w = cw; this.h = ch; const sc = dpr * (q === 'low' ? 0.66 : q === 'medium' ? 0.85 : 1);
-    this.samples = q === 'low' ? 0 : q === 'medium' ? 2 : 4; this.maxL = q === 'low' ? 4 : q === 'medium' ? 6 : MAX_L; this.depth = q === 'low' ? 1 : this.set.portalDepth;
-    this.gl.setPixelRatio(1); this.gl.setSize(Math.max(2, Math.round(cw * sc)), Math.max(2, Math.round(ch * sc)), false); this.post.size(this.gl.domElement.width, this.gl.domElement.height, this.samples, q !== 'low');
+    this.samples = q === 'low' ? 0 : q === 'medium' ? 2 : 4; this.maxL = q === 'low' ? 5 : q === 'medium' ? 8 : MAX_L; this.qual = q === 'low' ? 0 : q === 'medium' ? 1 : 2; this.lib.configure(q === 'high' ? 1024 : 512, q === 'high' ? 22 : 24, q === 'high' ? 8 : 4); U.uPA.value = this.lib.a; U.uPB.value = this.lib.b; U.uMT.value = this.lib.tab; this.mats.features({ QUAL: this.qual, VOL: 1 }); this.shadows.size(this.qual); this.depth = q === 'low' ? 1 : this.set.portalDepth;
+    this.gl.setPixelRatio(1); this.gl.setSize(Math.max(2, Math.round(cw * sc)), Math.max(2, Math.round(ch * sc)), false); this.post.size(this.gl.domElement.width, this.gl.domElement.height, this.samples, q !== 'low', this.qual);
   }
   setGhost(g: { itemId: string; x: number; z: number; rot: number; valid: boolean } | null) { this.ghost = g; }
-  dispose() { for (const b of this.builds.values()) disposeRoom(b); this.builds.clear(); for (const f of [...this.people.values(), ...this.ents.values()]) f.dispose(); this.post.dispose(); U.uTex.value?.dispose(); this.gl.dispose(); }
+  dispose() { for (const b of this.builds.values()) disposeRoom(b); this.builds.clear(); for (const f of [...this.people.values(), ...this.ents.values()]) f.dispose(); this.shadows.dispose(); this.post.dispose(); U.uTex.value?.dispose(); this.gl.dispose(); }
 
   onEvent(ev: GameEvent, view: GameView) {
     if (ev.e === 'transit') this.transit = 1; else if (ev.e === 'shift') this.transit = Math.max(this.transit, 0.4); else if (ev.e === 'hurt') this.hurt = Math.min(1, this.hurt + 0.35 + ev.amount / 60); else if (ev.e === 'died') this.hurt = 1; else if (ev.e === 'runStart' || ev.e === 'runEnd') this.transit = 1;
@@ -113,8 +117,8 @@ class Renderer implements IRenderer {
     this.eye = { x: p.x + off.x, y: p.eye + y + sw * br * tired * 0.008 - poolDrop(view.rooms.get(p.room), p.x, p.z), z: p.z + off.z }; return { q: new THREE.Quaternion().setFromEuler(e), pos: [this.eye.x, this.eye.y, this.eye.z] };
   }
   private room(view: GameView, r: RoomInst): RoomBuild {
-    const sig = r.floorId === 'hub' ? hubSig(view.base) : ''; let b = this.builds.get(r.id); if (b && b.rev === r.rev && b.sig === sig && b.inst.seed === r.seed && b.inst.floorId === r.floorId && b.inst.moduleId === r.moduleId) { b.inst = r; b.used = this.frame; return b; }
-    if (b) disposeRoom(b); b = buildRoom(r, this.mats, view.base, sig); b.used = this.frame; this.builds.set(r.id, b); return b;
+    const sig = r.floorId === 'hub' ? hubSig(view.base) : ''; let b = this.builds.get(r.id); if (b && b.rev === r.rev && b.sig === sig && b.inst.seed === r.seed && b.inst.floorId === r.floorId && b.inst.moduleId === r.moduleId && !(this.stale.has(r.id) && this.rebuilt !== this.frame && (this.rebuilt = this.frame, true))) { b.inst = r; b.used = this.frame; return b; }
+    const old = b; b = buildRoom(r, this.mats, view.base, sig, old); if (old) disposeRoom(old); this.stale.delete(r.id); b.used = this.frame; this.builds.set(r.id, b); return b;
   }
   private node(b: RoomBuild, i: number, pos: V3, q: THREE.Quaternion, dyaw: number): THREE.PerspectiveCamera {
     const c = (this.cams[i] ??= new THREE.PerspectiveCamera()); c.near = NEAR; c.far = FAR; c.fov = (2 * Math.atan(Math.tan((this.fovNow * Math.PI) / 360) * 0.75) * 180) / Math.PI /* the setting is the classic 4:3 horizontal angle */; c.aspect = this.gl.domElement.width / this.gl.domElement.height; c.updateProjectionMatrix(); c.position.set(...pos); c.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), dyaw).multiply(q); c.updateMatrixWorld(); void b; return c;
@@ -158,7 +162,13 @@ class Renderer implements IRenderer {
     const levels = this.walkPortals(view, root), all = levels.flat(), shown = new Set(all.map(n => n.b));
     if (all.length < 9) for (const r of view.rooms.values()) if (!this.builds.has(r.id) || (this.builds.get(r.id)!.rev !== r.rev && !shown.has(this.builds.get(r.id)!))) { this.room(view, r); break; } // one background build per frame
     const dl = this.populate(view, shown, dt);
+    this.lib.setFloor(start.floorId); for (const n of all) for (const m of n.b.surfaces) { this.lib.use(m, n.level ? 1 : 3); const w = m - 64; if (w < 78 && w % 3 === 0) { this.lib.use(m + 1); this.lib.use(m + 2); } }
+    if (this.lib.tick()) { U.uPA.value = this.lib.a; U.uPB.value = this.lib.b; }
+    // shadow maps
+    this.torchM = []; U.uSpotK.value = 0; if (view.self.light && view.self.state !== 'dead' && this.qual > 0) { const lit = all.filter(n => n.level < 2); this.torchM = this.shadows.torch(lit.map(n => ({ scene: n.b.opaque, pos: new THREE.Vector3(...n.pos).add(new THREE.Vector3(0.18, -0.2, 0).applyQuaternion(n.cam.quaternion)), quat: n.cam.quaternion }))); lit.forEach((n, i) => { (n as Node & { sm?: THREE.Matrix4 }).sm = this.torchM[i]; }); }
+    if (this.qual > 0) { this.uniforms(view, root, dl); let best = -1, bv = 0; for (let i = 0; i < Math.min(4, U.uNL.value); i++) { const p = U.uLP.value[i]!, c = U.uLC.value[i]!, v = (c.x + c.y + c.z) / (1.5 + (p.x - pos[0]) ** 2 + (p.z - pos[2]) ** 2); if (p.y > 1.2 && v > bv) { bv = v; best = i; } } this.hero = -1; if (best >= 0) { const p = U.uLP.value[best]!; this.hero = U.uLC.value[best]!.w; this.shadows.fixture(b0.opaque, `${b0.id}:${b0.rev}:${this.hero}:${b0.insts.length}`, this.movers(b0), p.x, p.y, p.z); } }
     const fog = this.fogOf(b0); this.bind(null); this.gl.setClearColor(new THREE.Color().setRGB(fog[0], fog[1], fog[2], THREE.LinearSRGBColorSpace), 1); this.gl.clear(true, true, true);
+    (this.gl.getContext() as WebGL2RenderingContext).depthRange(0.02, 1);
     // opaque, front level first
     levels.forEach((nodes, L) => {
       if (L > 0) {
@@ -173,21 +183,25 @@ class Renderer implements IRenderer {
       if (sp.n || n.b.trans.children.length > 1) { this.bind(L ? n.rect : null); this.gl.render(n.b.trans, n.cam); } sp.mesh.removeFromParent(); for (const f of this.fillPool) f.removeFromParent(); this.ghostObj?.removeFromParent();
     }
     // first-person hands, then the single MSAA resolve
-    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK });
+    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); const raw = this.gl.getContext() as WebGL2RenderingContext; raw.depthRange(0, 0.02); this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK }); raw.depthRange(0.02, 1);
+    this.uniforms(view, root, dl); const pf = b0.pal.fogDensity; this.post.atmosphere(root.cam, (0.006 + Math.min(pf, 0.12) * 0.12 + (start.features.steam ? 0.02 : 0)) * (b0.outdoor ? 0.6 : 1));
   }
+  private hero = -1; private noVol = (() => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; })();
+  private movers(b: RoomBuild) { return b.opaque.children.length > 2 + b.insts.length; }
   private fogOf(b: RoomBuild): V3 { const f = lin(b.pal.fog), k = b.hub ? 0.5 + 0.5 * this.hubPower : (b.inst.features.dark ? 0.35 : 1) * (0.22 + 0.78 * this.power) * (b.outdoor ? 1.25 : 0.9), e = b.outdoor ? 0.012 : 0.003; return [f[0] * k + e, f[1] * k + e, f[2] * k + e * 1.2]; }
   private level(l: RoomBuild['lights'][number], t: number): number {
     if (l.broken) return 0; if (!l.flicker) return 1; const f = clamp(l.flicker); if (!this.set.flicker) return 1 - f * 0.3;
     const a = n1(t * 0.7 + l.phase), burst = a > 0.62 - f * 0.25 ? 1 : 0.12, q = n1(t * 17 + l.phase * 3); return clamp(1 - f * burst * (q > 0.5 ? 0.9 : 0.15) - f * 0.1 * n1(t * 3 + l.phase));
   }
   private uniforms(view: GameView, n: Node, dl: DLight[], hands = false) {
+    U.uDynL.value = -1; { const v = n.b.vol; U.uVR.value = v?.[0] ?? this.noVol; U.uVG.value = v?.[1] ?? this.noVol; U.uVB.value = v?.[2] ?? this.noVol; U.uVN.value.set(...n.b.volN, v ? 1 : 0); U.uWear.value.copy(n.b.wear); const m = (n as Node & { sm?: THREE.Matrix4 }).sm; U.uSpotK.value = m ? 1 : 0; if (m) U.uSpotM.value.copy(m); }
     const b = n.b, r = b.inst, P = n.pos, pal = b.pal, pw = b.hub ? this.hubPower : this.power, t = this.time, dark = !!r.features.dark; U.uAtlas.value = b.atlas; U.uBounce.value = b.bounce; U.uGrid.value.set(r.w, r.d, b.rows, b.gh); U.uRoom.value.set(r.w, b.h, r.d, b.outdoor ? 1 : 0);
     const lv = U.uLv.value; lv.fill(0); let sum = 0, tot = 0; const amb = lampLin(pal.light), fg = lin(pal.fog), ak = pal.ambient * (b.outdoor ? 0.42 : 0.12) * (dark ? 0.4 : 1) * lerp(b.hub ? 0.45 : 0.2, 1, pw), mx = b.outdoor ? 0.75 : 0.3;
     b.lights.forEach(l => { const v = this.level(l, t) * (l.lv === LV_STEADY && !b.hub ? pw : pw); if (l.lv < LV_THRESH) lv[l.lv] = v; const w = l.broken ? 0 : l.r + l.g + l.b; sum += v * w; tot += w; }); lv[LV_STEADY] = pw; lv[LV_THRESH] = this.pulse; U.uPower.value = tot ? sum / tot : pw;
     const mn = b.outdoor ? 0.045 : dark ? 0.032 : 0.018; // eyes adjust: even a dead room keeps its outlines
     U.uAmb.value.set(lerp(amb[0], fg[0] * 1.6, mx) * ak + mn, lerp(amb[1], fg[1] * 1.6, mx) * ak + mn * 1.05, lerp(amb[2], fg[2] * 1.6, mx) * ak + mn * 1.2);
     const c = b.lights.filter(l => !l.broken && l.lv < LV_STEADY).map(l => ({ l, d: Math.hypot(l.x - P[0], (l.y - P[1]) * 0.3, l.z - P[2]) })).sort((x, y) => x.d - y.d), far = c[this.maxL]?.d ?? Infinity; let i = 0;
-    for (const { l, d } of c.slice(0, this.maxL)) { const k = lv[l.lv]! * (far === Infinity ? 1 : clamp((far - d) / (0.22 * far))); U.uLP.value[i]!.set(l.x, l.y, l.z, l.range); U.uLC.value[i]!.set(l.r * k, l.g * k, l.b * k, l.lv); i++; } U.uNL.value = i;
+    for (const { l, d } of c.slice(0, this.maxL)) { const k = lv[l.lv]! * (far === Infinity ? 1 : clamp((far - d) / (0.22 * far))); U.uLP.value[i]!.set(l.x, l.y, l.z, l.range); U.uLC.value[i]!.set(l.r * k, l.g * k, l.b * k, l.lv >= b.rows ? 0 : l.lv); U.uLA.value[i]!.set(l.ex, l.ez, l.kind, 0); if (n.level === 0 && l.lv === this.hero) U.uDynL.value = i; i++; } U.uNL.value = i;
     const f = this.fogOf(b), dens = pal.fogDensity * 0.8 + (r.features.fog ?? 0) * 0.055 + (r.features.steam ? 0.025 : 0) + view.self.corruption.sanity * 0.012 * this.set.glitch; U.uFog.value.set(f[0], f[1], f[2], dens);
     const w = r.features.water; if (w && w.depth > 0.01) { U.uWDepth.value = w.depth; U.uWater.value.set(surfaceY(r)!, w.dark ? 1 : 0, w.current?.x ?? 0, w.current?.z ?? 0); const q = w.rect ?? { x: 0, z: 0, w: r.w, d: r.d }; U.uWRect.value.set(q.x, q.z, q.w / 2, q.d / 2); } else U.uWater.value.set(-99, 0, 0, 0);
     // point lights that move or come and go
@@ -283,6 +297,7 @@ class Renderer implements IRenderer {
     for (const e of view.entities) if (e.room === id) { const L = lookOf(e.def); if (L.shape === 'puddle' || L.shape === 'window' || L.shape === 'grin') continue; const s = (L.shape === 'spider' || L.shape === 'limbs' ? 1.9 : L.shape === 'leviathan' ? 3.4 : L.shape === 'quadruped' ? 1.5 : 0.95) * (L.scale || 1); sp.add(7, e.x, 0.012, e.z, s, s, [0, 0, 0], L.shape === 'moth' || L.shape === 'swarm' ? 0.3 : 0.65); }
     for (const g of view.ground) if (g.room === id) { const s = g.itemId.startsWith('furniture.') || g.cache ? 1.2 : 0.42; sp.add(7, g.x, 0.011, g.z, s, s, [0, 0, 0], 0.5); }
     for (const f of this.flashes) if (f.room === id) { const u = 1 - f.life / f.max; if (f.kind === 'muzzle') sp.add(0, f.x, f.y, f.z, 0.8, 0.8, [3, 2, 1], (st ? 1 : 0.2) * (1 - u)); else if (f.kind === 'smoke') for (let i = 0; i < 5; i++) sp.add(1, f.x + Math.sin(i * 2) * u * 0.5, f.y - 0.1 + Math.cos(i * 3) * u * 0.3, f.z + Math.cos(i * 2) * u * 0.5, 0.4 + u * 1.3, 0.4 + u * 1.3, [0.5, 0.5, 0.46], 0.45 * (1 - u), i, i * 3); else for (let i = 0; i < 12; i++) { const a = i * 2.4, q = u * (f.kind === 'burst' ? 1.6 : 0.7); sp.add(3, f.x + Math.cos(a) * q, f.y + u * 0.8 * Math.sin(i * 1.3) - u * u * 0.9, f.z + Math.sin(a) * q, 0.05, 0.13, [2.4, 1.6, 0.7], 1 - u, a); } }
+    if (!n.level && this.qual > 0 && !n.b.outdoor) { const N = this.qual > 1 ? 130 : 70, B = 6; for (let i = 0; i < N; i++) { const h = (k: number) => { const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); }, w = (v: number, c: number) => c + ((((v - c) % B) + B * 1.5) % B) - B / 2; const x = w(h(1) * B + t * 0.03 * (h(4) - 0.5) + Math.sin(t * 0.2 + i) * 0.15, n.pos[0]), y = ((h(2) * 3 - t * 0.015 * (0.5 + h(5))) % 3 + 3) % 3, z = w(h(3) * B + t * 0.03 * (h(6) - 0.5) + Math.cos(t * 0.17 + i * 2) * 0.15, n.pos[2]); if (y > b.h || Math.abs(x) > b.inst.w / 2 || Math.abs(z) > b.inst.d / 2) continue; const s = 0.007 + 0.008 * h(7); sp.add(8, x, y, z, s, s, [1, 0.97, 0.9], 0.9); } }
     sp.end(n.pos);
   }
 

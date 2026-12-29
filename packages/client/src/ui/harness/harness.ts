@@ -5,13 +5,13 @@ import { World } from '@threshold/sim';
 import type { GameView, Pick } from '../../contracts.ts';
 import { createUI } from '../index.ts';
 
-const log: Command[] = []; let resumed = 0;
+const log: Command[] = [], builds: (string | null)[] = []; let resumed = 0;
 const seen = !location.search.includes('first');
 let settings: Settings = { ...defaultSettings(), seenWarning: seen };
 Object.defineProperty(document, 'pointerLockElement', { get: () => H.locked ? document.body : null, configurable: true });
 let world: World | null = null, view: GameView | null = null, pick: Pick | null = null, last = performance.now(), patchSelf: Partial<SelfView> = {}, patchView: Partial<GameView> = {}, live = true;
 const ui = createUI({
-  root: document.getElementById('ui')!, settings, saveSettings: s => { settings = s; ui.applySettings(s); }, resume: () => { resumed++; },
+  root: document.getElementById('ui')!, startBuild: id => { builds.push(id); }, settings, saveSettings: s => { settings = s; ui.applySettings(s); }, resume: () => { resumed++; },
   send: c => { log.push(c); world?.command('me', c); },
   menu: {
     canHost: true, playSolo: async () => start(), hostLobby: async () => start('KD7Q'), joinLobby: async () => { throw new Error('No lobby with that code. Check it with the host.'); },
@@ -31,10 +31,10 @@ function step(dt: number) {
   ui.update(view, pick);
 }
 function frame(now: number) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (live) step(dt); requestAnimationFrame(frame); }
-const KEYS: Record<string, string> = { Tab: 'inventory', KeyJ: 'archive', KeyR: 'rotate', KeyT: 'chat', Escape: 'escape', KeyE: 'interact', KeyG: 'drop', Digit1: 'slot1', Digit2: 'slot2' };
+const KEYS: Record<string, string> = { Tab: 'inventory', KeyJ: 'archive', KeyB: 'build', KeyR: 'rotate', KeyT: 'chat', Escape: 'escape', KeyE: 'interact', KeyG: 'drop', Digit1: 'slot1', Digit2: 'slot2' };
 window.addEventListener('keydown', e => { const a = KEYS[e.code]; if (a && view && ui.action(a, view)) e.preventDefault(); });
 const H = {
-  ui, log, start, locked: true, get world() { return world!; }, get view() { return view!; }, get resumed() { return resumed; }, get settings() { return settings; },
+  ui, log, builds, start, locked: true, get world() { return world!; }, get view() { return view!; }, get resumed() { return resumed; }, get settings() { return settings; },
   self: (p: Partial<SelfView>) => { patchSelf = p; }, patch: (p: Partial<GameView>) => { patchView = p; }, look: (t: Target | null) => { pick = t ? { target: t, dist: 1 } : null; }, set: (s: Partial<Settings>) => { settings = { ...settings, ...s }; ui.applySettings(settings); },
   live: (v: boolean) => { live = v; }, action: (n: string) => ui.action(n, view!),
 };

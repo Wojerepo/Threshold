@@ -68,6 +68,8 @@ export class Geo {
     this.m = [a[0]! * x, a[1]! * y, a[2]! * z, a[3]!, a[4]! * x, a[5]! * y, a[6]! * z, a[7]!, a[8]! * x, a[9]! * y, a[10]! * z, a[11]!];
     return this;
   }
+  /** The current transform, for placing a separate model here. */
+  matrix(): THREE.Matrix4 { const m = this.m; return new THREE.Matrix4().set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1); }
   pop(): this { this.m = this.stack.pop() ?? this.m; return this; }
 
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, shade = 1): number {

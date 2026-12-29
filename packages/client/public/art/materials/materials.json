@@ -30,7 +30,7 @@
    "wall.wallpaper"
   ],
   "wear": 2,
-  "avg": "#b8a056"
+  "avg": "#b9a155"
  },
  "hotel_damask": {
   "metres": 2.12,
@@ -63,7 +63,7 @@
    "floor.carpet"
   ],
   "wear": 1,
-  "avg": "#645430"
+  "avg": "#655531"
  },
  "carpet_office": {
   "metres": 2.0,
@@ -160,7 +160,7 @@
    "ceil.concrete"
   ],
   "wear": 1,
-  "avg": "#706c61"
+  "avg": "#716d62"
  },
  "plaster_painted": {
   "metres": 2.5,
@@ -185,7 +185,7 @@
    "wall.panel"
   ],
   "wear": 0,
-  "avg": "#838988"
+  "avg": "#838987"
  },
  "concrete_floor": {
   "metres": 3.0,
@@ -233,7 +233,7 @@
    "wall.metal"
   ],
   "wear": 0,
-  "avg": "#595e59"
+  "avg": "#5a5e5a"
  },
  "diamond_plate": {
   "metres": 1.2,
@@ -266,7 +266,7 @@
    "wall.brick"
   ],
   "wear": 0,
-  "avg": "#513e36"
+  "avg": "#523e36"
  },
  "pool_tile": {
   "metres": 1.5,
@@ -280,7 +280,7 @@
    "ceil.tile"
   ],
   "wear": 0,
-  "avg": "#cdd3cf"
+  "avg": "#cdd3d0"
  },
  "pool_tile_dirty": {
   "metres": 1.5,
@@ -294,7 +294,7 @@
    "ceil.tile"
   ],
   "wear": 1,
-  "avg": "#b8c0ba"
+  "avg": "#bac1bb"
  },
  "wood_panel": {
   "metres": 2.0,
@@ -340,7 +340,7 @@
    "wall.siding"
   ],
   "wear": 0,
-  "avg": "#85898f"
+  "avg": "#858a90"
  },
  "rock_wall": {
   "metres": 3.0,
@@ -375,7 +375,7 @@
    "floor.snow"
   ],
   "wear": 0,
-  "avg": "#a0a5aa"
+  "avg": "#abb3bb"
  },
  "asphalt": {
   "metres": 3.0,
@@ -389,16 +389,27 @@
   "wear": 0,
   "avg": "#414144"
  },
- "tarp": {
-  "metres": 1.0,
-  "col": "tarp_col.webp",
-  "nrm": "tarp_nrm.webp",
-  "orm": "tarp_orm.webp",
+ "tarp_green": {
+  "metres": 1.2,
+  "col": "tarp_green_col.webp",
+  "nrm": "tarp_green_nrm.webp",
+  "orm": "tarp_green_orm.webp",
   "use": [
    "prop.tarp"
   ],
   "wear": 0,
-  "avg": "#494e45"
+  "avg": "#474b41"
+ },
+ "rust": {
+  "metres": 1.0,
+  "col": "rust_col.webp",
+  "nrm": "rust_nrm.webp",
+  "orm": "rust_orm.webp",
+  "use": [
+   "prop.metal"
+  ],
+  "wear": 1,
+  "avg": "#523a2c"
  },
  "steel_worn": {
   "metres": 0.8,
@@ -433,11 +444,11 @@
   "wear": 1,
   "avg": "#403022"
  },
- "upholstery": {
+ "fabric": {
   "metres": 0.5,
-  "col": "upholstery_col.webp",
-  "nrm": "upholstery_nrm.webp",
-  "orm": "upholstery_orm.webp",
+  "col": "fabric_col.webp",
+  "nrm": "fabric_nrm.webp",
+  "orm": "fabric_orm.webp",
   "use": [
    "prop.fabric"
   ],
@@ -453,7 +464,18 @@
    "prop.cardboard"
   ],
   "wear": 0,
-  "avg": "#816849"
+  "avg": "#866742"
+ },
+ "wood_furn": {
+  "metres": 1.4,
+  "col": "wood_furn_col.webp",
+  "nrm": "wood_furn_nrm.webp",
+  "orm": "wood_furn_orm.webp",
+  "use": [
+   "prop.wood"
+  ],
+  "wear": 0,
+  "avg": "#513e31"
  },
  "plastic_aged": {
   "metres": 0.5,

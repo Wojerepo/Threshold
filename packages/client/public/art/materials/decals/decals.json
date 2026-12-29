@@ -1,0 +1,172 @@
+{
+ "water_stain": {
+  "col": "decals/water_stain.webp",
+  "metres": 1.1,
+  "w": 1.1,
+  "h": 1.1,
+  "where": "ceiling",
+  "tags": [
+   "ceiling",
+   "wall"
+  ]
+ },
+ "water_run": {
+  "col": "decals/water_run.webp",
+  "metres": 0.9,
+  "w": 0.9,
+  "h": 1.62,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "rust_run": {
+  "col": "decals/rust_run.webp",
+  "metres": 0.5,
+  "w": 0.5,
+  "h": 1.0,
+  "where": "metal",
+  "tags": [
+   "metal",
+   "wall"
+  ]
+ },
+ "mould": {
+  "col": "decals/mould.webp",
+  "metres": 1.0,
+  "w": 1.0,
+  "h": 1.0,
+  "where": "wall",
+  "tags": [
+   "wall",
+   "ceiling"
+  ]
+ },
+ "crack": {
+  "col": "decals/crack.webp",
+  "metres": 1.3,
+  "w": 1.3,
+  "h": 1.3,
+  "where": "wall",
+  "tags": [
+   "wall",
+   "floor",
+   "ceiling"
+  ]
+ },
+ "oil": {
+  "col": "decals/oil.webp",
+  "metres": 0.9,
+  "w": 0.9,
+  "h": 0.9,
+  "where": "floor",
+  "tags": [
+   "floor"
+  ]
+ },
+ "scuff": {
+  "col": "decals/scuff.webp",
+  "metres": 0.8,
+  "w": 0.8,
+  "h": 0.56,
+  "where": "floor",
+  "tags": [
+   "floor",
+   "wall"
+  ]
+ },
+ "dirt_corner": {
+  "col": "decals/dirt_corner.webp",
+  "metres": 1.6,
+  "w": 1.6,
+  "h": 0.64,
+  "where": "skirting",
+  "tags": [
+   "skirting",
+   "wall"
+  ]
+ },
+ "handprint": {
+  "col": "decals/handprint.webp",
+  "metres": 0.35,
+  "w": 0.35,
+  "h": 0.35,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "arrow_paint": {
+  "col": "decals/arrow_paint.webp",
+  "metres": 0.9,
+  "w": 0.9,
+  "h": 0.45,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "graffiti_hums": {
+  "col": "decals/graffiti_hums.webp",
+  "metres": 1.4,
+  "w": 1.4,
+  "h": 0.7,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "stencil_number": {
+  "col": "decals/stencil_number.webp",
+  "metres": 0.8,
+  "w": 0.8,
+  "h": 0.312,
+  "where": "wall",
+  "tags": [
+   "wall",
+   "metal"
+  ]
+ },
+ "warning_mask": {
+  "col": "decals/warning_mask.webp",
+  "metres": 0.4,
+  "w": 0.4,
+  "h": 0.33,
+  "where": "wall",
+  "tags": [
+   "wall",
+   "metal"
+  ]
+ },
+ "notice": {
+  "col": "decals/notice.webp",
+  "metres": 0.3,
+  "w": 0.3,
+  "h": 0.383,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "poster_missing": {
+  "col": "decals/poster_missing.webp",
+  "metres": 0.3,
+  "w": 0.3,
+  "h": 0.383,
+  "where": "wall",
+  "tags": [
+   "wall"
+  ]
+ },
+ "hazard_tape": {
+  "col": "decals/hazard_tape.webp",
+  "metres": 1.2,
+  "w": 1.2,
+  "h": 0.112,
+  "where": "floor",
+  "tags": [
+   "floor",
+   "wall"
+  ]
+ }
+}

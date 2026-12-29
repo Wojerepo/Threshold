@@ -60,6 +60,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (st === 'bed') lines.push({ key: E, text: 'Rest' });
       else if (st === 'seat') lines.push({ key: E, text: 'Sit down' });
       else if (st === 'watercooler' || st === 'vending' || st === 'hydroponics') lines.push({ key: E, text: (f.stock ?? 0) >= 1 ? 'Take one' : 'Check' });
+      else if (st === 'shower') lines.push({ key: E, text: 'Wash' });
+      else if (st === 'map') lines.push({ key: E, text: 'Study the map' });
       else if (st === 'purifier') lines.push({ key: E, text: 'Filter dirty water' });
       else if (d?.draw || d?.light) lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
       lines.push({ key: F, text: `Pick up${d?.twoPlayer ? ' (two carriers)' : ''}` });
@@ -116,6 +118,7 @@ export class Hud {
   private team = h('div', { class: 'team' }); private teamRows = new Map<string, { row: HTMLElement; st: HTMLElement; mic: HTMLElement }>();
   readonly toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
   private subs = h('div', { class: 'subs', 'aria-live': 'polite' }); private capts: { text: string; dir: number | null; el: HTMLElement; until: number }[] = [];
+  private place = h('div', { class: 'placing', hidden: true }); private placeSig = '';
   private pingLayer = h('div', { class: 'pings' }); private pings: { el: HTMLElement; d: HTMLElement; room: string; x: number; z: number; until: number }[] = [];
   private hurtEl = h('div', { class: 'hurt' }); private hurtV = 0;
   private finder: HTMLElement; private fTitle = h('div', { class: 'f-title' }); private fHint = h('div', { class: 'f-hint' }); private fQ = h('b'); private fMode = h('span'); private fLeft = h('span'); private fRec = h('span', { class: 'f-rec' });
@@ -126,7 +129,7 @@ export class Hud {
 
   constructor(private ctx: Ctx, private onChatClosed: () => void) {
     this.s = ctx.settings;
-    for (const [k, ic, label] of [['health', 'heart', 'Health'], ['food', 'fork', 'Food'], ['water', 'drop', 'Water'], ['stamina', 'run', 'Stamina'], ['weight', 'weight', 'Weight']] as const) {
+    for (const [k, ic, label] of [['health', 'heart', 'Health'], ['food', 'fork', 'Food'], ['water', 'drop', 'Water'], ['stamina', 'run', 'Stamina'], ['weight', 'weight', 'Weight'], ['filter', 'mask', 'Filter']] as const) {
       const bar = h('b'), num = h('span', { class: 'v-num' }), note = h('span', { class: 'v-note' });
       const track = h('div', { class: 'bar' }, bar);
       if (k === 'weight') track.append(h('i', { class: 'mark', style: `left:${(WEIGHT_COMFORT / WEIGHT_CAP) * 100}%` }));
@@ -163,7 +166,7 @@ export class Hud {
       this.hurtEl, this.finder, this.pingLayer,
       h('div', { class: 'osd-tl' }, h('div', { class: 'osd-rec' }, this.rec, this.recTxt), this.stamp, this.roomTxt, this.team),
       h('div', { class: 'osd-tr' }, h('div', { class: 'osd-batt' }, this.battTxt, this.batt), this.counter),
-      this.compass, this.cross, this.prompt, this.ring, this.downed, this.carry,
+      this.compass, this.cross, this.prompt, this.ring, this.downed, this.carry, this.place,
       h('div', { class: 'osd-bl' }, h('div', { class: 'chat' }, this.chatLog, this.chatBox), this.status, this.breath, this.vitals),
       h('div', { class: 'osd-bc' }, this.subs, bar), h('div', { class: 'osd-br' }, this.held), this.clickHint);
   }
@@ -220,6 +223,12 @@ export class Hud {
     this.toasts.replaceChildren(); this.chatLog.replaceChildren(); this.chatLines = []; this.closeChat(true); this.hurtV = 0;
   }
 
+  /** Bar shown while a piece from the build menu is being placed. */
+  placing(view: GameView, itemId: string | null) {
+    const sig = itemId ? [itemId, view.base?.rev, view.inv?.rev, JSON.stringify(this.s.keys)].join('|') : ''; if (sig === this.placeSig) return; this.placeSig = sig; show(this.place, !!itemId); if (!itemId) return;
+    const cost = defs(itemId)?.furniture?.build?.cost ?? {}, k = (s: string) => h('kbd', null, s);
+    clear(this.place, h('b', null, itemName(itemId)), h('span', { class: 'pc' }, Object.entries(cost).map(([id, n]) => { const got = have(view, id); return h('span', { class: got >= n ? '' : 't-bad' }, `${itemName(id)} ${got}/${n}`); })), h('span', { class: 'pk' }, k(keyLabel(this.s.keys['interact'])), 'or left mouse to place ', k(keyLabel(this.s.keys['reload'])), 'or wheel to rotate ', k('Esc'), 'or right mouse when done'));
+  }
   update(view: GameView, pick: Pick | null, panel: boolean) {
     const { self } = view, s = this.s, now = performance.now(), hub = inHub(view);
     const c = self.corruption, k = flickers(s) ? s.glitch : 0;
@@ -260,9 +269,10 @@ export class Hud {
     vit('water', self.water / 100, pct(self.water), self.water < 20, self.water <= 0 ? 'dehydrated' : self.water < 20 ? 'thirsty' : '', 2);
     vit('stamina', self.stamina / 100, pct(self.stamina), self.stamina < 15, self.canSprint ? '' : 'cannot sprint', 3);
     vit('weight', self.weight / (self.cap || WEIGHT_CAP), `${self.weight.toFixed(1)} kg`, self.weight > WEIGHT_COMFORT, self.weight >= (self.cap || WEIGHT_CAP) ? 'overloaded' : self.weight > WEIGHT_COMFORT ? 'heavy' : '', 4);
+    const fl = self.filter ?? 1, bar = this.vit['filter']!; show(bar.row, !hub || fl < 0.5); vit('filter', fl, `${pct(fl * 100)}%`, fl < 0.15, fl <= 0 ? 'spent' : fl < 0.15 ? 'change it' : '', 5);
     show(this.breath, self.breath < 1); sty(this.breath.querySelector('b')!, 'width', `${(self.breath * 100).toFixed(0)}%`);
-    const tags = [self.sick && 'sick:Sick', self.hiding && 'hide:Hidden', self.crouch && 'down:Crouched'].filter(Boolean).join('|');
-    if (this.status.dataset['sig'] !== tags) { this.status.dataset['sig'] = tags; clear(this.status, tags ? tags.split('|').map(t => { const [g, l] = t.split(':'); return h('span', { class: `tag ${g}` }, glyph(g!), l); }) : null); }
+    const tags = [self.badAir && `wind:Bad air${fl <= 0 ? ', no filter' : fl < 0.15 ? ', filter failing' : ''}`, self.sick && 'sick:Sick', self.hiding && 'hide:Hidden', self.crouch && 'down:Crouched'].filter(Boolean).join('|');
+    if (this.status.dataset['sig'] !== tags) { this.status.dataset['sig'] = tags; cls(this.status, 'urgent', !!self.badAir && fl < 0.15); clear(this.status, tags ? tags.split('|').map(t => { const [g, l] = t.split(':'); return h('span', { class: `tag ${g}` }, glyph(g!), l); }) : null); }
 
     // --- hotbar and held item
     const hot = view.inv?.hotbar ?? [];

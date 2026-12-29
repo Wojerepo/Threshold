@@ -41,6 +41,9 @@
  "droptile_stained": [
   "acg:Plaster001"
  ],
+ "fabric": [
+  "acg:Fabric045"
+ ],
  "hotel_carpet": [
   "acg:Carpet013"
  ],
@@ -92,6 +95,9 @@
  "rubber": [
   "acg:Rubber004"
  ],
+ "rust": [
+  "acg:Rust006"
+ ],
  "siding": [
   "acg:WoodSiding009",
   "ph:weathered_planks"
@@ -102,11 +108,8 @@
  "steel_worn": [
   "acg:Metal046B"
  ],
- "tarp": [
-  "acg:Fabric049"
- ],
- "upholstery": [
-  "acg:Fabric045"
+ "tarp_green": [
+  "acg:Fabric063"
  ],
  "wallpaper": [
   "acg:Wallpaper001A"
@@ -117,6 +120,9 @@
  ],
  "wallpaper_stained": [
   "acg:Wallpaper001B"
+ ],
+ "wood_furn": [
+  "acg:Wood066"
  ],
  "wood_panel": [
   "ph:wooden_panels"

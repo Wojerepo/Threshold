@@ -12,6 +12,8 @@ export interface Ctx {
   view(): GameView | null;
   /** Close whatever panel is open and hand the mouse back to the game. */
   close(): void;
+  /** Close the panel and start placing a piece in the base. */
+  build(itemId: string): void;
 }
 export const defs = (id: string): ItemDef | undefined => itemDef(id) ?? ITEMS.get(id);
 export const itemName = (id: string) => defs(id)?.name ?? id;
@@ -62,9 +64,13 @@ export function freshInfo(s: ItemStack, now: number): { f: number; label: string
   return { f, label: f <= 0 ? 'Spoiled' : f < 0.25 ? 'Turning' : f < 0.6 ? 'Ageing' : 'Fresh', tone: f < 0.25 ? 'bad' : f < 0.6 ? 'warn' : 'good' };
 }
 /** Durability, charge or film left, as a fraction with a readable label. */
-export function wear(s: ItemStack): { f: number; label: string; kind: 'charge' | 'film' | 'durability' } | null {
+export function wear(s: ItemStack): { f: number; label: string; kind: 'charge' | 'film' | 'durability' | 'filter' } | null {
   const d = defs(s.itemId);
   if (s.dur === undefined || !d) return null;
+  if (d.wear) {
+    if (!d.wear.filter) return null;
+    return { f: s.dur / d.wear.filter, label: s.dur <= 0 ? 'Filter spent' : `${Math.max(1, Math.round(s.dur / 60))} min of filter left`, kind: 'filter' };
+  }
   if (d.device) {
     const f = d.device.charge ? s.dur / d.device.charge : 0;
     return d.device.kind === 'camera'

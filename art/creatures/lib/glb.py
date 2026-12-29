@@ -10,7 +10,7 @@ def webp(a, q=88, res=None):
     b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6); return b.getvalue()
 def split(m):
     """per-corner uv to unique vertices; returns v,n,uv,tris,src"""
-    n = m.n(); f = m.f; q = f[:, 3] >= 0; ci = np.concatenate([f[:, :3], f[q][:, [0, 2, 3]]]).ravel(); cu = np.concatenate([m.uv[:, :3], m.uv[q][:, [0, 2, 3]]]).reshape(-1, 2); k = np.c_[ci, np.round(cu*8192)].astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); src = ci[i]; uv = cu[i]; uv = np.c_[uv[:, 0], 1-uv[:, 1]]; return m.v[src], n[src], uv, inv.reshape(-1, 3), src
+    n = m.a['nrm'] if 'nrm' in m.a else m.n(); f = m.f; q = f[:, 3] >= 0; ci = np.concatenate([f[:, :3], f[q][:, [0, 2, 3]]]).ravel(); cu = np.concatenate([m.uv[:, :3], m.uv[q][:, [0, 2, 3]]]).reshape(-1, 2); k = np.c_[ci, np.round(cu*8192)].astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); src = ci[i]; uv = cu[i]; uv = np.c_[uv[:, 0], 1-uv[:, 1]]; return m.v[src], n[src], uv, inv.reshape(-1, 3), src
 class GLB:
     def __init__(s, name): s.name = name; s.bin = bytearray(); s.g = dict(asset=dict(version='2.0', generator='threshold art/creatures'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], textures=[], images=[], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)], skins=[], animations=[], accessors=[], bufferViews=[], buffers=[{}], extensionsUsed=['EXT_texture_webp'], extensionsRequired=['EXT_texture_webp'])
     def view(s, b, target=None):

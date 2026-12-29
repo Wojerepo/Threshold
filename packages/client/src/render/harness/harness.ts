@@ -4,6 +4,8 @@ import * as Content from '@threshold/content';
 import type { GameView } from '../../contracts.ts';
 import { createRenderer } from '../index.ts';
 import { FALLBACK, debugPalettes } from '../room.ts';
+import { loading } from '../art.ts';
+import { bakeStats } from '../bake.ts';
 
 const P = (o: Partial<FloorPalette>): FloorPalette => ({ ...FALLBACK, ...o });
 const pals: Record<string, FloorPalette> = {
@@ -71,6 +73,6 @@ W.shot = (name: string, o: Record<string, any> = {}) => {
   const t0 = performance.now(); const n = o.frames ?? 4; let v = mkView(cur, o); for (let i = 0; i < n; i++) { v = mkView(cur, { ...o, t: (o.t ?? 100) + i * (o.step ?? 0.1) }); v.dt = o.step ?? 0.1; if (o.ev && i === n - 1) for (const e of o.ev) R.onEvent(e, v); R.render(v); } W.view = v; return { ms: performance.now() - t0, pick: R.pick(v, 3.2), floor: R.floorPoint(v) };
 };
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
-W.R = R; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
+W.R = R; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
 const q = new URLSearchParams(location.search).get('scene'); if (q) { let yaw = 0, pitch = 0; addEventListener('mousemove', e => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } }); const loop = (ms: number) => { W.shot(q, { frames: 1, step: 0.016, t: ms / 1000, pose: { yaw, pitch } }); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

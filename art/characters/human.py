@@ -79,7 +79,8 @@ def skin_maps(k, L, tri_uv):
     armt = (np.abs(pos[..., 0]) - 0.192) * 0.67 + (1.418 - y) * 0.74      # distance down the upper arm
     shirt = (y > 0.90 + wob) & (y < 1.505 - 0.45 * np.maximum(pos[..., 2] - 0.02, 0)) & ((arm < 0.2) | ((y < 1.12) & (arm < .3)) | (armt < 0.15 + wob)) & inside & (T is not None); shirt &= ~((arm > 0.25) & (armt >= 0.15))
     short = (y <= 0.90 + wob) & (y > 0.66 + wob) & (arm < 0.33) & inside
-    ppm = S / 2.05
+    big = lambda m: m | ((cv2.dilate(m.astype(np.uint8), np.ones((15, 15))) > 0) & ~inside)
+    shirt, short = big(shirt), big(short); ppm = S / 2.05
     for m, sc, c, met in ((shirt, 'jersey_melange', 0x77756c, 0.35), (short, 'cotton_jersey', 0x34373a, 0.3)):
         a = tex.tile(sc, S, ppm, met, 0); a = a / a.mean() * tex.hx(c) * (0.8 + 0.4 * tex.noise(S, 14, 5))[..., None]; e = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2)[..., None]
         edge = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 5); a *= (0.75 + 0.25 * np.clip(edge * 1.4 - .4, 0, 1))[..., None]; fold = tex.noise(S, 9, 21, 3) * 26 + tex.tile(sc, S, ppm, met, 1) * 3 + edge * 5
