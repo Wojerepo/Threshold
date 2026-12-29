@@ -1,7 +1,7 @@
 /** Turns a RoomInst into GPU resources: merged geometry, light list, shadow atlas and bounce light. */
 import * as THREE from 'three';
 import {
-  DOOR_H, DOOR_W, Rng, clamp, coreRect, nearestWall, type Rect, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall,
+  DOOR_H, DOOR_W, Rng, clamp, coreRect, nearestWall, hubOpen, type Shape, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall,
 } from '@threshold/shared';
 import * as Content from '@threshold/content';
 import { Geo } from './geo.ts';
@@ -195,7 +195,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   if (f.steam) for (let i = 0; i < 7; i++) steam.push({ x: rng.range(-W / 2 + 0.7, W / 2 - 0.7), y: rng.range(0.2, 1.4), z: rng.range(-Dp / 2 + 0.7, Dp / 2 - 0.7), s: rng.range(1.5, 2.8) });
   if (rockFloor || rocky) edgeRubble(g, inst, pal, rng);
   // ---- hub furniture
-  if (hub) hubDecor(g, inst, h, rng, coreRect(base?.tier ?? 0));
+  if (hub) hubDecor(g, inst, h, rng, { tier: base?.tier ?? 0, dug: base?.dug ?? [] });
   const items = hub ? hubItems(base) : [];
   for (const it of items) {
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
@@ -330,7 +330,8 @@ function doorFrame(g: Geo, inst: RoomInst, d: DoorInst, pal: FloorPalette, wl: n
   else { wallPaint(); const k = uvs(wl); g.quad([-w, 0, rz], [w, 0, rz], [w, H, rz], [-w, H, rz], [0, 0, DOOR_W * k, H * k]); }
 }
 
-function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, core: Rect) {
+function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, shape: Shape) {
+  const core = coreRect(shape.tier), mid = (core.z0 + core.z1) / 2;
   // the lived-in part: carpets, maps and string lights belong to the core; what is dug later starts bare
   const inst = { ...inst0, w: core.x1 - core.x0, d: core.z1 - core.z0 }, W = inst.w, Dp = inst.d; g.push(0, 0, (core.z0 + core.z1) / 2);
   for (let i = 0; i < 5; i++) { const k = r.pick([[T.carpet, 0x7a5a48], [T.hotelcarpet, 0x8a4a40], [T.carpet, 0x6a6a4a], [T.planks, 0x9a7a50], [T.tile, 0xb0a890]] as [number, number][]); g.paint(k[0], k[1], { gloss: 0.05 }); const w = r.range(1.2, 2.4), d = r.range(1, 2); g.push(r.range(-W / 2 + 1.3, W / 2 - 1.3), 0.003 + i * 0.002, r.range(-Dp / 2 + 1.2, Dp / 2 - 1.2), r.range(-0.12, 0.12)); const u = uvs(k[0]); g.flat(0, 0, 0, w, d, [0, 0, w * u, d * u]); g.pop(); }
@@ -340,7 +341,7 @@ function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, core: Rect) {
   for (const s of [-1, 1]) { const pts: [number, number, number][] = [], n = Math.max(6, Math.round(Dp * 2)); for (let i = 0; i <= n; i++) { const t = i / n; pts.push([s * (W / 2 - 0.35) - s * Math.abs(Math.sin(t * 9)) * 0.12, h - 0.2 - Math.abs(Math.sin(t * Math.PI * 3)) * 0.24, -Dp / 2 + t * Dp]); } g.paint(T.flat, 0x2a221a).tube(pts, 0.006, 4); g.bone = LV_STEADY; g.paint(T.flat, 0xffc070, { em: 0.85, grime: 0 }); pts.forEach((p, i) => { if (i % 2) g.ball(p[0], p[1] - 0.04, p[2], 0.022, 0.03, 0.022, 7, 5); }); g.bone = 0; }
   for (const w of ['n', 'e', 's', 'w'] as const) { // pinned maps, photos, a shelf of odds and ends
     const L = wallLen(inst, w); g.push(...wpos(inst, w), wallYaw[w]);
-    for (let i = 0; i < 3; i++) { const X = r.range(-L / 2 + 0.6, L / 2 - 0.6); if (inst.doors.some(d => d.wall === w && Math.abs(d.at * wallSign[w] - X) < 1.5)) continue; g.push(X, r.range(1.35, 1.6), 0.03, 0, 0, r.range(-0.05, 0.05)); g.paint(T.signs, 0xf0e4cc); g.card(0, 0, 0, 0.42, 0.42, g.cell(r.pick([S.map, S.map, S.notice, S.paint1, S.paint3, S.meg]))); g.pop(); if (i === 0) { g.paint(T.wood, 0x7a5a38).box(X, 2.0, 0.12, 0.9, 0.03, 0.2); for (let q = 0; q < 4; q++) { g.paint(T.flat, r.pick([0xb5442f, 0x5a7a6a, 0xd0a43a, 0x8a8a80]), { gloss: 0.5 }).cyl(X - 0.33 + q * 0.2, 2.03, 0.12, 0.05, 0.05, r.range(0.09, 0.2), 9); } } }
+    for (let i = 0; i < 3; i++) { const X = r.range(-L / 2 + 0.6, L / 2 - 0.6); if (inst.doors.some(d => d.wall === w && Math.abs(d.at * wallSign[w] - X) < 1.5)) continue; const o = wpos(inst, w); if ([-0.5, 0, 0.5].some(e => { const q = rotY(X + e, -0.3, wallYaw[w]); return hubOpen(shape, o[0] + q.x, o[2] + q.z + mid); })) continue; /* that wall has been dug away */ g.push(X, r.range(1.35, 1.6), 0.03, 0, 0, r.range(-0.05, 0.05)); g.paint(T.signs, 0xf0e4cc); g.card(0, 0, 0, 0.42, 0.42, g.cell(r.pick([S.map, S.map, S.notice, S.paint1, S.paint3, S.meg]))); g.pop(); if (i === 0) { g.paint(T.wood, 0x7a5a38).box(X, 2.0, 0.12, 0.9, 0.03, 0.2); for (let q = 0; q < 4; q++) { g.paint(T.flat, r.pick([0xb5442f, 0x5a7a6a, 0xd0a43a, 0x8a8a80]), { gloss: 0.5 }).cyl(X - 0.33 + q * 0.2, 2.03, 0.12, 0.05, 0.05, r.range(0.09, 0.2), 9); } } }
     g.pop();
   }
   g.pop();

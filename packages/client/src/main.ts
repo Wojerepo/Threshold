@@ -97,7 +97,7 @@ const recorder = () => itemDef(state.view?.self.hands?.itemId ?? '')?.device?.ki
 /** Not a piece of furniture: the ghost shows which section of ground would be cleared. */
 const DIGGING = 'dig';
 function ghost() {
-  if (building === DIGGING && !state.view?.self.carrying) { const v = state.view; if (!v?.base || v.pose.room !== 'hub') return null; const c = digTarget(v.base, v.pose.x, v.pose.z, v.pose.yaw); if (!c) return null; const r = cellRect(...c); return { itemId: DIGGING, x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, rot: 0, valid: !v.self.action && !digRefusal(v.base, ...c), cell: c }; }
+  if (building === DIGGING && !state.view?.self.carrying) { const v = state.view; if (!v?.base || v.pose.room !== 'hub' || v.self.action) return null; const c = digTarget(v.base, v.pose.x, v.pose.z, v.pose.yaw); if (!c) return null; const r = cellRect(...c); return { itemId: DIGGING, x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, rot: 0, valid: !digRefusal(v.base, ...c), cell: c }; }
   const v = state.view, itemId = v?.self.carrying?.itemId ?? building; if (!v || !itemId || v.pose.room !== 'hub') return null;
   const p = renderer.floorPoint(v), d = itemDef(itemId)?.furniture, r = v.rooms.get('hub'); if (!p || !d || !r) return null;
   const s0 = snapPlacement(d, p.x, p.z, v.pose.yaw + Math.PI + ghostRot), snap = s0.rot; if (d.structure) { p.x = s0.x; p.z = s0.z; } const o = furnitureObb({ ...p, rot: snap }, d), c = Math.abs(Math.cos(snap)), s = Math.abs(Math.sin(snap)), ex = o.hw * c + o.hd * s, ez = o.hw * s + o.hd * c;

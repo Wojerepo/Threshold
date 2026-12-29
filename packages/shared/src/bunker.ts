@@ -41,9 +41,16 @@ export function digRefusal(s: Shape, i: number, j: number): string | null {
   if (s.dug.length >= DIG_MAX[Math.min(DIG_MAX.length - 1, s.tier)]!) return s.tier < HUB_TIERS.length - 1 ? 'The roof will not take more. Reinforce the base first.' : 'The roof will not take more.';
   return null;
 }
-/** The section someone is facing: the first solid one along their view. */
+/** The section someone is facing: the first solid one along their view, or the reachable one beside it when they aim into a corner. */
 export function digTarget(s: Shape, x: number, z: number, yaw: number, reach = 2.6): [number, number] | null {
-  const dx = -Math.sin(yaw), dz = -Math.cos(yaw); for (let t = 0; t <= reach; t += 0.05) { const px = x + dx * t, pz = z + dz * t; if (!hubOpen(s, px, pz)) return pz <= -HUB_D / 2 + 1e-6 ? null : cellOf(px, pz); } return null;
+  const dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+  for (let t = 0; t <= reach; t += 0.05) {
+    const px = x + dx * t, pz = z + dz * t; if (hubOpen(s, px, pz)) continue; if (pz <= -HUB_D / 2 + 1e-6) return null;
+    const [i, j] = cellOf(px, pz); if (!digRefusal(s, i, j)) return [i, j]; let best: [number, number] = [i, j], near = 1.6;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { if (digRefusal(s, i + a, j + b)) continue; const r = cellRect(i + a, j + b), d = Math.hypot((r.x0 + r.x1) / 2 - px, (r.z0 + r.z1) / 2 - pz); if (d < near) { near = d; best = [i + a, j + b]; } }
+    return best;
+  }
+  return null;
 }
 /** Room width and the inner walls that follow the dug outline. Walls run so that their local +z side faces the room. */
 export function hubPlan(s: Shape): { w: number; d: number; walls: HubWall[] } {
