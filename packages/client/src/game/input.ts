@@ -3,7 +3,7 @@ import type { Settings } from '@threshold/shared';
 export class Input {
   held = new Set<string>(); private dyaw = 0; private dpitch = 0; locked = false; noLock = false; private crouchOn = false; enabled = false;
   onAction: (a: string, down: boolean) => void = () => {}; onUnlock: () => void = () => {};
-  settings: Settings; private el: HTMLElement;
+  private edge = 0; settings: Settings; private el: HTMLElement;
   constructor(el: HTMLElement, settings: Settings) {
     this.el = el; this.settings = settings;
     addEventListener('keydown', e => this.key(e, true)); addEventListener('keyup', e => this.key(e, false));
@@ -12,6 +12,8 @@ export class Input {
     document.addEventListener('pointerlockerror', () => { this.noLock = true; });
     addEventListener('mousemove', e => {
       if (!this.enabled || !(this.locked || this.noLock)) return;
+      // without pointer lock the cursor runs out of screen: keep turning while it rests at an edge
+      if (this.noLock && !this.locked) this.edge = e.clientX < innerWidth * 0.05 ? 1 : e.clientX > innerWidth * 0.95 ? -1 : 0;
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // browsers sometimes report one huge jump on lock
       const k = 0.0021 * this.settings.sensitivity; this.dyaw -= e.movementX * k; this.dpitch -= e.movementY * k * (this.settings.invertY ? -1 : 1);
     });
@@ -34,7 +36,7 @@ export class Input {
   private on(a: string) { return this.held.has(this.settings.keys[a] ?? ''); }
   sample(dt: number, active: boolean) {
     const l = this.held.has('ArrowLeft') ? 1 : 0, r = this.held.has('ArrowRight') ? 1 : 0, u = this.held.has('ArrowUp') ? 1 : 0, d = this.held.has('ArrowDown') ? 1 : 0;
-    const out = { mx: +this.on('right') - +this.on('left'), mz: +this.on('forward') - +this.on('back'), dyaw: this.dyaw + (l - r) * 2.2 * dt, dpitch: this.dpitch + (u - d) * 1.5 * dt, sprint: this.on('sprint'), crouch: this.settings.holdCrouch ? this.on('crouch') : this.crouchOn };
+    const out = { mx: +this.on('right') - +this.on('left'), mz: +this.on('forward') - +this.on('back'), dyaw: this.dyaw + (l - r + (this.noLock && !this.locked ? this.edge * 0.8 : 0)) * 2.2 * dt, dpitch: this.dpitch + (u - d) * 1.5 * dt, sprint: this.on('sprint'), crouch: this.settings.holdCrouch ? this.on('crouch') : this.crouchOn };
     this.dyaw = this.dpitch = 0; return active ? out : { ...out, mx: 0, mz: 0, dyaw: 0, dpitch: 0, sprint: false };
   }
 }

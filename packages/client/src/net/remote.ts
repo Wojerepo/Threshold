@@ -1,3 +1,4 @@
+import './polyfill.ts';
 import { Client as Colyseus, type Room } from '@colyseus/sdk';
 import { PROTOCOL, type Command, type GameEvent, type HelloOk, type Snapshot } from '@threshold/shared';
 import type { Session } from '../contracts.ts';

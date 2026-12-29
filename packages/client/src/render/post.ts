@@ -26,7 +26,7 @@ void main(){
     float ln=floor(uv.y*mix(60.,22.,h1(sl+3.))), on=step(1.-tear*.10-uTransit*.5*uStrobe,h1(ln*1.7+tk)); uv.x+=on*(h1(ln+tk*3.)-.5)*(.035+.13*uTransit*uStrobe)*tear;
     uv.x+=(h1(floor(uv.y*uRes.y*.5)+tk*5.)-.5)*.0022*tear;
   }
-  float deep=max(smoothstep(.35,.95,stab)*G,uTransit*G*.9); if(deep>.02){ vec2 bs=vec2(18.*asp,18.), b=floor(uv*bs); float m=h2(b+sl*3.1), m2=h2(floor(b*.34)+sl); smear=step(1.-deep*.34,m)*step(.42,m2)*deep; uv+=smear*(vec2(h2(b+7.),h2(b+11.))-.5)*vec2(.09,.045); float col=floor(uv.x*uRes.x*.33); float ps=step(1.-deep*.22,n1(col*.035+sl*2.))*step(.5,h1(floor(col*.06)+sl)); uv.y=mix(uv.y,floor(uv.y*9.)/9.+.02*h1(col),ps*deep*.55*smoothstep(.2,.6,abs(uv.y-.5)+.2)); }
+  float deep=max(smoothstep(.35,.95,stab)*G,uTransit*G*.9); if(deep>.02){ vec2 bs=vec2(18.*asp,18.), b=floor(uv*bs); float m=h2(b+sl*3.1), m2=h2(floor(b*.34)+sl); smear=step(1.-deep*.26,m)*step(.42,m2)*deep; uv+=smear*(vec2(h2(b+7.),h2(b+11.))-.5)*vec2(.09,.045); float col=floor(uv.x*uRes.x*.33); float ps=step(1.-deep*.22,n1(col*.035+sl*2.))*step(.5,h1(floor(col*.06)+sl)); uv.y=mix(uv.y,floor(uv.y*9.)/9.+.02*h1(col),ps*deep*.55*smoothstep(.2,.6,abs(uv.y-.5)+.2)); }
   uv=clamp(uv,.0015,.9985);
   float ab=uOn.z*(.0009+r2*.0032+G*(san*.0045+prox*.0055+stab*.005)*(.35+r2*2.4)+uTransit*.012*G+uCam*r2*.004); vec2 dir=c*ab*2.4+vec2(ab*.45,0.)*G*min(1.,san+prox+stab);
   vec3 col=vec3(texture(tS,uv+dir).r,texture(tS,uv).g,texture(tS,uv-dir).b);
@@ -36,8 +36,7 @@ void main(){
   if(uCam>0.||uDown>0.){ float k=max(uCam*smoothstep(.09,.34,r2)*.6,uDown*.35*smoothstep(.02,.3,r2)); vec2 q=px2(); vec3 s=col; for(int i=0;i<6;i++){ float a=float(i)*1.047; s+=min(texture(tS,uv+vec2(cos(a),sin(a)*asp)*.0055*k*2.).rgb,vec3(4.)); } col=mix(col,s/7.,min(1.,k*1.8)); }
   // grade
   if(uSub>0.) col=mix(col,col*vec3(.45,.95,1.05),uSub);
-  col=aces(col*uBright*.92); float l=dot(col,vec3(.3,.59,.11)); float sat=uSat*(1.-inj*.45-san*.22-uDown*.4); col=mix(vec3(l),col,sat)*uTint; col=(col-.42)*(uCon+inj*.1)+.42; col=max(col,0.);
-  col=pow(col,vec3(1./2.05));
+  col=aces(col*uBright*.92); float l=dot(col,vec3(.3,.59,.11)); float sat=uSat*.86*(1.-inj*.45-san*.22-uDown*.4); col=mix(vec3(l),col,sat)*uTint; col=pow(max(col,0.),vec3(1./2.1)); { float ct=uCon+inj*.1; col=mix(col,clamp((col-.45)*ct+.45,0.,1.),smoothstep(0.,.22,l)*.9+.1); }
   float vg=smoothstep(.95,.18,length(c*vec2(1.05,1.))*(1.+san*.18+prox*.12+uCam*.35+uDown*.6)); col*=mix(1.,vg,.42+.2*san+.2*uCam);
   float beat=.5+.5*sin(uTime*mix(1.6,4.6,uStrobe)); col=mix(col,vec3(.30,.02,.015)*(.6+l),smoothstep(.12,.62,r2*1.6)*clamp(inj*(.55+.3*beat)+uHurt*.8,0.,.85));
   // tape
@@ -49,7 +48,7 @@ void main(){
 }`.replace('vec2 q=px2(); ', '');
 
 const pass = (frag: string, u: Record<string, { value: unknown }>) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: V, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false });
-export interface PostState { sanity: number; stability: number; proximity: number; injury: number; transit: number; cam: number; submerged: number; downed: number; hurt: number; tint: [number, number, number]; sat: number; contrast: number; fade: number; time: number; tick: number }
+export interface PostState { sanity: number; stability: number; proximity: number; injury: number; transit: number; cam: number; submerged: number; downed: number; hurt: number; tint: [number, number, number]; sat: number; contrast: number; fade: number; exposure: number; time: number; tick: number }
 
 export class Post {
   scene: THREE.WebGLRenderTarget; private a: THREE.WebGLRenderTarget; private b: THREE.WebGLRenderTarget; private prev: THREE.WebGLRenderTarget; private prev2: THREE.WebGLRenderTarget;
@@ -75,7 +74,7 @@ export class Post {
       // hold an old frame for a few ticks so smeared blocks show where things used to be
       if (++this.held > 5) { this.held = 0; const t = this.prev; this.prev = this.prev2; this.prev2 = t; this.bright.uniforms.t!.value = this.scene.texture; (this.bright.uniforms.px!.value as THREE.Vector2).set(1.2 / W, 1.2 / H); this.bright.uniforms.th!.value = 0; this.draw(this.bright, this.prev2); }
     }
-    const u = this.comp.uniforms, st = set.flicker ? 1 : 0, g = set.glitch; u.tS!.value = this.scene.texture; u.tB!.value = this.a.texture; u.tP!.value = this.prev.texture; (u.uRes!.value as THREE.Vector2).set(W, H); u.uTime!.value = s.time % 1000; u.uTick!.value = s.tick % 1000; u.uStrobe!.value = st; u.uBright!.value = set.brightness; u.uGrain!.value = set.grain ? 1 : 0;
+    const u = this.comp.uniforms, st = set.flicker ? 1 : 0, g = set.glitch; u.tS!.value = this.scene.texture; u.tB!.value = this.a.texture; u.tP!.value = this.prev.texture; (u.uRes!.value as THREE.Vector2).set(W, H); u.uTime!.value = s.time % 1000; u.uTick!.value = s.tick % 1000; u.uStrobe!.value = st; u.uBright!.value = set.brightness * s.exposure; u.uGrain!.value = set.grain ? 1 : 0;
     u.uTransit!.value = s.transit; u.uCam!.value = s.cam; u.uSub!.value = s.submerged; u.uDown!.value = s.downed; u.uHurt!.value = s.hurt; u.uCrt!.value = this.crt; u.uSat!.value = s.sat; u.uCon!.value = s.contrast; u.uFade!.value = s.fade;
     (u.uC!.value as THREE.Vector4).set(s.sanity * g, s.stability * g, s.proximity * g, s.injury); (u.uOn!.value as THREE.Vector4).set(g, set.warp ? 1 : 0, set.aberration ? 1 : 0, set.scanlines ? 1 : 0); (u.uTint!.value as THREE.Vector3).set(...s.tint);
     this.draw(this.comp, null);

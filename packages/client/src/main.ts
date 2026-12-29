@@ -5,7 +5,7 @@ import type { IAudio, IRenderer, IUI, MenuHost, Pick, Session } from './contract
 import { createRenderer } from './render/index.ts';
 import { createUI } from './ui/index.ts';
 import { createAudio } from './audio/index.ts';
-import { connectRemote } from './net/remote.ts';
+import { connectRemote, type RemoteSession } from './net/remote.ts';
 import { VoiceChat } from './net/voice.ts';
 import { ClientState } from './game/state.ts';
 import { Input } from './game/input.ts';
@@ -25,11 +25,11 @@ function loadSettings(): Settings {
 let settings = loadSettings();
 const canvas = document.getElementById('view') as HTMLCanvasElement, root = document.getElementById('ui')!;
 let renderer: IRenderer, ui: IUI; const audio: IAudio = createAudio();
-let session: Session | null = null, state = new ClientState(), voice: VoiceChat | null = null, hostBase: string | null = null;
+let session: Session | null = null, state = new ClientState(), voice: VoiceChat | null = null, hostBase: { base: string; id: string } | null = null;
 const input = new Input(canvas, settings);
 const send = (c: Command) => session?.send(c);
 
-function saveSettings(s: Settings) { settings = s; input.settings = s; try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* fine */ } renderer.applySettings(s); audio.applySettings(s); ui.applySettings(s); }
+function saveSettings(s: Settings) { settings = s; input.settings = s; try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* fine */ } renderer.applySettings(s); audio.applySettings(s); ui.applySettings(s); voice?.applySettings(s); }
 
 async function start(s: Session) {
   session = s; state = new ClientState(); lastPick = null; ghostRot = 0;
@@ -40,19 +40,19 @@ async function start(s: Session) {
   };
   s.onClose = reason => { void leave(reason); };
   audio.unlock(); voice = s.mode === 'solo' ? null : new VoiceChat(s, audio, settings);
+  const note = (text: string, tone: 'info' | 'warn' | 'good') => { if (state.view) ui.onEvent({ e: 'toast', text, tone }, state.view); };
+  if (voice) voice.onError = m => note(m, 'warn');
+  if (s.mode !== 'solo') (s as RemoteSession).onStatus = st => note(st === 'reconnecting' ? 'Connection lost. Trying to get back in.' : 'Reconnected.', st === 'reconnecting' ? 'warn' : 'good');
 }
 async function leave(error?: string) {
   const s = session; session = null; voice?.dispose(); voice = null; input.enabled = false; input.unlock();
-  if (s) { await s.close().catch(() => {}); if (hostBase) await pull(hostBase).catch(() => {}); hostBase = null; }
+  if (s) { await s.close().catch(() => {}); if (hostBase) await pull(hostBase.base, hostBase.id).catch(() => {}); hostBase = null; }
   state = new ClientState(); ui.loading(null); ui.showMenu(error);
 }
-/** Copy server-side saves that are newer than ours back into local storage. */
-async function pull(base: string) {
-  const r = await fetch(`${base}/api/saves`).catch(() => null); if (!r?.ok) return;
-  for (const m of (await r.json()) as { id: string; updatedAt?: string }[]) {
-    const mine = await getSave(m.id); if (mine && m.updatedAt && mine.updatedAt >= m.updatedAt) continue;
-    const e = await fetch(`${base}/api/saves/${encodeURIComponent(m.id)}/export`); if (e.ok) await putSave((await e.json()) as SaveGame);
-  }
+/** After hosting, copy the base we hosted back into local storage if the server's copy is newer. */
+async function pull(base: string, id: string) {
+  const e = await fetch(`${base}/api/saves/${encodeURIComponent(id)}/export`); if (!e.ok) return;
+  const theirs = (await e.json()) as SaveGame, mine = await getSave(id); if (!mine || theirs.updatedAt > mine.updatedAt) await putSave(theirs);
 }
 const menu: MenuHost = {
   canHost: !!desktop,
@@ -70,7 +70,7 @@ const menu: MenuHost = {
       const up = await fetch(`${base}/api/saves/import`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(raw) });
       const saveId = up.ok ? raw.id : null;
       const s = await connectRemote({ address: desktop ? `127.0.0.1:${h.port}` : location.host, create: { saveId, name: raw.name }, playerName: settings.playerName, playerKey: settings.playerKey });
-      s.address = `${h.address}:${h.port}`; hostBase = base; await start(s);
+      s.address = `${h.address}:${h.port}`; hostBase = { base, id: raw.id }; await start(s);
     } catch (e) { ui.loading(null); ui.showMenu(e instanceof Error ? e.message : String(e)); }
   },
   async joinLobby(address, code) {
@@ -116,6 +116,7 @@ input.onAction = (a, down) => {
   }
 };
 input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
+document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 addEventListener('wheel', e => { if (state.view?.self.carrying) ghostRot += Math.sign(e.deltaY) * (Math.PI / 12); }, { passive: true });
 
 // ------------------------------------------------------------------ loop
@@ -137,6 +138,8 @@ try {
   renderer.applySettings(settings); audio.applySettings(settings); ui.applySettings(settings);
   addEventListener('resize', () => renderer.resize()); addEventListener('pointerdown', () => audio.unlock(), { once: true });
   ui.showMenu(); requestAnimationFrame(frame);
+  // served by a THRESHOLD server: lobbies can be hosted on it from the browser too
+  if (!desktop && location.protocol.startsWith('http')) fetch('./health').then(r => r.ok ? r.json() : null).then(j => { if (j && typeof j === 'object') { menu.canHost = true; if (!session) ui.showMenu(); } }).catch(() => {});
 } catch (e) { root.textContent = `THRESHOLD could not start: ${e instanceof Error ? e.message : e}. It needs WebGL 2.`; console.error(e); }
 // test hook used by the end-to-end suite
-Object.assign(globalThis, { __threshold: { get view() { return state.view; }, get session() { return session; }, send, items: ITEMS, input } });
+Object.assign(globalThis, { __threshold: { get view() { return state.view; }, get session() { return session; }, send, items: ITEMS, input, face: (y: number, p?: number) => state.face(y, p) } });

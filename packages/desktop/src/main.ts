@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RunningServer, ServerOptions } from '../../server/src/lib.ts';
 
+// Solo saves and settings live in the page's own storage, which belongs to its origin: the port must not change between launches.
+const HOME_PORTS = [47825, 47826, 47827, 47828];
 const LAN_PORT = 2567, smoke = process.argv.includes('--smoke-test');
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, 'resources');
 let server: RunningServer | null = null, hosting: Promise<{ address: string; port: number }> | null = null, win: BrowserWindow | null = null, origin = '';
@@ -57,7 +59,12 @@ async function start() {
   ses.setPermissionCheckHandler((_wc, perm, from, d) => ours(from) && (perm === 'media' ? d.mediaType === 'audio' : allow.has(perm)));
 
   const lib = await import(pathToFileURL(join(resources, 'server', 'lib.mjs')).href) as { startServer(o: ServerOptions): Promise<RunningServer> };
-  server = await lib.startServer({ port: 0, host: '127.0.0.1', dataDir: join(app.getPath('userData'), 'saves'), clientDir: join(resources, 'client') });
+  for (const port of [...HOME_PORTS, 0]) {
+    try { server = await lib.startServer({ port, host: '127.0.0.1', dataDir: join(app.getPath('userData'), 'saves'), clientDir: join(resources, 'client') }); break; }
+    catch (e) { if (!['EADDRINUSE', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '') || !port) throw e; }
+  }
+  if (!server) throw new Error('No local port is available.');
+  if (server.port !== HOME_PORTS[0] && !smoke) await dialog.showMessageBox({ type: 'warning', message: 'Your usual bases may not be listed', detail: `Another program is using port ${HOME_PORTS[0]}, where THRESHOLD keeps its solo saves. Nothing is lost: close that program and restart THRESHOLD to see them again.`, buttons: ['Continue'] });
   origin = `http://127.0.0.1:${server.port}`;
 
   const guard = <T>(f: () => T) => (e: IpcMainInvokeEvent) => { if (!ours(e.senderFrame?.url ?? '')) throw new Error('Refused'); return f(); };

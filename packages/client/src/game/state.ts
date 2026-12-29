@@ -25,6 +25,7 @@ export class ClientState {
     if (old && old.room === n.room) { const dx = old.x + this.err.x - n.x, dz = old.z + this.err.z - n.z; this.err = Math.hypot(dx, dz) < 1.5 ? { x: dx, z: dz } : { x: 0, z: 0 }; if (this.pending.length) { n.yaw = old.yaw; n.pitch = old.pitch; } } else this.err = { x: 0, z: 0 };
     this.st = n;
   }
+  face(yaw: number, pitch = 0) { if (this.st) { this.st.yaw = yaw; this.st.pitch = pitch; } }
   /** Run one frame of input locally and queue it for the host. Returns inputs to send. */
   frame(inp: { mx: number; mz: number; dyaw: number; dpitch: number; sprint: boolean; crouch: boolean }, dt: number, now: number): InputCmd | null {
     const v = this.view, s = this.st; if (!v || !s) return null;

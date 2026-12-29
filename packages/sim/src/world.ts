@@ -70,6 +70,7 @@ export class World {
     this.hint(p, 'start', 'The console by the sealed door picks a destination and opens the threshold. Your stash is on the other side of it.');
     return { ok: true };
   }
+  setHost(id: string) { for (const p of this.players.values()) p.isHost = p.id === id; }
   leave(id: string) {
     const p = this.players.get(id);
     if (!p) return;
@@ -744,6 +745,8 @@ export class World {
     if (run.anyEntered || run.reopened) { this.all({ e: 'runEnd', summary }); if (run.extracted.size) this.save.stats.extractions = (this.save.stats.extractions ?? 0) + 1; Hub.rollCatalog(this); }
     this.sound('threshold_seal', 'hub', 0, -this.hub.d / 2); this.touchBase();
   }
+  /** Test hook. */
+  testSpawn(id: string, room: string, x: number, z: number) { return this.run ? spawn(this, this.run, id, room, { x, z }) : null; }
   private director(run: Run, initial = false) {
     const minSan = Math.min(100, ...[...this.players.values()].filter(p => p.inRun && p.state === 'alive').map(p => p.g.sanity));
     const late = run.t > run.total * 0.6, black = run.blackoutUntil > run.t;

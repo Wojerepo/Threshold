@@ -51,6 +51,8 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
   const data = new Uint8Array(N * N * 4 * LAYERS);
   const A = fbm(4, 7, 11), B = fbm(16, 5, 23), C = fbm(64, 3, 37, 0.7), W = fbm(256, 1, 51), G = fbm(3, 6, 77);
   const at = (f: Field, x: number, y: number) => f[(y & M) * N + (x & M)]!;
+  /** field sampled with one axis stretched 2^s times, smoothly */
+  const strY = (f: Field, x: number, y: number, s: number) => { const k = 1 << s, q = Math.floor(y / k), t = (y - q * k) / k, u = t * t * (3 - 2 * t); return at(f, x, q) * (1 - u) + at(f, x, q + 1) * u; };
   const layer = (l: number, fn: Px) => {
     const o = new Float32Array(4); let p = l * N * N * 4;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -67,7 +69,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
     const cx = mod(x, 64) - 32, cy = mod(y, 64) - 32;
     const chev = Math.abs(cy + Math.abs(cx) * 0.7 - 6), dot = Math.hypot(cx, cy + 18);
     const m = Math.max(ss(3.2, 1.6, chev) * ss(24, 20, Math.abs(cx)), ss(4, 2.5, dot));
-    const stain = ss(0.5, 0.8, A[i]!), edge = ss(0.06, 0, Math.abs(A[i]! - 0.56)) * 0.5, seam = ss(1.5, 0, line(x, 512));
+    const stain = A[i]! * 0.35, edge = 0, seam = ss(1.5, 0, line(x, 512));
     const v = 0.9 + stripe * 0.05 - m * 0.13 - stain * 0.12 - edge * 0.07 - seam * 0.14 + (C[i]! - 0.5) * 0.06;
     set(o, v, 0.5 + stripe * 0.05 + m * 0.1 - seam * 0.2 + C[i]! * 0.12, 1, 1 - stain * 0.05 - edge * 0.05, 1 - stain * 0.17 - edge * 0.16);
   });
@@ -82,7 +84,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
     set(o, 0.7 + A[i]! * 0.22 + (B[i]! - 0.5) * 0.12 + (W[i]! - 0.5) * 0.05 - j * 0.22 - hole * 0.25 - crack * 0.25 - pit * 0.06, 0.55 + B[i]! * 0.12 - j * 0.25 - hole * 0.4 - crack * 0.35 - pit * 0.2, 1, 0.99, 0.96);
   });
   layer(T.corrugated, (x, y, i, o) => {
-    const wv = 0.5 + 0.5 * Math.cos((x / 64) * 6.283), rust = ss(0.52, 0.72, A[i]! + (B[i]! - 0.5) * 0.25 + ss(200, 0, y) * 0.12), streak = ss(0.55, 0.9, at(C, x, y >> 5)) * 0.18;
+    const wv = 0.5 + 0.5 * Math.cos((x / 64) * 6.283), rust = ss(0.52, 0.72, A[i]! + (B[i]! - 0.5) * 0.25 + ss(200, 0, y) * 0.12), streak = ss(0.55, 0.9, strY(C, x, y, 5)) * 0.18;
     const seam = ss(2, 0.5, line(y, 512)), v = 0.62 + wv * 0.28 - streak - seam * 0.25 + (W[i]! - 0.5) * 0.04;
     o[0] = v * (1 - rust) + rust * (0.52 + B[i]! * 0.25); o[1] = v * (1 - rust) + rust * (0.32 + B[i]! * 0.16); o[2] = v * (1 - rust) + rust * (0.2 + B[i]! * 0.08);
     o[3] = 0.2 + wv * 0.6 + rust * C[i]! * 0.15;
@@ -93,7 +95,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
   });
   layer(T.rock, (x, y, i, o) => {
     const r = Math.abs(A[i]! - 0.5) * 2, st = 0.5 + 0.5 * Math.sin((y / 512) * 6.283 * 9 + A[i]! * 12), k = ss(0.05, 0, r);
-    set(o, 0.55 + B[i]! * 0.3 + st * 0.08 + C[i]! * 0.1 - k * 0.22, 0.2 + B[i]! * 0.5 + st * 0.12 - k * 0.3 + C[i]! * 0.12, 1, 0.98, 0.95);
+    set(o, 0.55 + B[i]! * 0.3 + st * 0.08 + C[i]! * 0.1 - k * 0.09, 0.2 + B[i]! * 0.5 + st * 0.12 - k * 0.1 + C[i]! * 0.12, 1, 0.98, 0.95);
   });
   layer(T.brick, (x, y, i, o) => {
     const row = Math.floor(y / 32), ox = x + (row & 1) * 32, g = ss(3.2, 1.4, Math.min(line(ox, 64), line(y, 32))), id = at(W, (Math.floor(ox / 64) & 7) * 31, row * 17);
@@ -105,7 +107,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
       const pet = 0.52 + 0.17 * Math.cos(a * 6) + 0.08 * Math.cos(a * 11), leaf = Math.abs(u - 0.36 - 0.22 * Math.sin(v * 5)) - 0.05 * (1 - Math.abs(v));
       return Math.max(ss(0.03, -0.01, Math.abs(r - pet) - 0.035), ss(0.2, 0.17, r) * ss(0.09, 0.12, r), ss(0.03, 0, leaf) * ss(1, 0.8, Math.abs(v)), ss(0.32, 0.3, r) * ss(0.26, 0.28, r));
     };
-    const m = Math.min(1, cell(x, y) + cell(x + 128, y + 128) * 0.55), st = ss(0.55, 0.8, A[i]!);
+    const m = Math.min(1, cell(x, y) + cell(x + 128, y + 128) * 0.55), st = A[i]! * 0.4;
     set(o, 0.78 + m * 0.17 - st * 0.12 + (C[i]! - 0.5) * 0.05, 0.45 + m * 0.2 + C[i]! * 0.08, 1, 1 - st * 0.03, 1 - m * 0.08 - st * 0.08);
   });
   layer(T.siding, (x, y, i, o) => {
@@ -113,7 +115,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
     set(o, 0.9 - lap * 0.38 + p * 0.05 - e * 0.15 - dirt * 0.13 + (at(C, x >> 3, y) - 0.5) * 0.06, 0.2 + (1 - p) * 0.6, 1, 1 - dirt * 0.01, 1 - dirt * 0.05);
   });
   layer(T.carpet, (x, y, i, o) => {
-    const loop = 0.5 + 0.5 * Math.sin(x * 0.785) * Math.sin(y * 0.785), w = ss(0.55, 0.85, A[i]!);
+    const loop = 0.5 + 0.5 * Math.sin(x * 0.785) * Math.sin(y * 0.785), w = A[i]! * 0.4;
     set(o, 0.66 + W[i]! * 0.2 + loop * 0.07 + (B[i]! - 0.5) * 0.12 - w * 0.17, 0.3 + W[i]! * 0.45 + loop * 0.1, 1, 1 - w * 0.03, 1 - w * 0.1);
   });
   layer(T.planks, (x, y, i, o) => {
@@ -127,7 +129,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
   layer(T.hotelcarpet, (x, y, i, o) => { // interlocking ogees; pattern areas are pushed toward gold, field stays the tint
     const u = mod(x, 256) / 128 - 1, v = mod(y, 256) / 128 - 1, r = Math.hypot(u, v), r2 = Math.hypot(Math.abs(u) - 1, Math.abs(v) - 1), a = Math.atan2(v, u);
     const p = Math.max(ss(0.04, 0.01, Math.abs(r - 0.68 - 0.06 * Math.cos(a * 8)) - 0.05), ss(0.04, 0.01, Math.abs(r2 - 0.42) - 0.05), ss(0.03, 0, Math.abs(r - 0.28 - 0.1 * Math.cos(a * 4)) - 0.03), ss(0.13, 0.1, r));
-    const w = 0.7 + W[i]! * 0.2 + (B[i]! - 0.5) * 0.1 - ss(0.55, 0.85, A[i]!) * 0.12;
+    const w = 0.7 + W[i]! * 0.2 + (B[i]! - 0.5) * 0.1 - A[i]! * 0.06;
     o[0] = w * (0.8 + p * 0.2); o[1] = w * (0.74 + p * 0.24); o[2] = w * (0.74 + p * 0.02); o[3] = 0.3 + W[i]! * 0.4 + p * 0.1;
   });
   layer(T.grate, (x, y, i, o) => {
@@ -136,18 +138,18 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
   });
   layer(T.snow, (x, y, i, o) => set(o, 0.86 + A[i]! * 0.1 + (W[i]! - 0.5) * 0.05, 0.3 + A[i]! * 0.45 + C[i]! * 0.12, 0.98, 0.99, 1));
   layer(T.droptile, (x, y, i, o) => { // 60 cm tiles in a T-bar grid
-    const g = ss(7, 5.5, Math.min(line(x, 256), line(y, 256))), pin = ss(0.72, 0.8, C[i]!) * (1 - g), ring = A[i]!, st = ss(0.6, 0.72, ring), e = ss(0.03, 0, Math.abs(ring - 0.61));
+    const g = ss(7, 5.5, Math.min(line(x, 256), line(y, 256))), pin = ss(0.72, 0.8, C[i]!) * (1 - g), st = A[i]! * 0.2, e = 0;
     const id = at(W, Math.floor(x / 256) * 91 + 13, Math.floor(y / 256) * 71 + 3) * 0.06;
     set(o, 0.84 + id - pin * 0.2 + g * 0.1 - st * 0.12 - e * 0.13, 0.5 - pin * 0.3 + g * 0.35, 1, 1 - st * 0.07 - e * 0.05, 1 - st * 0.2 - e * 0.14);
   });
   layer(T.plaster, (x, y, i, o) => {
     const c = ss(0.01, 0.002, Math.abs(A[i]! - 0.46)) * ss(0.5, 0.6, at(G, x, y + 60));
-    set(o, 0.84 + (B[i]! - 0.5) * 0.12 + (A[i]! - 0.5) * 0.12 - c * 0.3, 0.45 + B[i]! * 0.3 + C[i]! * 0.12 - c * 0.3, 1, 0.99, 0.96);
+    set(o, 0.84 + (B[i]! - 0.5) * 0.12 + (A[i]! - 0.5) * 0.12 - c * 0.15, 0.45 + B[i]! * 0.3 + C[i]! * 0.12 - c * 0.3, 1, 0.99, 0.96);
   });
   layer(T.fabric, (x, y, i, o) => { const w = Math.sin(x * 0.785) * Math.sin(y * 0.785 + (x & 8 ? 3.14 : 0)); set(o, 0.8 + w * 0.09 + (B[i]! - 0.5) * 0.14 + (W[i]! - 0.5) * 0.08, 0.5 + w * 0.3); });
   layer(T.wood, (x, y, i, o) => { const k = at(A, x >> 1, y * 3), g = 0.5 + 0.5 * Math.sin(k * 45 + y * 0.03); set(o, 0.7 + g * 0.12 + k * 0.12 + (at(C, x >> 3, y) - 0.5) * 0.1, 0.5 + g * 0.08, 1, 0.98, 0.95); });
   layer(T.paintmetal, (x, y, i, o) => {
-    const chip = ss(0.75, 0.79, B[i]! * 0.6 + A[i]! * 0.5), scr = ss(0.86, 0.97, at(C, x >> 4, y)) * 0.07;
+    const chip = ss(0.86, 0.9, B[i]! * 0.6 + A[i]! * 0.5), scr = ss(0.86, 0.97, at(C, x >> 4, y)) * 0.07;
     o[0] = (0.86 - scr) * (1 - chip) + chip * 0.42; o[1] = (0.86 - scr) * (1 - chip) + chip * 0.3; o[2] = (0.86 - scr) * (1 - chip) + chip * 0.22; o[3] = 0.6 - chip * 0.35 + W[i]! * 0.03;
   });
   layer(T.rust, (x, y, i, o) => { const k = A[i]! * 0.6 + B[i]! * 0.4; o[0] = 0.5 + k * 0.4; o[1] = 0.36 + k * 0.32; o[2] = 0.26 + k * 0.26; o[3] = 0.3 + C[i]! * 0.5; });
@@ -165,7 +167,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
     const ray = ss(0.012, 0.004, Math.abs(k - (k > 0.5 ? 1 : 0)) * r * 0.45), ring = ss(0.013, 0.005, Math.abs(mod(r + sag, 0.095) - 0.0475)) * ss(0.98, 0.9, r + at(A, x, y) * 0.35 - 0.1);
     set(o, 0.95, Math.max(ray, ring) * 0.95);
   });
-  layer(T.grime, (x, y, i, o) => { o[0] = G[i]!; o[1] = at(A, x + 77, y + 31); o[2] = at(C, x >> 3, y >> 0) * 0.6 + G[i]! * 0.4; o[3] = B[i]!; });
+  layer(T.grime, (x, y, i, o) => { o[0] = G[i]!; o[1] = at(A, x + 77, y + 31); o[2] = strY(B, x, y, 3) * 0.7 + A[i]! * 0.3; o[3] = B[i]!; });
 
   // canvas-drawn layers
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = N;
@@ -234,7 +236,7 @@ export function buildTextures(aniso: number): THREE.DataArrayTexture {
     inCell(c, D.tally, null, () => { for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) { const x = 14 + q * 56, y = 16 + r * 36; for (let k = 0; k < 4; k++) spray(W1, 3.5, [x + k * 10, y, x + k * 10 + rnd() * 3, y + 24]); if (r * 2 + q < 5) spray(W1, 3.5, [x - 5, y + 20, x + 38, y + 4]); } });
     inCell(c, D.drip, null, () => { for (let k = 0; k < 11; k++) { const x = 8 + k * 11, l = 24 + rnd() * 96; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - 6, 0); c.lineTo(x + 6, 0); c.lineTo(x + 1.4, l); c.lineTo(x - 1.4, l); c.fill(); } });
     inCell(c, D.fern, null, c => { c.strokeStyle = '#cfe0b8'; for (let k = 0; k < 26; k++) { c.lineWidth = 3.4; const y = 122 - k * 4.4, l = 50 * Math.sin((k + 3) / 30 * 3.1); c.beginPath(); c.moveTo(64, y); c.quadraticCurveTo(64 - l * 0.6, y - 12, 64 - l, y - 5); c.moveTo(64, y); c.quadraticCurveTo(64 + l * 0.6, y - 12, 64 + l, y - 5); c.stroke(); } });
-    inCell(c, D.crack, null, () => { for (let k = 0; k < 7; k++) { let x = 64, y = 64; const p = [x, y], a = rnd() * 6.3; for (let j = 0; j < 7; j++) { x += Math.cos(a) * 9 + (rnd() - 0.5) * 11; y += Math.sin(a) * 9 + (rnd() - 0.5) * 11; p.push(x, y); } spray('#ffffff', 2.6, p); } });
+    inCell(c, D.crack, null, () => { for (let k = 0; k < 7; k++) { let x = 64, y = 64; const p = [x, y], a = rnd() * 6.3; for (let j = 0; j < 7; j++) { x += Math.cos(a) * 9 + (rnd() - 0.5) * 11; y += Math.sin(a) * 9 + (rnd() - 0.5) * 11; p.push(x, y); } spray('#ffffff', 1.3, p); } });
     inCell(c, D.chain, null, c => { c.strokeStyle = '#d8d8d8'; c.lineWidth = 3.2; for (let k = -8; k < 18; k++) { c.beginPath(); c.moveTo(k * 16, 0); c.lineTo(k * 16 + 128, 128); c.moveTo(k * 16, 0); c.lineTo(k * 16 - 128, 128); c.stroke(); } });
     inCell(c, D.confetti, null, c => { for (let k = 0; k < 90; k++) { c.save(); c.translate(rnd() * 128, rnd() * 128); c.rotate(rnd() * 6); c.fillStyle = ['#d8574a', '#e8c04a', '#4a9ad8', '#6ac06a', '#c86ac0'][k % 5]!; c.fillRect(-3, -1.6, 6, 3.2); c.restore(); } });
     inCell(c, D.ring, null, c => { c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.stroke(); });
