@@ -29,6 +29,13 @@ const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.t
 const REMAINS = 0.9;
 const NEEDS_VIDEO = new Set([...ENTITIES.values()].filter(e => e.doc.needsVideo).map(e => e.doc.archive));
 interface Framed { subject: string; title: string; q: number; alerts?: Entity; why?: FrameFault; dead?: boolean }
+/** Whether the sky of an open level is bright enough to see and photograph by. */
+export const daylight = (f: FloorDef): boolean => {
+  const s = f.palette.sky; if (!s) return false;
+  const lum = (((s.low >> 16) & 255) * 0.3 + ((s.low >> 8) & 255) * 0.59 + (s.low & 255) * 0.11) / 255;
+  return lum * f.palette.ambient > 0.3 || (s.sun?.k ?? 0) >= 1;
+};
+
 export class World {
   save: SaveGame; time: number; rng: Rng; route: Route.RouteState;
   players = new Map<string, Player>();
@@ -202,6 +209,7 @@ export class World {
   hasRadio(p: Player) { return this.packs(p).some(c => c.items.some(i => i.itemId === 'item.tech.radio' && i.on && (i.dur ?? 0) > 0)); }
   roomLit(r: RoomInst): boolean {
     if (r.id === 'hub') return this.power.state !== 'blackout';
+    if (r.features.outdoor && !r.features.dark && this.run && daylight(this.run.floor)) return true; // no fuse for the sun
     if (this.run && this.run.blackoutUntil > this.run.t) return false;
     return !r.features.dark && r.lights.some(l => !l.broken);
   }
