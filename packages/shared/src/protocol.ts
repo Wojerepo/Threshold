@@ -158,7 +158,7 @@ export type GameEvent =
   | { e: 'transit' }                   // passed a door: flash the corrupted frame
   | { e: 'shift' }                     // a nearby room rearranged
   /** something was struck. `mine`: by you. stop = it did nothing to it. fx, fz: where the blow came from */
-  | { e: 'blow'; kind: 'hit' | 'kill' | 'stop' | 'wall' | 'door'; room: string; x: number; z: number; power: number; id?: string; fx?: number; fz?: number; same?: boolean; mine: boolean }
+  | { e: 'blow'; kind: 'hit' | 'kill' | 'stop' | 'wall' | 'door'; room: string; x: number; z: number; power: number; id?: string; /** how high up */ y?: number; fx?: number; fz?: number; same?: boolean; mine: boolean }
   | { e: 'hurt'; amount: number; from?: string }
   | { e: 'died'; text: string } | { e: 'respawned' }
   | { e: 'runStart'; floorId: string } | { e: 'runEnd'; summary: RunSummary }

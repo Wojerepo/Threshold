@@ -520,7 +520,7 @@ export class World {
   /** Tell everyone who could see it that something was struck, so it can flinch on their screens too. */
   blow(p: Player | null, e: Entity | null, kind: 'hit' | 'kill' | 'stop' | 'wall' | 'door', x: number, z: number, power: number) {
     const room = e?.room ?? p?.m.room ?? 'hub'; if (kind === 'wall' || kind === 'door' || kind === 'stop') this.sound('clank', room, x, z, 0.5 + power * 0.5);
-    for (const q of this.near({ room, x, z }, 40)) this.emit(q, { e: 'blow', kind, room, x, z, power, ...(e ? { id: e.id } : {}), ...(p ? { fx: p.m.x, fz: p.m.z, same: p.m.room === room } : {}), mine: q === p });
+    for (const q of this.near({ room, x, z }, 40)) this.emit(q, { e: 'blow', kind, room, x, z, power, ...(e ? { id: e.id, y: clamp(e.def.height * 0.6, 0.3, 1.3) } : {}), ...(p ? { fx: p.m.x, fz: p.m.z, same: p.m.room === room } : {}), mine: q === p });
   }
   /** The swing found a wall or something solid. It rings, and that is all. */
   private clank(p: Player, reach: number) {

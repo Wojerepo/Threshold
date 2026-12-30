@@ -162,7 +162,7 @@ export function createUI(deps: UIDeps): IUI {
         case 'shot': hud.toast(ev.shot.subject ? `Captured: ${ev.title}` : 'Nothing useful in frame', ev.shot.subject ? 'good' : 'info'); break;
         case 'milestone': hud.toast(ev.text, 'good'); break;
         case 'kick': this.showMenu(ev.reason); break;
-        case 'hurt': case 'ping': hud.onEvent(ev, v); break;
+        case 'hurt': case 'blow': case 'ping': hud.onEvent(ev, v); break;
       }
     },
     caption: (t, d) => { if (mode === 'game') hud.caption(t, d); },

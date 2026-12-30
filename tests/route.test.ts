@@ -43,10 +43,9 @@ describe('the threshold console', () => {
     w.power.stored = 100; const d = [...w.route.digits]; b.p.station = null; b.cmd({ t: 'route', op: 'digit', i: 0, v: 1 }); expect(w.route.digits).toEqual(d);
     b.p.station = 'selector'; b.cmd({ t: 'route', op: 'carrier', i: 0, v: 1 }); expect(w.route.on).toBe(true); b.p.station = null; for (let i = 0; i < 400; i++) w.tick(0.05); expect(w.route.on).toBe(false);
   });
-  it('gets harder with depth but never impossible', () => {
-    const out: Record<string, string> = {}; let easy = 0, hard = 0;
-    for (const id of ['floor.level_4', 'floor.level_1', 'floor.level_2', 'floor.level_3', 'floor.level_8']) { const ts: number[] = []; let lost = 0; for (let s = 1; s <= 12; s++) { const { w, b } = at(s); know(w, id); dial(w, b, id); const t = hold(w, b, 0.8, 0.03); if (t === null) lost++; else ts.push(t); } if (lost > 5) console.log(id, "lost", lost); const mean = ts.reduce((a, x) => a + x, 0) / ts.length; out[id] = `${mean.toFixed(0)}s, ${lost} lost`; expect(lost).toBeLessThan(6); if (id.endsWith('_4')) easy = mean; if (id.endsWith('_8')) hard = mean; }
-    console.log(out); expect(hard).toBeGreaterThan(easy * 1.5);
+  it('holds still: set each slider once, take your hands off, and the relay catches, on every level', () => {
+    for (const f of FLOORS.values()) { if (f.status !== 'active') continue; const { w, b } = at(f.number + 1); know(w, f.id); dial(w, b, f.id); const g = Route.view(w).ghost!; expect(g, f.id).not.toBeNull(); for (let i = 0; i < 100; i++) w.tick(0.05); expect(Route.view(w).ghost).toEqual(g); w.power.stored = 100;
+      for (const i of [0, 1, 2]) { expect(g[i]).toBeGreaterThan(0.1); expect(g[i]).toBeLessThan(0.9); b.cmd({ t: 'route', op: 'fade', i, v: g[i]! + 0.03 }); for (let k = 0; k < 40; k++) w.tick(0.05); } for (let k = 0; k < 80 && !w.selected; k++) w.tick(0.05); expect(w.selected, f.id).toBe(f.id); }
   });
-  it('holds still with steady routing on', () => { const { w, b } = at(); w.save.difficulty.routing = 0; dial(w, b, 'floor.level_4'); const a = Route.view(w).ghost; w.tick(0.25); w.tick(0.25); expect(Route.view(w).ghost).toEqual(a); });
+  it('asks for a closer match further down', () => { const fs = [...FLOORS.values()].sort((a, b) => a.danger - b.danger); expect(Route.slack(fs.at(-1)!)).toBeLessThan(Route.slack(fs[0]!)); expect(Route.slack(fs.at(-1)!)).toBeGreaterThan(0.045); });
 });

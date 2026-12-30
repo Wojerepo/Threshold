@@ -1,6 +1,6 @@
 /**
  * The threshold console. Left alone it throws people wherever the door happens to land.
- * Aiming it takes a route card, today's drift, the right jack, and three hands on the scope until the relay catches.
+ * Aiming it takes a route card, today's drift, the right jack, and matching the trace on the scope. The signal holds still while you do it.
  * The host owns every setting, so a crew can work the same console together and nobody can skip the work.
  */
 import type { Command, FloorDef, RouteView } from '@threshold/shared';
@@ -11,26 +11,25 @@ import type { Player } from './state.ts';
 
 export const BLIND_COST = 15;
 /** How long the relay holds a caught route before it slips again. */
-export const HELD_FOR = 20;
-export interface RouteState { digits: number[]; drift: number; jack: number; fade: number[]; on: boolean; lock: number; held: number; base: number[]; phase: number[]; idle: number; last: string | null }
+export const HELD_FOR = 60;
+export interface RouteState { digits: number[]; drift: number; jack: number; fade: number[]; on: boolean; lock: number; held: number; base: number[]; idle: number; last: string | null }
 
-export const steady = (w: World) => w.save.difficulty.routing === 0;
 export const newRoute = (rnd: () => number, last: string | null = null): RouteState => {
   const d = Math.floor(rnd() * 160) + 15;
-  return { digits: [0, 0, 0, 0].map(() => Math.floor(rnd() * 10)), drift: rnd() < 0.5 ? -d : d, jack: -1, fade: [0.5, 0.5, 0.5], on: false, lock: 0, held: 0, base: [0, 1, 2].map(() => 0.24 + rnd() * 0.52), phase: [0, 1, 2].map(() => rnd() * 6.28), idle: 0, last };
+  return { digits: [0, 0, 0, 0].map(() => Math.floor(rnd() * 10)), drift: rnd() < 0.5 ? -d : d, jack: -1, fade: [0.5, 0.5, 0.5], on: false, lock: 0, held: 0, base: [0, 1, 2].map(() => 0.24 + rnd() * 0.52), idle: 0, last };
 };
 const dialled = (r: RouteState) => r.digits.reduce((n, d) => n * 10 + d, 0) - r.drift;
 /** The level these wheels point at, whatever the jack says. Only levels in your own route book answer. */
 export function tuned(w: World): FloorDef | null {
   const f = dialled(w.route); return [...FLOORS.values()].find(x => x.status === 'active' && w.save.research.unlocked.includes(x.id) && routeOf(x).freq === f) ?? null;
 }
-/** Where the signal sits right now. Deeper levels wander further, faster, and forgive less. */
+/** Where the signal sits. It does not move: there are three faders and one pair of hands. */
 export function aim(w: World, f: FloorDef): number[] {
-  const r = w.route, k = f.danger, amp = steady(w) ? 0 : 0.09 + 0.018 * k, om = 0.09 + 0.04 * k;
-  return r.base.map((b, i) => clamp(b + amp * Math.sin(w.time * om * [1, 0.73, 1.31][i]! + r.phase[i]!)));
+  let h = 0; for (const c of f.id) h = (h * 31 + c.charCodeAt(0)) % 997; return w.route.base.map((b, i) => 0.14 + ((b + h * [0.137, 0.271, 0.419][i]!) % 0.72)); // each level has a shape of its own, different every time the console resets
 }
-export const slack = (f: FloorDef) => 0.108 - 0.0072 * f.danger;
-export const holdFor = (f: FloorDef) => 4 + 2 * f.danger;
+/** How close is close enough. Deeper levels ask for a steadier eye, not a faster hand. */
+export const slack = (f: FloorDef) => 0.09 - 0.007 * f.danger;
+export const holdFor = (f: FloorDef) => 1.5 + 0.3 * f.danger;
 
 export function command(w: World, p: Player, c: Extract<Command, { t: 'route' }>): void {
   const r = w.route; if (p.station !== 'selector' || w.run) return; r.idle = 0; const click = () => w.sound('click', 'hub', p.m.x, p.m.z), lose = () => { r.lock = 0; r.held = 0; w.selected = null; };

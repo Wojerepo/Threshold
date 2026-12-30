@@ -44,3 +44,4 @@
 42. **A blow you land is seen, heard and felt by everyone.** The thing recoils, flashes, bleeds and is knocked off its stride; walls ring; things that cannot be hurt say so.
 43. **Weapons wear only when they land.** Swinging at the air costs breath, not the weapon.
 44. **The hotbar follows kinds, not stacks.** When a stack is merged or used up its slot moves to the next of the same thing. What is left on the base floor is saved.
+45. **The console signal holds still.** It used to wander, which three sliders and one mouse could never keep up with. Now each slider is set once and the relay catches by itself. Depth asks for a closer match, not a faster hand.

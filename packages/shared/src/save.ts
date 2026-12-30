@@ -11,7 +11,7 @@ import { WEAR_SLOTS, type ItemDef, type WearSlot } from './content-types.ts';
 import type { Finish, Zone } from './finishes.ts';
 export const SCHEMA_VERSION = 5;
 
-export interface Difficulty { sealTimer: number; aggression: number; spoilage: number; drain: number; routing?: number /* 0 holds the scope signal still */ } // multipliers, 1 = default
+export interface Difficulty { sealTimer: number; aggression: number; spoilage: number; drain: number; routing?: number /* no longer used: the signal always holds still */ } // multipliers, 1 = default
 export const defaultDifficulty = (): Difficulty => ({ sealTimer: 1, aggression: 1, spoilage: 1, drain: 1 });
 export interface CableSave { itemId: string; outlet: string; length: number; damaged: boolean }
 export interface FurnitureSave { uid: string; itemId: string; x: number; z: number; rot: number; condition: number; on: boolean; fuel?: number; cable?: CableSave | null; stock?: number }
