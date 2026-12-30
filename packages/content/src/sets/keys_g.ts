@@ -7,4 +7,6 @@ export const KEYS_G: KeyRow[] = [
   [808, 'Mirrored Lens', 'ᛁ', 839.4, '31 40', 'Half a pair of sunglasses. There is a sunset in the lens whichever way you hold it.'],
   [903, 'Return Ticket', 'ᚱ', 831.9, '36 1', 'A strip of yellow card in no known script. The punched holes line up with nothing on the front and with the stars on the back.'],
   [290, 'Torn Stub', 'ᚨ', 847.6, '31 33', 'Half a ticket for Screen 41, row F. The other half is already in somebody\'s pocket, one seat along.'],
+  [188, 'Blind Cord', 'ᚾ', 884.9, '5 9', 'The end of a cord from a window blind, with an acorn on it. Pull, and somewhere a window goes dark. Pull again and it does not.'],
+  [197, 'Humming Shard', 'ᛃ', 872.5, '8 1', 'A finger of turquoise crystal. It hums one note, and people holding it become easy to lead.'],
 ];
