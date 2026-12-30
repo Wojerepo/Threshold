@@ -28,6 +28,8 @@ export interface Player {
   bar: (string | null)[];
   /** seconds spent trying to walk out of a hiding place */
   leaving: number;
+  /** set from the host's console, never saved */
+  god: boolean; unseen: boolean; boost: number;
   cord: { uid: string; cable: string; length: number } | null;
   bad: number;                          // 0..1 how foul the air here is
   phantoms: { until: number; players: PlayerView[]; entities: EntityView[]; ground: GroundView[] };

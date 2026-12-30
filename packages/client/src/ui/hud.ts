@@ -171,7 +171,7 @@ export class Hud {
     this.chatIn = h('input', { type: 'text', class: 'chat-in', maxlength: '200', 'aria-label': 'Chat message', placeholder: 'Message your team' });
     this.chatIn.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Enter') { const t = this.chatIn.value.trim(); if (t) ctx.send({ t: 'chat', text: t }); this.closeChat(); }
+      if (e.key === 'Enter') { const t = this.chatIn.value.trim(); if (/^\/\S/.test(t)) this.onCommand(t.slice(1)); else if (t) ctx.send({ t: 'chat', text: t }); this.closeChat(); }
       else if (e.key === 'Escape') { e.preventDefault(); this.closeChat(); }
       else if (e.key === 'Tab') e.preventDefault();
     });
@@ -213,6 +213,8 @@ export class Hud {
     if (this.chatLines.length > 40) this.chatLines.shift()!.el.remove();
     this.chatLog.scrollTop = 1e6;
   }
+  /** A message that starts with a slash is for the console. */
+  onCommand: (t: string) => void = () => {};
   openChat() {
     this.chatOpen = true; show(this.chatBox, true); cls(this.chatLog, 'all', true);
     setTimeout(() => { this.chatIn.focus(); this.chatLog.scrollTop = 1e6; }, 0);

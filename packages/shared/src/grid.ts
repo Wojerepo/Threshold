@@ -13,7 +13,8 @@ export interface ItemStack {
   shots?: Shot[];                      // undeveloped footage held by a recording device
   on?: boolean;                        // device switched on
 }
-export interface Container { w: number; h: number; items: ItemStack[]; oneByOne?: boolean; secure?: boolean }
+export interface Container { w: number; h: number; items: ItemStack[]; oneByOne?: boolean; secure?: boolean; /** the squares kept for the thing its owner is holding, so it can always go back */ held?: Held }
+export interface Held { uid: string; itemId: string; x: number; y: number; rot: 0 | 1 }
 export type DefLookup = (id: string) => ItemDef | undefined;
 
 export const sizeOf = (def: ItemDef | undefined, rot: 0 | 1) => {
@@ -27,16 +28,16 @@ export function canPlace(c: Container, defs: DefLookup, itemId: string, x: numbe
   const s = sizeOf(def, rot);
   if (c.oneByOne && (s.w > 1 || s.h > 1)) return false;
   if (x < 0 || y < 0 || x + s.w > c.w || y + s.h > c.h || !Number.isInteger(x) || !Number.isInteger(y)) return false;
-  for (const it of c.items) {
+  for (const it of c.held ? [...c.items, c.held] : c.items) {
     if (it.uid === ignoreUid) continue;
     const o = sizeOf(defs(it.itemId), it.rot);
     if (x < it.x + o.w && x + s.w > it.x && y < it.y + o.h && y + s.h > it.y) return false;
   }
   return true;
 }
-export function findSpot(c: Container, defs: DefLookup, itemId: string): { x: number; y: number; rot: 0 | 1 } | null {
+export function findSpot(c: Container, defs: DefLookup, itemId: string, ignoreUid?: string): { x: number; y: number; rot: 0 | 1 } | null {
   for (const rot of [0, 1] as const)
-    for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (canPlace(c, defs, itemId, x, y, rot)) return { x, y, rot };
+    for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (canPlace(c, defs, itemId, x, y, rot, ignoreUid)) return { x, y, rot };
   return null;
 }
 const stackKey = (s: ItemStack) => !s.shots?.length && s.dur === undefined && s.ammo === undefined && s.condition === undefined;
@@ -59,7 +60,7 @@ export function insert(c: Container, defs: DefLookup, s: ItemStack, now: number,
   }
   const max = def?.stackable ? def.maxStack : 1;
   while (s.count > 0) {
-    const spot = findSpot(c, defs, s.itemId);
+    const spot = findSpot(c, defs, s.itemId, c.held?.uid === s.uid ? s.uid : undefined);
     if (!spot) return false;
     if (s.count <= max) { Object.assign(s, spot); c.items.push(s); return true; }
     c.items.push({ ...structuredClone(s), uid: newUid(), count: max, ...spot }); s.count -= max;

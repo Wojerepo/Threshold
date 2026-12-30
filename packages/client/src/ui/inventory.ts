@@ -239,7 +239,12 @@ export class InventoryPanel {
     return h('section', null, h('h3', null, title, note ? h('small', null, note) : null, c.items.length > 1 ? btn('Sort', () => this.ctx.send({ t: 'sort', ref }), { class: 'link' }) : null), this.grid(ref, c));
   }
   private grid(ref: ContainerRef, c: Container) {
-    return h('div', { class: `grid${c.secure ? ' secure' : ''}`, 'data-ref': ref, style: `width:${c.w * this.cell + 1}px;height:${c.h * this.cell + 1}px` }, c.items.map(s => this.tile(s, ref)));
+    return h('div', { class: `grid${c.secure ? ' secure' : ''}`, 'data-ref': ref, style: `width:${c.w * this.cell + 1}px;height:${c.h * this.cell + 1}px` }, [...c.items.map(s => this.tile(s, ref)), this.ghost(c)]);
+  }
+  /** What you are holding still has its place in the bag: drawn there, faded, and it can be dragged from there. */
+  private ghost(c: Container) {
+    const h0 = this.view?.self.hands, at = c.held; if (!h0 || !at || at.uid !== h0.uid) return null;
+    const el = this.tile({ ...h0, x: at.x, y: at.y, rot: at.rot }, 'hands'); el.classList.add('inhand'); el.setAttribute('aria-label', `${itemName(h0.itemId)}, in your hands`); el.append(h('span', { class: 'tile-h' }, 'In hands')); return el;
   }
   private tile(s: ItemStack, from: From, free = false) {
     const d = defs(s.itemId), sz = sizeOf(d, free ? 0 : s.rot), C = this.cell, w = wear(s), f = this.view ? freshInfo(s, this.view.t) : null;

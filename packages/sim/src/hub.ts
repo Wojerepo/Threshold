@@ -224,7 +224,7 @@ const endOf = (w: World, id: string) => w.save.base.furniture.find(f => f.uid ==
 function takeBack(w: World, p: Player, itemId: string) {
   const h = p.g.hands; if (h?.itemId === itemId && h.count < (itemDef(itemId)?.maxStack ?? 1)) { h.count++; w.touchInv(p); return; }
   if (h?.itemId === itemId) { w.give(p, w.make(itemId)); return; }
-  if (h) w.unequip(p); p.g.hands = w.make(itemId); w.touchInv(p);
+  if (h) w.unequip(p, true); p.g.hands = w.make(itemId); w.touchInv(p);
 }
 /** Wiring by hand. The cord is the one in your hand: click one end in, walk, click the other end in. Either end can go first. */
 export function cord(w: World, p: Player, t: Target | null, next = 0, grab = true) {

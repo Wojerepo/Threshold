@@ -12,6 +12,7 @@ import { Hud } from './hud.ts';
 import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
 import { SettingsPanel } from './settings.ts';
+import { HostConsole } from './hostcon.ts';
 import { SelectorPanel } from './console.ts';
 import { BreakerPanel } from './breakers.ts';
 import { CraftPanel, TerminalPanel, type Panel } from './stations.ts';
@@ -40,6 +41,8 @@ export function createUI(deps: UIDeps): IUI {
     save: patch => { settings = { ...settings, ...patch }; apply(settings); deps.saveSettings(settings); },
   };
   const hud = new Hud(ctx, () => { if (!isOpen()) deps.resume(); });
+  const con = new HostConsole(ctx, () => { if (!isOpen()) deps.resume(); });
+  hud.onCommand = t => { if (!view?.self.isHost) { hud.toast('Only the host can use commands', 'warn'); return; } con.add([`> ${t}`], 'me'); con.show(); freeMouse(); deps.send({ t: 'console', text: t }); };
   const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), build = new BuildPanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
   hand.station = 'hand';
   const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench, breakers: new BreakerPanel(ctx) };
@@ -50,7 +53,7 @@ export function createUI(deps: UIDeps): IUI {
   const shell = h('div', { class: 'shell', hidden: true }, win), modal = h('div', { class: 'modal', hidden: true }), load = h('div', { class: 'loading', hidden: true, role: 'status' }, h('div', { class: 'ld-bars', 'aria-hidden': 'true' }), h('p')), fatalEl = h('div', { class: 'fatal', hidden: true, role: 'alert' }), overlay = h('div', { class: 'overlay' });
   const menu = new MenuScreen(ctx, t => loading(t));
   overlay.append(hud.toasts); inv.mountOverlay(overlay);
-  root.append(hud.el, shell, modal, menu.el, overlay, load, fatalEl); deps.root.append(root);
+  root.append(hud.el, shell, modal, con.el, menu.el, overlay, load, fatalEl); deps.root.append(root);
   // Typing never reaches the game. keyup still does, so keys held before focusing a field are released properly.
   root.addEventListener('keydown', e => {
     const t = e.target as HTMLElement; if (!t.matches?.('input:not([type=checkbox]):not([type=range]), textarea, select')) return;
@@ -62,7 +65,7 @@ export function createUI(deps: UIDeps): IUI {
   function apply(s: Settings) { settings = s; scale(); root.dataset['colors'] = s.colorMode; root.dataset['subs'] = String(s.subtitleSize); root.classList.toggle('calm', !s.flicker || s.glitch === 0); hud.applySettings(s); }
   window.addEventListener('resize', scale);
 
-  const isOpen = () => mode !== 'game' || !!paused || !!summary || dead || !!screen || hud.chatOpen;
+  const isOpen = () => mode !== 'game' || !!paused || !!summary || dead || !!screen || hud.chatOpen || con.open;
   const stationKey = (v: GameView) => v.self.station ? `st:${v.self.station}` : v.self.open ? `open:${v.self.open}` : null;
   function want(v: GameView): Screen | null {
     if (v.self.state === 'dead') return null;
@@ -116,7 +119,7 @@ export function createUI(deps: UIDeps): IUI {
     if (paused) {
       const code = info.roomCode, copy = btn('Copy', () => { const t = info.invite ?? (info.address ? `${info.address} ${code}` : code!); void navigator.clipboard?.writeText(t).then(() => txt(copy, 'Copied'), () => txt(copy, 'Copy failed')); setTimeout(() => txt(copy, 'Copy'), 1500); });
       const others = view?.players.length ?? 0;
-      clear(modal, h('div', { class: 'card vcr' }, h('h2', null, code ? 'Menu' : 'Paused'), code ? h('p', { class: 'mut' }, 'The base keeps running while this is open.') : null, h('div', { class: 'stack' }, btn('Resume', () => unpause(), { class: 'pri' }), btn('Settings', () => { paused = 'settings'; drawModal(); }), canFull() ? btn(isFull() ? 'Leave full screen' : 'Full screen', () => { void setFull(!isFull()).then(ok => { if (!ok) hud.toast('This window does not allow full screen', 'warn'); setTimeout(drawModal, 150); }); }) : null),
+      clear(modal, h('div', { class: 'card vcr' }, h('h2', null, code ? 'Menu' : 'Paused'), code ? h('p', { class: 'mut' }, 'The base keeps running while this is open.') : null, h('div', { class: 'stack' }, btn('Resume', () => unpause(), { class: 'pri' }), btn('Settings', () => { paused = 'settings'; drawModal(); }), view?.self.isHost ? btn('Host console', () => { paused = false; con.show(); drawModal(); }) : null, canFull() ? btn(isFull() ? 'Leave full screen' : 'Full screen', () => { void setFull(!isFull()).then(ok => { if (!ok) hud.toast('This window does not allow full screen', 'warn'); setTimeout(drawModal, 150); }); }) : null),
         code ? h('div', { class: 'roomcode' }, h('span', null, info.invite ? 'Invite' : 'Room code'), h('b', { class: info.invite ? 'inv' : '' }, info.invite ?? code), copy, info.way ? h('small', { class: `way w-${info.way}` }, WAY[info.way](info.forward ?? '')) : info.address ? h('small', { class: 'mut' }, info.address) : null, info.invite && info.address ? h('small', { class: 'mut' }, `Same network: ${info.address}, room code ${code}`) : null, h('small', { class: 'mut' }, others ? `${others + 1} people here` : 'Nobody else is here yet')) : null,
         view && !inHub(view) && view.run && !dead ? h('p', { class: 'warnline' }, 'You are past the threshold. Leaving now can cost you what you carry.') : null,
         h('div', { class: 'stack' }, btn(code && !view?.self.isHost ? 'Leave lobby' : 'Save and leave', () => { paused = false; drawModal(); loading('Leaving'); void deps.menu.leave().finally(() => loading(null)); }))));
@@ -133,7 +136,7 @@ export function createUI(deps: UIDeps): IUI {
   }
   function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
   function loading(t: string | null) { show(load, t !== null); if (t !== null) txt(load.lastElementChild!, t); }
-  function resetGame() { closeAll(); stopPlacing(); inv.dispose(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
+  function resetGame() { closeAll(); con.reset(); stopPlacing(); inv.dispose(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
   function closeAll() { tab = null; suppressed = null; peek = false; if (screen) panelOf[screen].hide?.(); screen = null; tabSig = ''; show(shell, false); body.replaceChildren(); }
 
   apply(settings); probeItemArt(); onItemArt(() => inv.redraw());
@@ -156,6 +159,7 @@ export function createUI(deps: UIDeps): IUI {
         case 'toast': hud.toast(ev.text, ev.tone); break;
         case 'caption': hud.caption(ev.text, null); break;
         case 'chat': hud.chat(ev.from === v.self.id ? 'You' : ev.name, ev.text, ev.radio, v.players.find(p => p.id === ev.from)?.hue); break;
+        case 'console': con.add(ev.lines, ev.bad ? 'bad' : ''); break;
         case 'died': deathText = ev.text; if (dead) drawModal(); break;
         case 'runEnd': summary = ev.summary; closePanels(); drawModal(); break;
         case 'doc': hud.toast(`${ev.level === 2 ? 'Documented' : 'Partial record'}: ${ev.title || archiveTitle(ev.archiveId)}, +${ev.rp} RP`, 'good'); break;
@@ -173,11 +177,13 @@ export function createUI(deps: UIDeps): IUI {
       if (pauseSet.rebinding) return true;
       if (name === 'escape') {
         if (placing && !isOpen()) { stopPlacing(); return true; }
-        if (hud.chatOpen) hud.closeChat(); else if (inv.dragging) inv.cancelDrag(); else if (inv.menuOpen) inv.closeMenu(); else if (inv.inspecting) inv.closeInspect();
+        if (con.open) con.hide(); else if (hud.chatOpen) hud.closeChat(); else if (inv.dragging) inv.cancelDrag(); else if (inv.menuOpen) inv.closeMenu(); else if (inv.inspecting) inv.closeInspect();
         else if (paused === 'settings') { paused = 'main'; drawModal(); } else if (paused) unpause(); else if (summary && !dead) { summary = null; drawModal(); if (!isOpen()) deps.resume(); }
         else if (screen) closePanels(); else { paused = 'main'; drawModal(); }
         return true;
       }
+      if (name === 'console' && !paused) { if (con.open) con.hide(); else if (v.self.isHost) { hud.closeChat(true); con.show(); freeMouse(); } else hud.toast('Only the host has the console', 'info'); return true; }
+      if (con.open) return true;
       if (paused || summary || dead) return name !== 'inventory' && name !== 'talk'; // Tab keeps moving focus in dialogs
       if (hud.chatOpen) return true;
       if (name === 'talk') return false;

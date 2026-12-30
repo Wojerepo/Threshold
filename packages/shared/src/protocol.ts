@@ -42,7 +42,7 @@ export type Command =
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
   | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'zoom'; v: number } | { t: 'seal' } // threshold console
-  | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string }
+  | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string } | { t: 'console'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
   | { t: 'sort'; ref: ContainerRef }
@@ -167,7 +167,7 @@ export type GameEvent =
   | { e: 'chat'; from: string; name: string; text: string; radio?: boolean }
   | { e: 'voice'; from: string; data: unknown }
   | { e: 'ping'; from: string; room: string; x: number; z: number }
-  | { e: 'milestone'; text: string }
+  | { e: 'milestone'; text: string } | { e: 'console'; lines: string[]; bad?: boolean }
   | { e: 'kick'; reason: string };
 export interface RunSummary { floorId: string; seconds: number; extracted: string[]; lost: string[]; rooms: number; docs: number; reason: string }
 export const SOUND_KEYS = [

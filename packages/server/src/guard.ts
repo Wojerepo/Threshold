@@ -44,7 +44,7 @@ const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
   craft: c => id(c.recipe), reinforce: () => true, develop: () => true,
   unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, zoom: c => num(c['v'], 10), power: c => id(c['id']) && bool(c['on']), seal: () => true,
   showid: () => true, ping: c => c.target === undefined || target(c.target),
-  chat: c => typeof c.text === 'string',
+  chat: c => typeof c.text === 'string', console: c => typeof c['text'] === 'string',
   sort: c => ref(c.ref),
   difficulty: c => isObj(c.d) && ['sealTimer', 'aggression', 'spoilage', 'drain'].every(k => num((c.d as Obj)[k], 100)) && optNum((c.d as Obj)['routing']),
   voice: c => id(c.to) && isObj(c.data) && JSON.stringify(c.data).length <= MAX_VOICE_BYTES,
@@ -59,7 +59,7 @@ export function parseCommand(raw: unknown): Command | null {
     if (!checks[raw.t as Command['t']](raw)) return null;
     const c = raw as unknown as Command;
     if (c.t === 'input' && c.i.length > MAX_INPUTS) c.i = c.i.slice(-MAX_INPUTS);
-    if (c.t === 'chat') { c.text = cleanText(c.text, MAX_CHAT); if (!c.text) return null; }
+    if (c.t === 'chat' || c.t === 'console') { c.text = cleanText(c.text, MAX_CHAT); if (!c.text) return null; }
     return c;
   } catch { return null; }
 }
