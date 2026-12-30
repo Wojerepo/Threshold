@@ -16,7 +16,7 @@ export const level_88: FloorDef = {
   id: 'floor.level_88', number: 88, name: 'Level 88', subtitle: 'Muted Lake', status: 'active',
   summary: 'A forest at night with a lake in it. The water does not move and does not reflect. The nearer you are, the less you hear, until you notice that it is listening instead. Keep your voice down and your boots slow.',
   danger: 4, techEra: 'Coast watch, 1930s',
-  palette: { wall: 0x4a4a42, wall2: 0x38382f, floor: 0x86826c, ceiling: 0x050608, trim: 0x4a4436, accent: 0x86ffb0, light: 0xb8d0c8, fog: 0x070a0b, fogDensity: 0.021, ambient: 0.1, grade: { tint: 0xd4e4e0, sat: 0.5, contrast: 1.22 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x020304, low: 0x0b1012, far: 'plain' } },
+  palette: { wall: 0x4a4a42, wall2: 0x38382f, floor: 0x86826c, ceiling: 0x050608, trim: 0x4a4436, accent: 0x86ffb0, light: 0xb8d0c8, fog: 0x070a0b, fogDensity: 0.014, ambient: 0.1, grade: { tint: 0xd4e4e0, sat: 0.5, contrast: 1.22 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x020304, low: 0x0b1012, far: 'plain' } },
   ambience: { hum: 0, hvac: 0, drip: 0, wind: 0.05, machinery: 0, water: 0.02, tone: 24, reverb: 0, footstep: 'rock', oneshots: ['whisper'] },
   quirks: ['cold', 'drowning'], rooms: { min: 12, max: 16 }, runSeconds: 1200, powerCost: 44,
   modules: [

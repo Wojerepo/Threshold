@@ -4,7 +4,7 @@ import { prizeLoot, wikidot } from './common.ts';
 
 const room = roomsFor(405), S = 80;
 /** Shin deep everywhere. The sea past the edge of a room (places_h.ts) is cut to 80 m and this depth. */
-const SEA = { outdoor: true, dark: true, water: { depth: 0.26, dark: true, current: { x: 0, z: 0.2 } } }, OVER = { ...SEA, water: { depth: 0.52, dark: true, current: { x: 0, z: 0.35 } } };
+const SEA = { outdoor: true, dark: true, water: { depth: 0.26, dark: true, current: { x: 0, z: 0.2 } } }, OVER = { ...SEA, water: { depth: 0.44, dark: true, current: { x: 0, z: 0.35 } } };
 /** Every stretch of it: the sea to the horizon, and the wave to the north. */
 const open = (b: RoomBuilder) => b.put('black_sea', 0, 0).put('great_wave', 0, 0);
 const at = (b: RoomBuilder, kind: Parameters<RoomBuilder['put']>[0], pts: [number, number, number?][]) => { for (const [x, z, r] of pts) b.put(kind, x, z, r ?? 0); return b; };
