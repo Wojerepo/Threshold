@@ -97,5 +97,6 @@ export const PROPS_F = {
   platform_sign: p(1.4, 0.14, 0.8, false),
   four_clock: p(0.8, 0.8, 3.8),
   coach_bench: p(1.15, 1.3, 1.2),
+  coach_shell: p(3.4, 2.2, 0.05, false),
   coach_window: p(1.7, 0.08, 1.0, false),
 } satisfies Record<string, PropDef>;

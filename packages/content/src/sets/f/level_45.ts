@@ -7,10 +7,10 @@ const over = (b: RoomBuilder) => b.put('void_sheet', 0, 0).put('void_towers', 0,
 const roof = (b: RoomBuilder) => {
   over(b); for (let x = -b.w / 2 + 2; x < b.w / 2; x += 4) for (let z = -b.d / 2 + 2; z < b.d / 2; z += 4) b.put('roof_deck', x, z);
   for (const w of ['n', 's'] as const) b.along(w, 'roof_parapet', -b.w / 2 + 2, b.w / 2 - 2, 4); for (const w of ['e', 'w'] as const) b.along(w, 'roof_parapet', -b.d / 2 + 2.6, b.d / 2 - 2.6, 4);
-  for (const [x, z] of [[-b.w / 4, -b.d / 4], [b.w / 4, b.d / 4], [b.w / 4, -b.d / 4], [-b.w / 4, b.d / 4]] as const) b.light(x, z, { kind: 'street', y: 6, intensity: 0.8 }); return b;
+  for (const s of [-1, 1]) b.light(s * (b.w / 2 - 1), s * b.d / 4, { kind: 'street', intensity: 0.9 }); return b;
 };
 /** A fire escape. It is the only sensible way between buildings and it does not go down. */
-const escape = (b: RoomBuilder) => { over(b); for (let z = -b.d / 2 + 2.5; z < b.d / 2; z += 5) b.put('escape_grate', 0, z); for (let z = -b.d / 2 + 6; z < b.d / 2; z += 14) b.light(0, z, { kind: 'street', y: 5.6, intensity: 0.8 }); return b; };
+const escape = (b: RoomBuilder) => { over(b); for (let z = -b.d / 2 + 2.5; z < b.d / 2; z += 5) b.put('escape_grate', 0, z); for (let z = -b.d / 2 + 6; z < b.d / 2; z += 14) b.light(0, z, { kind: 'bulb', y: 3.1, intensity: 0.9 }); return b; };
 /** A desk of the house pattern, chair included, both of them solid foam. */
 const post = (b: RoomBuilder, x: number, z: number, rot = 0) => { const o = [[0, 0.85], [0.85, 0], [0, -0.85], [-0.85, 0]][rot]!; return b.put('styro_desk', x, z, rot).put('styro_chair', x + o[0]!, z + o[1]!, rot + 2); };
 
@@ -18,7 +18,7 @@ export const level_45: FloorDef = {
   id: 'floor.level_45', number: 45, name: 'Level 45', subtitle: 'Abyss Inc.', status: 'active',
   summary: 'Thirty-three office towers hanging in the dark with nothing under them. The offices are complete in every detail and carved from packing foam. Use the fire escapes. Do not use the lifts, which are drawings.',
   danger: 1, techEra: 'Head office, 1930s, refitted in foam',
-  palette: { wall: 0x2f5a62, wall2: 0x23444c, floor: 0x3a3640, ceiling: 0x8a8678, trim: 0xb08c4a, accent: 0xffe04a, light: 0xffecc8, fog: 0x04060c, fogDensity: 0.0042, ambient: 0.5, pristine: true, grade: { tint: 0xf4f6ff, sat: 1.06, contrast: 1.14 }, wallTex: 'field', floorTex: 'tile', ceilTex: 'plaster', sky: { top: 0x000001, low: 0x020308, far: 'plain' } },
+  palette: { wall: 0x2f5a62, wall2: 0x23444c, floor: 0x3a3640, ceiling: 0xdcd8cc, trim: 0xb08c4a, accent: 0xffe04a, light: 0xffecc8, fog: 0x04060c, fogDensity: 0.0042, ambient: 0.5, pristine: true, grade: { tint: 0xf4f6ff, sat: 1.06, contrast: 1.14 }, wallTex: 'field', floorTex: 'tile', ceilTex: 'plaster', sky: { top: 0x000001, low: 0x020308, far: 'plain' } },
   ambience: { hum: 0.3, hvac: 0.35, drip: 0, wind: 0.5, machinery: 0, water: 0, tone: 98, reverb: 0.35, footstep: 'tile', oneshots: ['flutter', 'elevator', 'creak', 'phone'] },
   quirks: ['no_live_shift'], rooms: { min: 14, max: 19 }, runSeconds: 1320, powerCost: 26,
   modules: [

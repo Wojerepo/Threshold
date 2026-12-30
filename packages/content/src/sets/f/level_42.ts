@@ -12,7 +12,7 @@ export const level_42: FloorDef = {
   id: 'floor.level_42', number: 42, name: 'Level 42', subtitle: 'a place of interest', status: 'active',
   summary: 'The survey of this level is unfinished and its author has asked not to be named, or has forgotten the name. There is a pier, a hill, some stones that do not touch the ground, and signs directing you to all of it.',
   danger: 4, techEra: 'Signposted recently',
-  palette: { wall: 0x8a7ca0, wall2: 0x5e5274, floor: 0x9a8a96, ceiling: 0x201a2c, trim: 0x4a4058, accent: 0x6a3c1e, light: 0xd4b8ff, fog: 0x7a659c, fogDensity: 0.0105, ambient: 1.25, grade: { tint: 0xe8d8ff, sat: 1.04, contrast: 1.1 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x4a3a6c, low: 0xa088c4, far: 'plain' } },
+  palette: { wall: 0x8a7ca0, wall2: 0x5e5274, floor: 0x9a8a96, ceiling: 0x201a2c, trim: 0x4a4058, accent: 0x6a3c1e, light: 0xd4b8ff, fog: 0x7a659c, fogDensity: 0.0105, ambient: 1.6, grade: { tint: 0xe8d8ff, sat: 1.04, contrast: 1.1 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x4a3a6c, low: 0xa088c4, far: 'plain' } },
   ambience: { hum: 0.1, hvac: 0, drip: 0, wind: 0.3, machinery: 0, water: 0.35, tone: 73, reverb: 0.5, footstep: 'rock', oneshots: ['whisper', 'moan', 'splash', 'creak'] },
   quirks: ['sanity_drain', 'isolation', 'hallucinations'], rooms: { min: 10, max: 14 }, runSeconds: 1140, powerCost: 48,
   modules: [
