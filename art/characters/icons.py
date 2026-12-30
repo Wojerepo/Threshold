@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 from render import *
 IC = os.path.abspath(mh.OUT + '/../icons'); os.makedirs(IC, exist_ok=True)
-VIEWS = {'gloves': (-140, 20), 'boots': (55, 14), 'sneak': (55, 16), 'backp': (150, 8), 'scarf': (20, 12), 'mask': (32, 6), 'lanya': (14, 4), 'harne': (22, 4), 'tool_': (24, 16), 'kneep': (18, 4)}
+VIEWS = {'gloves': (-140, 20), 'gauntlets': (-140, 20), 'boots_c': (55, 14), 'boots': (55, 14), 'sneak': (55, 16), 'backp': (150, 8), 'scarf': (20, 12), 'mask': (32, 6), 'lanya': (14, 4), 'harne': (22, 4), 'tool_': (24, 16), 'kneep': (18, 4)}
 def icon(name, slot):
     bl.reset(); MATS.clear(); bl.studio((512, 512), 24); sc = bl.bpy.context.scene; sc.render.film_transparent = True; pose = None
     for o in list(sc.objects):
@@ -12,7 +12,7 @@ def icon(name, slot):
     if slot == 'body': pose = clip_frames('idle', n=1)[0]
     if name in ('kneepads',): pose = clip_frames('idle', n=1)[0]
     for o in load(name, pose): pass
-    if name.startswith('gloves'):
+    if name.startswith(('gloves', 'gauntlets')):
         for o in list(sc.objects):
             if o.type == 'MESH':
                 import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > 0], context='VERTS'); bm.to_mesh(o.data); bm.free()

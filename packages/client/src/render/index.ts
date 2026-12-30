@@ -15,6 +15,8 @@ import { cordColor, settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, dis
 import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, poseEntity, posePerson } from './chars.ts';
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
+import { letGo, takeHold } from './grab.ts';
+import { specOf } from './holds.ts';
 import { Creature, Person, bodyFile, creatureEntry, creatureGlb, wearModels } from './people.ts';
 import { Post } from './post.ts';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -330,7 +332,8 @@ class Renderer implements IRenderer {
     const p = w.p; p.dress(o.look, models); if (w.room === o.room && o.dt > 0) { const v = rotY((o.x - w.x) / o.dt, (o.z - w.z) / o.dt, -o.yaw); if (Math.hypot(v.x, v.z) < 9) { w.vf = -v.z; w.vs = -v.x; } } w.x = o.x; w.z = o.z; w.room = o.room;
     const it = o.carrying ? null : o.hands ?? (o.light ? 'item.tool.flashlight' : null), hk = (o.carrying ?? (o.camera && !it ? 'item.tool.camera' : it) ?? '') + this.itemRev; if (p.holdId !== hk) { p.hold?.removeFromParent(); p.holdId = hk; const n = o.carrying ?? it; p.hold = n ? itemMesh(n, this.mats) : null; if (p.hold && !o.carrying) { const at = p.bone('attach_hand_r'); at?.add(p.hold); } }
     const mo = o.hands ? itemModel(o.hands).hold : null; const b = this.builds.get(o.room), y = (b ? -poolDrop(b.inst, o.x, o.z, false, o.up ?? 0) : 0) + (o.up ?? 0); p.root.removeFromParent(); p.twin.removeFromParent(); const vis = !!b && shown.has(b); p.root.position.set(o.x, y, o.z); p.root.rotation.y = o.yaw;
-    const up = o.up ?? 0, was = (w as { up?: number }).up ?? up, off = o.dt > 0 && Math.abs(up - was) / o.dt > 0.7; (w as { up?: number }).up = up; /* knees come up in the air */ p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch || off, state: o.state, pitch: o.pitch, act: o.act, swing: o.swing, camera: o.camera, film: o.hands === 'item.tool.video_camera' && o.camera, id: o.id, carrying: !!o.carrying || !!o.lift, hands: /spear|pole|hook|opener/.test(o.hands ?? '') ? 'thrust' : mo === 'gun' ? 'gun' : mo === 'long' ? 'long' : mo === 'melee' ? 'melee' : mo ? 'other' : null, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong });
+    const up = o.up ?? 0, was = (w as { up?: number }).up ?? up, off = o.dt > 0 && Math.abs(up - was) / o.dt > 0.7; (w as { up?: number }).up = up; /* knees come up in the air */ letGo(p); p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch || off, state: o.state, pitch: o.pitch, act: o.act, swing: o.swing, camera: o.camera, film: o.hands === 'item.tool.video_camera' && o.camera, id: o.id, carrying: !!o.carrying || !!o.lift, hands: /spear|pole|hook|opener/.test(o.hands ?? '') ? 'thrust' : mo === 'gun' ? 'gun' : mo === 'long' ? 'long' : mo === 'melee' ? 'melee' : mo ? 'other' : null, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong });
+    const long = vis && mo === 'gun' && o.state === 'alive' && !o.act && !o.camera && !o.id && !o.carrying ? specOf(o.hands!) : null; if (long?.long) takeHold(p, long.left);
     if (!vis) return true; b.opaque.add(p.root); if (o.carrying && p.hold) { const d = propDef(furnitureProp(o.carrying)); p.hold.position.set(0, 0.62, -(0.35 + d.d / 2)); if (p.hold.parent !== p.root) p.root.add(p.hold); } const nb = this.near(view, shown, o.room, o.x, o.z, 1.1); if (nb) { p.placeTwin(nb.x, y, nb.z, o.yaw + nb.dyaw); nb.b.opaque.add(p.twin); } return true;
   }
   /** A creature with a real model. The footage effects ride on top and back off when you film it. */
