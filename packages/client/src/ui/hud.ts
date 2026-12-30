@@ -71,7 +71,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (d?.draw || d?.light) lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
       const electric = !!(d?.draw || d?.generation || d?.capacity), laying = view.self.cord, held = !!defs(view.self.hands?.itemId ?? '')?.cable;
       if (laying) { const mine = laying.uid === f.uid, fromOutlet = view.base?.outlets.some(o => o.id === laying.uid); return { title: itemName(f.itemId), lines: [mine ? { key: E, text: 'Take the cord back off' } : !electric ? { text: 'Does not use power' } : !fromOutlet ? { text: 'The other end goes in an outlet' } : f.cable ? { text: 'Already has a cord' } : { key: E, text: 'Plug the cord in here' }] }; }
-      if (electric && !f.cable && held) { lines.length = 0; lines.push({ key: E, text: 'Plug one end of the cord in here' }); }
+      if (electric && !f.cable && view.base?.outlets.some(o => o.from === f.uid)) lines.push({ key: X, text: 'Pick up its plug' });
+      else if (electric && !f.cable && held) { lines.length = 0; lines.push({ key: E, text: 'Plug one end of the cord in here' }); }
       else if (electric) lines.push(f.cable?.damaged ? { key: X, text: 'Splice the burnt cord (1 wiring)' } : f.cable ? { key: X, text: 'Unplug' } : all.some(c => defs(c.s.itemId)?.cable) ? { key: X, text: 'Run a cord from here' } : { text: 'Needs a cord. You are not carrying one' });
       lines.push({ key: F, text: `Pick up${d?.twoPlayer ? ' (two carriers)' : ''}` });
       const fuel = d?.fuelCap && view.base ? (view.base.power.held && f.on ? 'resting, ' : '') + `fuel ${Math.round(f.fuel ?? 0)} of ${d.fuelCap}` : '';
@@ -81,8 +82,11 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
     case 'outlet': {
       const o = view.base?.outlets.find(x => x.id === t.id);
       if (!o || !view.base) return null;
-      const on = view.base.furniture.filter(f => f.cable?.outlet === o.id), max = OUTLET_PLUGS[o.kind], full = on.length >= max, c = view.self.cord, m = c && view.base.furniture.find(f => f.uid === c.uid), far = !!m && Math.hypot(m.x - o.x, m.z - o.z) > c!.length, some = all.some(q => defs(q.s.itemId)?.cable);
-      return { title: `Outlet, ${on.length} of ${max} in use${on.length ? `: ${on.map(f => itemName(f.itemId)).join(', ')}` : ''}`, lines: [c?.uid === o.id ? { key: E, text: 'Take the cord back off' } : c && !m ? { text: 'The other end goes in a machine' } : full ? { text: 'No free socket' } : far ? { text: 'This cord will not reach' } : c ? { key: E, text: 'Plug the cord in here' } : some ? { key: E, text: 'Run a cord from here' } : { text: 'You are not carrying a cord' }] };
+      const B = view.base, on = [...B.furniture.filter(f => f.cable?.outlet === o.id).map(f => itemName(f.itemId)), ...B.outlets.filter(q => q.from === o.id).map(q => itemName(q.itemId ?? ''))], max = OUTLET_PLUGS[o.kind], full = on.length >= max, c = view.self.cord, m = c && B.furniture.find(f => f.uid === c.uid), far = !!m && Math.hypot(m.x - o.x, m.z - o.z) > c!.length, held = !!defs(view.self.hands?.itemId ?? '')?.cable, some = all.some(q => defs(q.s.itemId)?.cable);
+      if (o.kind === 'plug') return { title: `Plug of the ${itemName(B.furniture.find(f => f.uid === o.from)?.itemId ?? '').toLowerCase()}, not in anything`, lines: c ? [{ text: 'This needs a socket too' }] : [{ key: E, text: 'Pick up the plug' }] };
+      const lines: Prompt['lines'] = [c?.uid === o.id ? { key: E, text: 'Take the cord back off' } : c && !m ? { text: 'Put this end down, or into a machine' } : full ? { text: 'No free socket' } : far ? { text: 'This cord will not reach' } : c ? { key: E, text: 'Plug in here' } : held ? { key: E, text: 'Plug the cord in here' } : o.from ? { key: E, text: on.length ? 'Unplug everything to move this end' : 'Pick up this end' } : some ? { key: E, text: 'Run a cord from here' } : { text: 'You are not carrying a cord' }];
+      if (o.from && held && !c && !on.length) lines.push({ key: X, text: 'Pick up this end' });
+      return { title: `${o.from ? itemName(o.itemId ?? '') : 'Outlet'}, ${on.length} of ${max} in use${on.length ? `: ${on.join(', ')}` : ''}`, lines };
     }
     case 'player': {
       const p = view.players.find(x => x.id === t.id);
@@ -306,10 +310,10 @@ export class Hud {
       const sig = `cord${c?.uid}${self.hands!.itemId}${run.toFixed(1)}${[...kinds].join()}`;
       if (this.carry.dataset['sig'] !== sig) {
         this.carry.dataset['sig'] = sig; const key = (k: string) => h('kbd', null, k), many = kinds.size > 1;
-        clear(this.carry, h('div', { class: 'cd-steps' }, h('span', { class: c ? 'done' : 'now' }, c ? `1. In the ${m ? itemName(m.itemId).toLowerCase() : 'outlet'}` : '1. Click a machine or an outlet'), h('span', { class: c ? 'now' : '' }, c ? `2. Now click ${m ? 'an outlet' : 'a machine'}` : '2. Then click the other end')),
+        clear(this.carry, h('div', { class: 'cd-steps' }, h('span', { class: c ? 'done' : 'now' }, c ? `1. In the ${m ? itemName(m.itemId).toLowerCase() : 'outlet'}` : '1. Click a machine or an outlet'), h('span', { class: c ? 'now' : '' }, c ? (m ? '2. Now click a socket' : '2. Click a machine, or put the end down') : '2. Then click the other end')),
           c ? h('div', { class: `cd-run${run > lead.length - 0.7 ? ' tight' : ''}` }, h('i', { style: `width:${Math.round((run / lead.length) * 100)}%` }), h('span', null, `${run.toFixed(1)} of ${lead.length} m`)) : null,
           h('div', { class: 'cd-list' }, [...kinds].sort((x, y) => defs(x[0])!.cable!.length - defs(y[0])!.cable!.length).map(([id, n]) => h('span', { class: id === self.hands!.itemId ? 'on' : '' }, `${itemName(id)}, ${defs(id)!.cable!.length} m${n > 1 ? ` x${n}` : ''}`))),
-          h('div', { class: 'cd-keys' }, many ? [c ? [key('Wheel'), ' or '] : null, key(keyLabel(s.keys['reload'])), ' other cord  '] : null, c ? [key('Right click'), ' cancel'] : null));
+          h('div', { class: 'cd-keys' }, many ? [c ? [key('Wheel'), ' or '] : null, key(keyLabel(s.keys['reload'])), ' other cord  '] : null, c ? [key(keyLabel(s.keys['drop'])), ' put it down  ', key('Right click'), ' cancel'] : null));
       }
     }
     if (self.carrying) {

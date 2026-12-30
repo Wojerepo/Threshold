@@ -15,7 +15,13 @@ export interface Difficulty { sealTimer: number; aggression: number; spoilage: n
 export const defaultDifficulty = (): Difficulty => ({ sealTimer: 1, aggression: 1, spoilage: 1, drain: 1 });
 export interface CableSave { itemId: string; outlet: string; length: number; damaged: boolean }
 export interface FurnitureSave { uid: string; itemId: string; x: number; z: number; rot: number; condition: number; on: boolean; fuel?: number; cable?: CableSave | null; stock?: number }
-export interface OutletSave { id: string; x: number; z: number; kind: 'wall' | 'strip' }
+export interface OutletSave {
+  id: string; x: number; z: number;
+  /** wall and strip are fixed. The rest are free ends of cords lying about: three sockets, one socket, or a machine's plug that is in nothing */
+  kind: 'wall' | 'strip' | 'lead' | 'single' | 'plug';
+  /** free ends only: what the other end is in (an outlet, another cord's end, or for a plug the machine), which cord, and how high it lies */
+  from?: string; itemId?: string; length?: number; y?: number;
+}
 export interface ArchiveSave { level: 0 | 1 | 2; at: number; shots: number; resolved?: boolean }
 export interface CatalogSlot { itemId: string; cost: number; stock: number; blueprint?: string; components?: Record<string, number> }
 export interface PlayerSave {
@@ -35,7 +41,7 @@ export interface SaveGame {
   schemaVersion: number; id: string; name: string; createdAt: string; updatedAt: string; contentVersion: string;
   worldTime: number;                   // seconds the base has been running; spoilage is relative to this
   difficulty: Difficulty; seed: number;
-  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
+  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; /** free ends of cords, where people put them down */ leads?: OutletSave[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };

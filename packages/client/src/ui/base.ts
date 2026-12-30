@@ -1,6 +1,6 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
 import type { BaseView } from '@threshold/shared';
-import { crowded, furnitureTop, OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
+import { plugsIn, rootOf, crowded, furnitureTop, OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
 import { btn, clear, esc, h, sty, svg, txt } from './dom.ts';
 import { itemArt } from './art.ts';
@@ -88,6 +88,7 @@ export class BasePanel implements Panel {
       const o = f.cable && b.outlets.find(q => q.id === f.cable!.outlet);
       if (o) s.append(part(`<path class="pl-cable${f.cable!.damaged ? ' bad' : f.volt < 0.7 ? ' weak' : ''}" d="M${f.x} ${f.z}Q${(f.x + o.x) / 2 + 0.3} ${(f.z + o.z) / 2 + 0.4} ${o.x} ${o.z}"/>`));
     }
+    for (const o of b.outlets) { const q = o.from && (b.outlets.find(e => e.id === o.from) ?? b.furniture.find(f => f.uid === o.from)); if (q) s.append(part(`<path class="pl-cable" d="M${q.x} ${q.z}Q${(q.x + o.x) / 2 - 0.3} ${(q.z + o.z) / 2 + 0.3} ${o.x} ${o.z}"/>`)); }
     const order = (f: Furn) => { const k = defs(f.itemId)?.furniture?.structure; return k === 'floor' ? 0 : k ? 2 : 1; };
     for (const f of [...b.furniture].sort((x, y) => order(x) - order(y))) {
       const g = part<SVGGElement>(this.furn(f)); if (order(f)) s.append(g); else s.insertBefore(g, s.querySelector('.pl-fix'));
@@ -100,8 +101,8 @@ export class BasePanel implements Panel {
     }
     const src = b.furniture.find(f => f.uid === this.plugging), reach = src ? Math.max(0, ...this.options(src).map(c => c.len)) : 0; if (src && reach) s.append(part(`<circle class="pl-reach" cx="${src.x}" cy="${src.z}" r="${reach}"/>`));
     for (const o of b.outlets) {
-      const used = b.furniture.filter(f => f.cable?.outlet === o.id).length, max = OUTLET_PLUGS[o.kind] ?? 3;
-      const g = part<SVGGElement>(`<g class="pl-out${used >= max ? ' full' : ''}${src ? (Math.hypot(o.x - src.x, o.z - src.z) <= reach ? ' pick' : ' far') : ''}" transform="translate(${o.x} ${o.z})"><circle r=".24"/><path d="M-.08 -.1V.02M.08 -.1V.02M-.06 .11H.06"/><text x=".34" y=".09">${used}/${max}</text><title>Outlet, ${used} of ${max} sockets used</title></g>`);
+      if (o.kind === 'plug') continue; const used = plugsIn(b.furniture, b.outlets, o.id), max = OUTLET_PLUGS[o.kind] ?? 3;
+      const g = part<SVGGElement>(`<g class="pl-out${used >= max ? ' full' : ''}${src ? (Math.hypot(o.x - src.x, o.z - src.z) <= reach ? ' pick' : ' far') : ''}" transform="translate(${o.x} ${o.z})"><circle r=".24"/><path d="M-.08 -.1V.02M.08 -.1V.02M-.06 .11H.06"/><text x=".34" y=".09">${used}/${max}</text><title>${o.from ? 'End of a cord' : 'Outlet'}, ${used} of ${max} sockets used</title></g>`);
       g.addEventListener('click', () => { if (this.plugging) this.plug(this.plugging, o.id); }); s.append(g);
     }
     this.s = s; clear(this.plan, s);
@@ -148,7 +149,7 @@ export class BasePanel implements Panel {
   private up() {
     const g = this.drag; if (!g) return; this.drag = null; this.sig = '';
     if (g.kind === 'plug') {
-      g.line?.remove(); const o = this.view!.base!.outlets.map(q => ({ q, d: Math.hypot(q.x - g.x, q.z - g.z) })).sort((a, b) => a.d - b.d)[0];
+      g.line?.remove(); const o = this.view!.base!.outlets.filter(q => q.kind !== 'plug').map(q => ({ q, d: Math.hypot(q.x - g.x, q.z - g.z) })).sort((a, b) => a.d - b.d)[0];
       if (g.moved && o && o.d < 0.6) this.plug(g.f.uid, o.q.id); else { this.sel = g.f.uid; this.plugging = g.moved ? null : g.f.uid; } return;
     }
     this.sel = g.f.uid; this.confirm = false;
@@ -159,7 +160,7 @@ export class BasePanel implements Panel {
   private plug(uid: string, outlet: string) {
     const v = this.view!, b = v.base!, f = b.furniture.find(x => x.uid === uid), o = b.outlets.find(x => x.id === outlet); this.plugging = null; this.sig = ''; if (!f || !o) return;
     const d = Math.hypot(f.x - o.x, f.z - o.z), all = this.options(f), fit = all.find(c => c.len >= d);
-    if (b.furniture.filter(x => x.uid !== uid && x.cable?.outlet === outlet).length >= (OUTLET_PLUGS[o.kind] ?? 3)) this.ctx.toast('That outlet is full', 'warn');
+    if (plugsIn(b.furniture, b.outlets, outlet) - +(f.cable?.outlet === outlet) >= (OUTLET_PLUGS[o.kind] ?? 3)) this.ctx.toast('That outlet is full', 'warn');
     else if (!all.length) this.ctx.toast('You are not carrying a cord', 'warn');
     else if (!fit) this.ctx.toast(`That run is ${d.toFixed(1)} m. The cord is ${Math.max(...all.map(c => c.len))} m`, 'warn');
     else this.ctx.send({ t: 'plug', uid, outlet, cable: fit.id });
@@ -170,7 +171,7 @@ export class BasePanel implements Panel {
     const q = defs(x.itemId)?.furniture;
     if (x.condition <= 0) return 'Broken';
     if (!x.on && !q?.capacity) return 'Off';
-    if (!x.cable) return 'Unplugged';
+    if (!x.cable) return 'Unplugged'; if (!rootOf(this.view!.base!.outlets, x.cable.outlet)) return 'Its cord leads nowhere';
     if (x.cable.damaged) return 'Cord burnt';
     if (q?.capacity) return `Stores ${q.capacity}`;
     if (q?.generation) return (x.fuel ?? 0) > 0 || !q.fuelPerMin ? `Making ${q.generation} per minute` : 'Out of fuel';

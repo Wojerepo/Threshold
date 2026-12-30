@@ -1,6 +1,6 @@
 /** Turns a RoomInst into GPU resources: merged geometry, light list, shadow atlas and bounce light. */
 import * as THREE from 'three';
-import {
+import { topAt,
   DOOR_H, DOOR_W, Rng, doorPos, propDef, clamp, coreRect, DIG, nearestWall, hubOpen, cellRect, zoneOfFinish, type FinishDef, type Rect, type Shape, type Surface, type Zone, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall, furnitureTop } from '@threshold/shared';
 import * as Content from '@threshold/content';
 import { Geo } from './geo.ts';
@@ -73,12 +73,12 @@ export interface RoomBuild {
 }
 
 /** Furniture installed in the base, normalised for drawing. */
-export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; level?: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean; id: string } | null; seed: number; /** height of whatever it stands on */ up: number }
+export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; level?: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean; id: string; y: number; /** metres from the socket to the edge of the table it lies on */ edge: number } | null; seed: number; /** height of whatever it stands on */ up: number }
 export function hubItems(base: BaseView | null): HubItem[] {
   if (!base) return [];
   return base.furniture.map(f => {
     const def = itemDef(f.itemId), o = f.cable ? base.outlets.find(q => q.id === f.cable!.outlet) : undefined;
-    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, ...(def?.furniture?.fuelCap ? { level: Math.ceil(((f.fuel ?? 0) / def.furniture.fuelCap) * 10) / 10 } : {}), def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged, id: f.cable!.itemId } : null, seed: hashString(f.uid), up: furnitureTop(base.furniture, id => itemDef(id)?.furniture, def?.furniture, f.x, f.z, f.uid) };
+    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, ...(def?.furniture?.fuelCap ? { level: Math.ceil(((f.fuel ?? 0) / def.furniture.fuelCap) * 10) / 10 } : {}), def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged, id: f.cable!.itemId, y: o.kind === 'wall' ? 0.28 : (o.y ?? 0) + 0.02, edge: o.y ? overEdge(base, o.x, o.z, o.y, (f.x - o.x) / (Math.hypot(f.x - o.x, f.z - o.z) || 1), (f.z - o.z) / (Math.hypot(f.x - o.x, f.z - o.z) || 1)) : 0 } : null, seed: hashString(f.uid), up: furnitureTop(base.furniture, id => itemDef(id)?.furniture, def?.furniture, f.x, f.z, f.uid) };
   });
 }
 const GUESS: [RegExp, string][] = [[/desk/, 'desk'], [/chair\.office/, 'office_chair'], [/armchair/, 'armchair'], [/chair/, 'chair'], [/cabinet/, 'filing_cabinet'], [/cooler/, 'water_cooler'], [/vending/, 'vending_machine'], [/plant/, 'plant'], [/shelf/, 'shelf'], [/locker/, 'locker'], [/generator/, 'generator'], [/workbench/, 'workbench'], [/table/, 'table'], [/bed/, 'bed'], [/mattress/, 'mattress'], [/couch/, 'couch'], [/lamp\.desk/, 'desk_lamp'], [/lamp/, 'floor_lamp'], [/rug/, 'rug'], [/tv/, 'tv'], [/fridge/, 'fridge'], [/freezer/, 'freezer'], [/stove/, 'stove'], [/hydroponics/, 'hydroponics'], [/radio/, 'radio_set'], [/battery/, 'battery_bank'], [/purifier/, 'purifier_unit'], [/compost/, 'compost_bin']];
@@ -88,7 +88,7 @@ export function furnitureProp(itemId: string): string {
 }
 export function hubSig(base: BaseView | null): string {
   if (!base) return '';
-  return base.furniture.map(f => `${f.uid}:${f.itemId}:${f.x.toFixed(2)},${f.z.toFixed(2)},${f.rot.toFixed(2)}:${+f.powered}${+f.on}${f.cable ? f.cable.outlet + +f.cable.damaged : ''}${f.condition < 0.35 ? 'w' : ''}${f.fuel === undefined ? '' : Math.ceil((f.fuel / (itemDef(f.itemId)?.furniture?.fuelCap ?? 20)) * 10)}`).join('|') + '#' + base.outlets.map(o => `${o.id}${o.x.toFixed(1)},${o.z.toFixed(1)}`).join('|') + base.tier;
+  return base.furniture.map(f => `${f.uid}:${f.itemId}:${f.x.toFixed(2)},${f.z.toFixed(2)},${f.rot.toFixed(2)}:${+f.powered}${+f.on}${f.cable ? f.cable.outlet + +f.cable.damaged : ''}${f.condition < 0.35 ? 'w' : ''}${f.fuel === undefined ? '' : Math.ceil((f.fuel / (itemDef(f.itemId)?.furniture?.fuelCap ?? 20)) * 10)}`).join('|') + '#' + base.outlets.map(o => `${o.id}${o.x.toFixed(2)},${o.z.toFixed(2)}${o.from ?? ''}`).join('|') + base.tier;
 }
 
 const noise3 = (x: number, y: number, z: number, s: number) => {
@@ -401,10 +401,27 @@ export const cordColor = (id: string) => (/extension/.test(id) ? 0xc4622a : 0xd8
 function cable(g: Geo, it: HubItem, r: Rng) {
   const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(10, Math.round(L * 9)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, it.up + (it.up ? 0.05 : 0.32), az], [ax, it.up ? it.up * 0.5 : 0.12, az]]; if (it.up) pts.push([ax, 0.04, az]);
   for (let i = 1; i < n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * (0.16 * Math.sin(t * 7 + p) + 0.1 * Math.sin(t * 15 + p * 2)); pts.push([lerp(ax, o.x, t) + nx * s, 0.014, lerp(az, o.z, t) + nz * s]); }
-  pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : cordColor(o.id), { gloss: 0.35 }).tube(pts, 0.011, 6);
+  if (o.edge) { const ux = (ax - o.x) / (L || 1), uz = (az - o.z) / (L || 1); while (pts.length > 3 && Math.hypot(pts.at(-1)![0] - o.x, pts.at(-1)![2] - o.z) < o.edge + 0.05) pts.pop(); pts.push([o.x + ux * o.edge, 0.05, o.z + uz * o.edge], [o.x + ux * o.edge, o.y * 0.6, o.z + uz * o.edge], [o.x + ux * (o.edge - 0.03), o.y, o.z + uz * (o.edge - 0.03)]); } else pts.push([o.x, 0.05, o.z]); pts.push([o.x, Math.max(0.03, o.y), o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : cordColor(o.id), { gloss: 0.35 }).tube(pts, 0.011, 6);
   if (o.damaged) { const m = pts[Math.floor(pts.length / 2)]!; g.paint(T.flat, 0xc87a4a, { gloss: 0.9 }); for (let i = 0; i < 4; i++) g.tube([[m[0], 0.02, m[2]], [m[0] + r.range(-0.06, 0.06), 0.05, m[2] + r.range(-0.06, 0.06)]], 0.003, 3); }
 }
-function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string }, base: BaseView) {
+/** How far from a point on a table to just past its edge, heading (ux, uz). 0 on the floor. */
+function overEdge(base: BaseView, x: number, z: number, y: number, ux: number, uz: number): number {
+  if (y < 0.1) return 0; const tops = base.furniture.map(f => ({ kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot })); let d = 0.05; while (d < 3 && topAt(tops, x + ux * d, z + uz * d, 0) > y - 0.05) d += 0.04; return d + 0.03;
+}
+/** A cord lying where somebody put it down: out of its socket, along the floor, up and over an edge if the end is on a table. */
+function freeEnd(g: Geo, o: BaseView['outlets'][number], base: BaseView) {
+  const s = base.outlets.find(q => q.id === o.from), f = s ? undefined : base.furniture.find(q => q.uid === o.from), a = s ?? f; if (!a) return; const y0 = s ? (s.kind === 'wall' ? 0.3 : (s.y ?? 0) + 0.03) : 0.32, y1 = o.y ?? 0, L = Math.hypot(o.x - a.x, o.z - a.z) || 0.01, ux = (o.x - a.x) / L, uz = (o.z - a.z) / L, r = new Rng(hashString(o.id)), p = r.next() * 6, n = Math.max(8, Math.round(L * 8)), slack = Math.min(0.22, Math.max(0, (o.length ?? L) - L) * 0.08);
+  const e0 = s?.y ? overEdge(base, a.x, a.z, s.y, ux, uz) : 0, e1 = overEdge(base, o.x, o.z, y1, -ux, -uz), edge = Math.max(0.07, e1);
+  const pts: [number, number, number][] = [[a.x, y0, a.z]]; if (e0) pts.push([a.x + ux * (e0 - 0.03), y0, a.z + uz * (e0 - 0.03)], [a.x + ux * e0, y0 * 0.5, a.z + uz * e0]); else if (y0 > 0.05) pts.push([a.x + ux * 0.06, y0 * 0.45, a.z + uz * 0.06]);
+  for (let i = 1; i < n; i++) { const t = i / n, d = Math.max(e0, Math.min(t * L, L - edge)); if (d >= L - edge && i < n - 1 && t * L > L - edge + 0.12) continue; const w = Math.sin(t * Math.PI) * slack * (Math.sin(t * 8 + p) + 0.6 * Math.sin(t * 17 + p * 2)) * Math.min(1, (L - edge - d) * 4 + 0.02); pts.push([a.x + ux * d - uz * w, 0.014, a.z + uz * d + ux * w]); }
+  if (e1) pts.push([o.x - ux * edge, y1 * 0.5, o.z - uz * edge], [o.x - ux * (edge - 0.03), y1 + 0.012, o.z - uz * (edge - 0.03)]); pts.push([o.x - ux * 0.05, y1 + 0.022, o.z - uz * 0.05]);
+  g.paint(T.flat, cordColor(o.itemId ?? ''), { gloss: 0.35 }).tube(pts, 0.011, 6); g.push(o.x, y1, o.z, Math.atan2(ux, uz));
+  if (o.kind === 'plug') { g.paint(T.flat, 0x1e1c1a, { gloss: 0.4 }).box(0, 0.004, 0, 0.045, 0.032, 0.06, 0.006); g.paint(T.paintmetal, 0xc0a050, { gloss: 0.9 }).box(-0.01, 0.014, 0.04, 0.004, 0.012, 0.022, 0).box(0.01, 0.014, 0.04, 0.004, 0.012, 0.022, 0); }
+  else { const k = o.kind === 'lead' ? 3 : 1, len = 0.05 + k * 0.045; g.paint(T.flat, cordColor(o.itemId ?? ''), { gloss: 0.4 }).box(0, 0, 0, 0.075, 0.045, len, 0.01); g.paint(T.flat, 0x16130f); for (let i = 0; i < k; i++) { const z = (i - (k - 1) / 2) * 0.045; g.box(-0.012, 0.045, z, 0.006, 0.002, 0.018, 0).box(0.012, 0.045, z, 0.006, 0.002, 0.018, 0); } }
+  g.pop();
+}
+function outlet(g: Geo, inst: RoomInst, o: BaseView['outlets'][number], base: BaseView) {
+  if (o.from) { freeEnd(g, o, base); return; }
   if (o.kind === 'strip') { g.push(o.x, 0, o.z); g.paint(T.flat, 0xd8d2bd, { gloss: 0.4 }).box(0, 0, 0, 0.36, 0.045, 0.08, 0.01); g.paint(T.flat, 0x2a2620); for (let i = 0; i < 4; i++) g.box(-0.12 + i * 0.075, 0.045, 0, 0.03, 0.002, 0.03, 0); g.paint(T.flat, 0xff5030, { em: 0.8, grime: 0 }).box(0.155, 0.045, 0, 0.02, 0.008, 0.03, 0); g.pop(); return; }
   const q = nearestWall(base, o.x, o.z); g.push(q.x - q.nx * 0.1, 0, q.z - q.nz * 0.1, Math.atan2(q.nx, q.nz)); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.5 }).box(0, 0.24, 0.035, 0.13, 0.19, 0.05, 0.01); g.paint(T.flat, 0xe0dac4, { gloss: 0.4 }).box(0, 0.255, 0.064, 0.1, 0.16, 0.008, 0.003); g.paint(T.flat, 0x1e1a16); for (const y of [0.29, 0.365]) g.box(-0.018, y, 0.069, 0.008, 0.028, 0.002, 0).box(0.018, y, 0.069, 0.008, 0.028, 0.002, 0); g.paint(T.flat, 0x777a76, { gloss: 0.55 }).cyl(0, 0.43, 0.03, 0.016, 0.016, inst.h - 0.43, 8, false); for (const y of [0.8, 1.6]) g.box(0, y, 0.025, 0.07, 0.03, 0.03, 0.004); g.pop();
 }

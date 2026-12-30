@@ -15,6 +15,8 @@ import * as Gear from './gear.ts';
 import * as Route from './route.ts';
 
 const defs = (id: string) => itemDef(id);
+/** Pace of two people sharing one load, whichever end they have. */
+const TEAM_HAUL = 0.72;
 const FOOD_MIN = 75, WATER_MIN = 55;     // minutes to empty at rest on an expedition
 const SEALING_AT = 90;                   // seconds before the seal when the threshold starts to fail
 /** How long a threshold holds, in seconds. Drawn afresh each time it opens; nobody is told. */
@@ -50,7 +52,7 @@ export class World {
 
   constructor(save: SaveGame) {
     this.save = save; this.time = save.worldTime; this.rng = new Rng(`${save.seed}:${Math.floor(save.worldTime)}`); this.route = Route.newRoute(() => this.rng.next());
-    this.hub = Hub.buildHub(save); Hub.refresh(this); Hub.tickPower(this, 0);
+    this.hub = Hub.buildHub(save); Hub.tidyLeads(this); Hub.refresh(this); Hub.tickPower(this, 0);
     if (!save.economy.catalog.length) Hub.rollCatalog(this);
   }
   static newSave(name: string, seed = Math.floor(Math.random() * 1e9)): SaveGame { return Hub.newSave(name, seed); }
@@ -178,12 +180,13 @@ export class World {
     for (const it of Object.values(g.wear)) if (it) w += (defs(it.itemId)?.weight ?? 0) * 0.5; // worn weight sits better than carried weight
     return w;
   }
-  speed(p: Player): number {
+  /** Two people on one load go at the pace of the slower, so neither end is dragged. */
+  speed(p: Player): number { const o = this.players.get(p.helper ?? p.helping ?? ''); return o ? Math.min(this.pace(p), this.pace(o)) * TEAM_HAUL : this.pace(p); }
+  private pace(p: Player): number {
     if (p.state !== 'alive') return p.state === 'downed' ? 0.12 : 0;
     if (p.hiding) return 0;
     const w = this.weight(p); let s = w > WEIGHT_CAP ? 0.1 : 1 - 0.4 * Math.pow(clamp((w - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), 1.3);
-    if (p.carrying) { const d = defs(p.carrying.itemId); s *= d?.furniture?.twoPlayer ? (p.helper ? 0.62 : 0.3) : clamp(1 - (d?.weight ?? 10) / 45, 0.45, 0.9); }
-    if (p.helping) s *= 0.9;
+    if (p.carrying && !p.helper) { const d = defs(p.carrying.itemId); s *= d?.furniture?.twoPlayer ? 0.3 : clamp(1 - (d?.weight ?? 10) / 45, 0.45, 0.9); }
     s *= Gear.stats(p).speed;
     if (p.camera) s *= 0.5;
     if (p.g.food < 25) s *= 0.95; if (p.stamina < 8) s *= 0.75;
@@ -860,7 +863,7 @@ export class World {
       if (res.crossed) this.crossed(p, res.crossed.from, res.crossed.to, res.crossed.dyaw, p.queue);
     }
     p.moving = moved > dt * 0.25 ? (p.m.sprinting ? 2 : 1) : 0;
-    if (helped && this.gap(p, helped) > 3.2) { this.releaseHelpers(p); this.toast(helped, 'You lost the other end.', 'warn'); }
+    if (helped && this.gap(p, helped) > 4.2) { this.releaseHelpers(p); this.toast(helped, 'You lost the other end.', 'warn'); }
     if (p.state === 'downed') { p.bleedout -= dt; if (p.bleedout <= 0) this.die(p); return; }
     if (p.open?.startsWith('loot:')) { const b = this.run?.boxes.get(p.open.slice(5)); if (!b || b.room !== p.m.room || dist(b.x, b.z, p.m.x, p.m.z) > 3.8) this.closeBox(p); else b.userUntil = this.time + 20; }
     if (p.station && p.moving === 2) p.station = null;

@@ -23,7 +23,14 @@ export const HUB_TIERS = [
   { w: 19, d: 15, name: 'Anchor base', stash: { w: 10, h: 14 }, cost: { 'item.component.scrap': 40, 'item.component.wiring': 18, 'item.component.glass': 10, 'item.component.electronics': 10 } },
 ];
 export const BASE_CAPACITY = 100;
-export const OUTLET_PLUGS = { wall: 3, strip: 4 } as const;
+export const OUTLET_PLUGS = { wall: 3, strip: 4, lead: 3, single: 1, plug: 0 } as const;
+type End = { id: string; x: number; z: number; from?: string };
+/** Follow a cord back to whatever is fixed to the building. Undefined when it leads nowhere. */
+export function rootOf<T extends End>(all: readonly T[], id: string | undefined): T | undefined { let o = all.find(q => q.id === id); for (let i = 0; o?.from && i < 24; i++) { const n = o.from; o = all.find(q => q.id === n); } return o?.from ? undefined : o; }
+/** Metres of cord between that fixed socket and this one. */
+export function runTo(all: readonly End[], id: string): number { let o = all.find(q => q.id === id), m = 0; for (let i = 0; o?.from && i < 24; i++) { const q = all.find(e => e.id === o!.from); if (!q) break; m += Math.hypot(q.x - o.x, q.z - o.z); o = q; } return m; }
+/** How many things are in a socket: machines, and other cords. */
+export const plugsIn = (furniture: readonly { cable?: { outlet: string } | null }[], all: readonly End[], id: string) => furniture.filter(f => f.cable?.outlet === id).length + all.filter(o => o.from === id).length;
 /** Fraction of voltage left at the end of a cable run: free for 3 m, then 5% per metre. */
 export const voltage = (metres: number) => Math.max(0.2, 1 - Math.max(0, metres - 3) * 0.05);
 export const furnitureObb = (f: Pick<FurnitureSave, 'x' | 'z' | 'rot'>, def: FurnitureDef): Obb =>

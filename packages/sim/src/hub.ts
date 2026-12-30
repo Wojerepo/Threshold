@@ -1,6 +1,6 @@
 /** The anchor base: power, cables, furniture, the terminal, crafting and the Archive. All functions act on a World. */
 import {
-  BASE_CAPACITY, crowded, furnitureTop, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
+  BASE_CAPACITY, crowded, furnitureTop, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, plugsIn, rootOf, runTo, topAt, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
   type BaseView, type Command, type FurnitureSave, type ItemStack, type OutletSave, type PlayerSave, type PropInst, type RoomInst, type SaveGame, type Target,
 } from '@threshold/shared';
 import { ARCHIVE, CONTENT_VERSION, ENTITIES, FLOORS, ITEMS, MILESTONES, RECIPES, itemDef } from '@threshold/content';
@@ -63,14 +63,18 @@ export function buildHub(save: SaveGame): RoomInst {
 export function reshapeHub(w: World) {
   const S = w.save, n = buildHub(S); Object.assign(w.hub, { w: n.w, d: n.d, h: n.h, walls: n.walls, props: n.props, lights: n.lights }); w.hub.rev++;
   for (const o of S.base.outlets) if (o.kind === 'wall') { const q = nearestWall(S.base, o.x, o.z); if (q.dist > 0.06) { o.x = Math.round(q.x * 100) / 100; o.z = Math.round(q.z * 100) / 100; } } // sockets stay on a wall
-  for (const f of S.base.furniture) { const o = f.cable && S.base.outlets.find(o => o.id === f.cable!.outlet); if (o && dist(o.x, o.z, f.x, f.z) > f.cable!.length) unplug(w, f); }
+  tidyLeads(w); for (const f of S.base.furniture) { const o = f.cable && ends(w).find(o => o.id === f.cable!.outlet); if (o && dist(o.x, o.z, f.x, f.z) > f.cable!.length) unplug(w, f); }
   refresh(w); tickPower(w, 0); w.touchBase();
 }
 export function refresh(w: World) { w.hubObbs = w.save.base.furniture.flatMap(f => { const d = fdef(f); return d && furnitureSolid(d) ? furnitureObbs(f, d) : []; }); }
 export const containerTitle = (w: World, k: string) => (k === 'stash' ? 'Stash' : itemDef(w.save.base.furniture.find(f => f.uid === k)?.itemId ?? '')?.name ?? 'Storage');
 
 // ------------------------------------------------------------------ power
-const cutOff = (w: World, f: FurnitureSave) => { const b = w.save.base.breakers ?? []; return b.includes('main') || (!!f.cable && b.includes(f.cable.outlet)); };
+/** Everything a plug can go into or come out of: fixed outlets, then the free ends of cords. */
+const ends = (w: World): OutletSave[] => (w.save.base.leads?.length ? [...w.save.base.outlets, ...w.save.base.leads] : w.save.base.outlets);
+/** The socket a machine is on, if the cord behind it leads back to the building. */
+const feed = (w: World, f: FurnitureSave) => { const all = ends(w), o = f.cable && all.find(o => o.id === f.cable!.outlet), root = o && rootOf(all, o.id); return o && root ? { o, root, run: dist(f.x, f.z, o.x, o.z) + runTo(all, o.id) } : undefined; };
+const cutOff = (w: World, f: FurnitureSave) => { const b = w.save.base.breakers ?? []; return b.includes('main') || (b.length > 0 && b.includes(feed(w, f)?.root.id ?? '')); };
 const isLamp = (d: ReturnType<typeof fdef>) => !!d?.light && !!d.draw && !d.station && !d.storage;
 const COMFORT = new Set(['tv', 'radio', 'vending', 'hydroponics']);
 /** Reach of a wall switch or a motion sensor. */
@@ -80,8 +84,8 @@ function resting(w: World, f: FurnitureSave): boolean {
   const d = fdef(f); if (w.power.shed && COMFORT.has(d?.station ?? '')) return true; if (!isLamp(d)) return false;
   const near = w.save.base.furniture.filter(s => s.on && fdef(s)?.station === 'sensor' && dist(s.x, s.z, f.x, f.z) <= REACH); return near.length > 0 && !near.some(s => (w.sensed.get(s.uid) ?? -1e9) > w.time - 6);
 }
-const working = (w: World, f: FurnitureSave) => { const d = fdef(f); if (!d?.draw) return { powered: true, volt: 1 }; const c = f.cable, o = c && w.save.base.outlets.find(o => o.id === c.outlet); if (!f.on || !c || c.damaged || !o || w.power.state === 'blackout' || cutOff(w, f) || resting(w, f)) return { powered: false, volt: 0 };
-  const sag = w.power.state === 'brownout' ? 0.55 + 0.45 * clamp(w.power.stored / w.power.capacity) : 1, volt = voltage(dist(f.x, f.z, o.x, o.z)) * sag * (0.6 + 0.4 * f.condition); return { powered: volt > 0.3, volt }; };
+const working = (w: World, f: FurnitureSave) => { const d = fdef(f); if (!d?.draw) return { powered: true, volt: 1 }; const c = f.cable, o = c && feed(w, f); if (!f.on || !c || c.damaged || !o || w.power.state === 'blackout' || cutOff(w, f) || resting(w, f)) return { powered: false, volt: 0 };
+  const sag = w.power.state === 'brownout' ? 0.55 + 0.45 * clamp(w.power.stored / w.power.capacity) : 1, volt = voltage(o.run) * sag * (0.6 + 0.4 * f.condition); return { powered: volt > 0.3, volt }; };
 export function tickPower(w: World, dt: number) {
   const B = w.save.base, P = w.power, min = dt / 60, before = P.state, was = [P.held, P.shed].join(), main = !(B.breakers ?? []).includes('main');
   let cap = BASE_CAPACITY, free = 0, draw = main ? FIXED_DRAW : 0.2, able = 0;
@@ -90,9 +94,9 @@ export function tickPower(w: World, dt: number) {
   const gens: { f: FurnitureSave; out: number; burn: number }[] = [];
   for (const f of B.furniture) {
     const d = fdef(f); if (!d) continue;
-    const o = f.cable && !f.cable.damaged && !cutOff(w, f) ? B.outlets.find(o => o.id === f.cable!.outlet) : undefined;
+    const o = f.cable && !f.cable.damaged && !cutOff(w, f) ? feed(w, f) : undefined;
     if (d.capacity) cap += d.capacity * (0.5 + 0.5 * f.condition) * (o ? 1 : 0);
-    if (d.generation && f.on && o) { const v = voltage(dist(f.x, f.z, o.x, o.z)); if (!d.fuelPerMin) free += d.generation * v; else if ((f.fuel ?? 0) > 0) { const out = d.generation * (0.5 + 0.5 * f.condition) * v; gens.push({ f, out, burn: d.fuelPerMin }); able += out; } }
+    if (d.generation && f.on && o) { const v = voltage(o.run); if (!d.fuelPerMin) free += d.generation * v; else if ((f.fuel ?? 0) > 0) { const out = d.generation * (0.5 + 0.5 * f.condition) * v; gens.push({ f, out, burn: d.fuelPerMin }); able += out; } }
     if (d.draw && f.on && o && !resting(w, f)) draw += d.draw;
   }
   // the relay rests the engines on a full bank and pulls the cord again when it runs low
@@ -187,7 +191,27 @@ export function breaker(w: World, p: Player, id: string, on: boolean) {
 }
 const at = (p: Player, x: number, z: number, m = 2.9) => dist(p.m.x, p.m.z, x, z) < m;
 const wired = (d: ReturnType<typeof fdef>) => !!(d?.draw || d?.generation || d?.capacity);
-const used = (w: World, o: OutletSave) => w.save.base.furniture.filter(f => f.cable?.outlet === o.id).length;
+const used = (w: World, o: OutletSave) => plugsIn(w.save.base.furniture, ends(w), o.id);
+const free = (w: World, o: OutletSave) => used(w, o) < OUTLET_PLUGS[o.kind];
+/** A cord whose other end is no longer in anything goes back to the stash, and lets go of whatever was plugged into it. */
+export function tidyLeads(w: World) {
+  const B = w.save.base; if (!B.leads?.length) return;
+  for (let gone = true; gone;) { gone = false; for (const l of B.leads) if (!endOf(w, l.from ?? '')) { B.leads.splice(B.leads.indexOf(l), 1); for (const f of B.furniture) if (f.cable?.outlet === l.id) unplug(w, f); if (l.itemId && ITEMS.has(l.itemId)) insert(w.save.stash, itemDef, w.make(l.itemId), w.time, () => w.uid()); gone = true; break; } }
+}
+/** Put the free end down here. The cord stays in whatever its first end is in. */
+function lay(w: World, p: Player) {
+  const c = p.cord!, e = endOf(w, c.uid), it = [p.g.hands, ...w.packs(p).flatMap(q => q.items)].find(i => i?.itemId === c.cable); p.cord = null; if (!e || !it) return; const B = w.save.base, machine = 'uid' in e;
+  let x = p.m.x - Math.sin(p.m.yaw) * 0.6, z = p.m.z - Math.cos(p.m.yaw) * 0.6; if (!hubFits(B, x, z, 0.12, 0.12)) { x = p.m.x; z = p.m.z; } const d = dist(x, z, e.x, e.z), max = c.length * 0.98; if (d > max) { x = e.x + ((x - e.x) * max) / d; z = e.z + ((z - e.z) * max) / d; }
+  const tops = B.furniture.flatMap(f => { const q = fdef(f); return q ? [{ kind: q.prop, x: f.x, z: f.z, rot: f.rot }] : []; }), y = topAt(tops, x, z);
+  (B.leads ??= []).push({ id: `lead-${w.uid()}`, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, ...(y ? { y } : {}), kind: machine ? 'plug' : /extension/.test(c.cable) ? 'lead' : 'single', from: c.uid, itemId: c.cable, length: c.length });
+  w.useUp(p, it); w.touchBase(); w.sound('plug', 'hub', x, z); w.toast(p, machine ? 'You put the plug down. It is not in anything yet.' : 'You put the end down. Other cords can plug into it.');
+}
+/** Pick a free end up again, still attached at the far side. */
+function lift(w: World, p: Player, l: OutletSave) {
+  const n = used(w, l); if (n) return w.toast(p, `Unplug what is in it first: ${[...w.save.base.furniture.filter(f => f.cable?.outlet === l.id).map(f => nameOf(f.itemId)), ...ends(w).filter(o => o.from === l.id).map(o => nameOf(o.itemId ?? ''))].join(', ').toLowerCase()}.`, 'warn');
+  if ([...w.players.values()].some(q => q.cord?.uid === l.id)) return w.toast(p, 'Someone is plugging into that.', 'warn');
+  const B = w.save.base; B.leads!.splice(B.leads!.indexOf(l), 1); takeBack(w, p, l.itemId!); w.touchBase(); w.sound('plug', 'hub', l.x, l.z); const c = inHand(p); if (c && l.from) p.cord = { uid: l.from, cable: c.id, length: c.length };
+}
 interface Lead { id: string; uid: string; length: number; count: number }
 /** The cords someone has on them, shortest first. The stash does not count: to use a cord you have to be holding one. */
 const leads = (w: World, p: Player): Lead[] => { const m = new Map<string, Lead>(); for (const it of [p.g.hands, ...w.packs(p).flatMap(c => c.items)]) { const c = it && itemDef(it.itemId)?.cable; if (!it || !c) continue; const l = m.get(it.itemId); if (l) l.count += it.count; else m.set(it.itemId, { id: it.itemId, uid: it.uid, length: c.length, count: it.count }); } return [...m.values()].sort((a, b) => a.length - b.length); };
@@ -195,7 +219,7 @@ const inHand = (p: Player) => { const h = p.g.hands, c = h && itemDef(h.itemId)?
 const hold = (w: World, p: Player, l: Lead) => { if (p.g.hands?.itemId !== l.id) w.equip(p, l.uid, true); return p.g.hands?.itemId === l.id; };
 const nameOf = (id: string) => itemDef(id)?.name ?? 'thing';
 /** Where the fixed end of a held cord is: a machine or an outlet. */
-const endOf = (w: World, id: string) => w.save.base.furniture.find(f => f.uid === id) ?? w.save.base.outlets.find(o => o.id === id);
+const endOf = (w: World, id: string) => w.save.base.furniture.find(f => f.uid === id) ?? ends(w).find(o => o.id === id);
 /** A cord comes back to whoever pulled it out, into the hand if they are wiring. */
 function takeBack(w: World, p: Player, itemId: string) {
   const h = p.g.hands; if (h?.itemId === itemId && h.count < (itemDef(itemId)?.maxStack ?? 1)) { h.count++; w.touchInv(p); return; }
@@ -203,7 +227,7 @@ function takeBack(w: World, p: Player, itemId: string) {
   if (h) w.unequip(p); p.g.hands = w.make(itemId); w.touchInv(p);
 }
 /** Wiring by hand. The cord is the one in your hand: click one end in, walk, click the other end in. Either end can go first. */
-export function cord(w: World, p: Player, t: Target | null, next = 0) {
+export function cord(w: World, p: Player, t: Target | null, next = 0, grab = true) {
   if (p.m.room !== 'hub' || p.state !== 'alive' || p.carrying) return; const B = w.save.base, say = (s: string, tone: 'info' | 'good' | 'warn' = 'info') => w.toast(p, s, tone), snd = (x: number, z: number) => w.sound('plug', 'hub', x, z);
   if (next) {
     const l = leads(w, p); if (!l.length) return say('You are not carrying a cord.', 'warn'); if (l.length < 2) return say(`${nameOf(l[0]!.id)} is the only kind of cord on you.`);
@@ -211,24 +235,26 @@ export function cord(w: World, p: Player, t: Target | null, next = 0) {
     for (let i = 1; i <= l.length; i++) { const c = l[(((at0 < 0 ? (next > 0 ? -1 : 0) : at0) + next * i) % l.length + l.length) % l.length]!; if (c.id === inHand(p)?.id || c.length + 0.9 < far) continue; if (hold(w, p, c) && p.cord) p.cord = { uid: p.cord.uid, cable: c.id, length: c.length }; return; }
     return say('Your other cords are too short to reach from here.', 'warn');
   }
-  if (!t && p.cord) { const o = [...B.outlets].sort((a, b) => dist(a.x, a.z, p.m.x, p.m.z) - dist(b.x, b.z, p.m.x, p.m.z))[0]; if (o && o.id !== p.cord.uid && B.furniture.some(f => f.uid === p.cord!.uid) && dist(o.x, o.z, p.m.x, p.m.z) < 1.2) t = { kind: 'outlet', id: o.id }; } // close enough counts
-  const f = t?.kind === 'furniture' ? B.furniture.find(f => f.uid === t!.id) : undefined, o = t?.kind === 'outlet' ? B.outlets.find(o => o.id === t!.id) : undefined;
+  if (!t && p.cord) { const o = ends(w).filter(o => free(w, o)).sort((a, b) => dist(a.x, a.z, p.m.x, p.m.z) - dist(b.x, b.z, p.m.x, p.m.z))[0]; if (o && o.id !== p.cord.uid && B.furniture.some(f => f.uid === p.cord!.uid) && dist(o.x, o.z, p.m.x, p.m.z) < 0.9) t = { kind: 'outlet', id: o.id }; } // close enough counts
+  const f = t?.kind === 'furniture' ? B.furniture.find(f => f.uid === t!.id) : undefined, o = t?.kind === 'outlet' ? ends(w).find(o => o.id === t!.id) : undefined;
   const off = () => { p.cord = null; snd(p.m.x, p.m.z); say('You take the cord back off.'); }; if (p.cord && t?.id === p.cord.uid) return off();
   if (f ? !at(p, f.x, f.z, 3.6) : o ? !at(p, o.x, o.z) : !p.cord) return;
   if (p.cord) {
-    if (!f && !o) return off();
-    const from = B.furniture.find(q => q.uid === p.cord!.uid); if (o && !from) return say('That end is already in an outlet. The other end goes in a machine.', 'warn'); if (f && from) return say('That end is already in a machine. The other end goes in an outlet.', 'warn');
+    if (!f && !o) return lay(w, p); if (o?.kind === 'plug') return say('That is the plug of something else. It needs a socket too.', 'warn');
+    const from = B.furniture.find(q => q.uid === p.cord!.uid); if (o && !from) return say('This cord is already plugged in. Its other end goes in a machine, or put it down and plug things into it.', 'warn'); if (f && from) return say('That end is already in a machine. The other end goes in an outlet.', 'warn');
     if (f && !wired(fdef(f))) return say('That does not use power.', 'warn');
-    const m = f ?? from, q = o ?? B.outlets.find(q => q.id === p.cord!.uid); if (!m || !q) { p.cord = null; return; } return join(w, p, m, q, p.cord.cable, say);
+    const m = f ?? from, q = o ?? ends(w).find(q => q.id === p.cord!.uid); if (!m || !q) { p.cord = null; return; } return join(w, p, m, q, p.cord.cable, say);
   }
   if (f && !wired(fdef(f))) return say('That does not use power.');
+  if (o?.from && (o.kind === 'plug' || grab)) return lift(w, p, o);
+  const loose = f && B.leads?.find(l => l.from === f.uid); if (loose) return lift(w, p, loose);
   if (f?.cable?.damaged) { if (!spend(w, p, { 'item.component.wiring': 1 })) return say('The cord is burnt through. Splicing it takes 1 wiring.', 'warn'); f.cable.damaged = false; tickPower(w, 0); w.touchBase(); snd(f.x, f.z); return say('Spliced.', 'good'); }
   const end = (f?.uid ?? o?.id)!, spot = (f ?? o)!; if ([...w.players.values()].some(q => q !== p && q.cord?.uid === end && f)) return say('Someone is already wiring that.', 'warn');
   if (f?.cable) { const id = f.cable.itemId; f.cable = null; takeBack(w, p, id); tickPower(w, 0); w.touchBase(); const c = inHand(p); if (c) p.cord = { uid: f.uid, cable: c.id, length: c.length }; snd(f.x, f.z); return say(`Unplugged. The loose end of the ${nameOf(id).toLowerCase()} is in your hand.`); }
-  if (o && used(w, o) >= OUTLET_PLUGS[o.kind]) return say('Every socket here is taken.', 'warn');
+  if (o && !free(w, o)) return say('Every socket here is taken.', 'warn');
   // with a cord in hand that is the one; otherwise the shortest you carry that will do
   const all = leads(w, p); if (!all.length) { const s = w.save.stash.items.find(i => itemDef(i.itemId)?.cable); return say(`You need a cord on you for that. ${s ? 'There is one in the stash.' : 'The terminal sells them, and the workbench makes them.'}`, 'warn'); }
-  if (!inHand(p)) { const gap = Math.min(...(f ? B.outlets.filter(q => used(w, q) < OUTLET_PLUGS[q.kind]) : B.furniture.filter(q => !q.cable && wired(fdef(q)))).map(q => dist(q.x, q.z, spot.x, spot.z))); if (!hold(w, p, all.find(c => c.length >= gap) ?? all.at(-1)!)) return; }
+  if (!inHand(p)) { const gap = Math.min(...(f ? ends(w).filter(q => free(w, q)) : B.furniture.filter(q => !q.cable && wired(fdef(q)))).map(q => dist(q.x, q.z, spot.x, spot.z))); if (!hold(w, p, all.find(c => c.length >= gap) ?? all.at(-1)!)) return; }
   const c = inHand(p)!; p.cord = { uid: end, cable: c.id, length: c.length }; snd(spot.x, spot.z);
 }
 /** Both ends in. The cord leaves the hand for good, until somebody pulls it out. */
@@ -237,16 +263,16 @@ function join(w: World, p: Player, f: FurnitureSave, o: OutletSave, cable: strin
   if (f.cable) return say('That already has a cord. Unplug it first.', 'warn'); if (used(w, o) >= OUTLET_PLUGS[o.kind]) return say('Every socket here is taken.', 'warn');
   if (gap > len) return say(`It is ${gap.toFixed(1)} metres between them and this cord is ${len}.${leads(w, p).some(l => l.length >= gap) ? ' Scroll to a longer one.' : ' You need a longer one.'}`, 'warn');
   w.useUp(p, h); f.cable = { itemId: cable, outlet: o.id, length: len, damaged: false }; f.on = true; p.cord = null; tickPower(w, 0); w.touchBase(); w.sound('plug', 'hub', o.x, o.z);
-  const d = fdef(f), live = w.powered.get(f.uid), n = itemDef(f.itemId)?.name ?? 'It'; say(d?.generation ? `${n} plugged in. It feeds the base now.` : live?.powered ? (live.volt < 0.7 ? `${n} is running, but the long cord is costing it.` : `${n} is running.`) : `${n} plugged in. No power yet.`, live?.powered || d?.generation ? 'good' : 'warn');
+  const d = fdef(f), live = w.powered.get(f.uid), n = itemDef(f.itemId)?.name ?? 'It'; say(d?.generation ? `${n} plugged in. It feeds the base now.` : live?.powered ? (live.volt < 0.7 ? `${n} is running, but the long cord is costing it.` : `${n} is running.`) : `${n} plugged in. No power yet.`, live?.powered || d?.generation ? 'good' : 'warn'); if (d?.draw && !live?.powered && w.power.state === 'ok' && voltage(feed(w, f)?.run ?? 0) <= 0.4) say('There is too much cord between it and the wall. Barely anything arrives.', 'warn');
 }
-/** Whatever cord is in the hand is the one being laid; put it away and the end comes loose, walk too far and it pulls out. */
+/** Whatever cord is in the hand is the one being laid. Take up something else, or walk past its length, and its end is left lying there. */
 export function tickCord(w: World, p: Player) {
-  const e = endOf(w, p.cord!.uid), c = inHand(p); if (!e || !c || p.m.room !== 'hub' || p.state !== 'alive' || p.carrying) { p.cord = null; return; }
+  const e = endOf(w, p.cord!.uid), c = inHand(p); if (!e || p.m.room !== 'hub' || p.state !== 'alive') { p.cord = null; return; } if (!c || p.carrying) return lay(w, p);
   if (c.id !== p.cord!.cable) p.cord = { uid: p.cord!.uid, cable: c.id, length: c.length };
-  if (dist(p.m.x, p.m.z, e.x, e.z) > c.length + 0.9) { p.cord = null; w.toast(p, `The ${nameOf(c.id).toLowerCase()} is only ${c.length} metres. The far end pulled out.`, 'warn'); w.sound('drop', 'hub', p.m.x, p.m.z); }
+  if (dist(p.m.x, p.m.z, e.x, e.z) > c.length + 0.9) { w.toast(p, `The ${nameOf(c.id).toLowerCase()} is only ${c.length} metres.`, 'warn'); lay(w, p); }
 }
 export function interact(w: World, p: Player, t: Target, alt: boolean) {
-  if ((p.cord && !alt) || t.kind === 'outlet') { cord(w, p, t); return; }
+  if ((p.cord && !alt) || t.kind === 'outlet') { cord(w, p, t, 0, !inHand(p)); return; }
   if (t.kind !== 'furniture') return;
   const f = w.save.base.furniture.find(f => f.uid === t.id), d = f && fdef(f); if (!f || !d || !at(p, f.x, f.z, 3.6)) return;
   if (alt) { pickup(w, p, f); return; }
@@ -280,7 +306,11 @@ function pickup(w: World, p: Player, f: FurnitureSave) {
   if (w.save.containers[f.uid]?.items.length) { w.toast(p, 'Empty it first.', 'warn'); return; }
   w.haul(p, f.itemId, f.condition, () => { const i = w.save.base.furniture.indexOf(f); if (i < 0) return false; unplug(w, f, p); w.save.base.furniture.splice(i, 1); delete w.save.containers[f.uid]; refresh(w); w.touchBase(); for (const q of w.players.values()) if (q.open === `c:${f.uid}`) w.closeBox(q); return true; }, { ...(f.fuel !== undefined ? { fuel: f.fuel } : {}), ...(f.stock ? { stock: f.stock } : {}) });
 }
-function unplug(w: World, f: FurnitureSave, p?: Player) { if (!f.cable) return; if (!f.cable.damaged && ITEMS.has(f.cable.itemId)) { if (p) { w.give(p, w.make(f.cable.itemId)); w.toast(p, `You have the ${nameOf(f.cable.itemId).toLowerCase()} back.`); } else insert(w.save.stash, itemDef, w.make(f.cable.itemId), w.time, () => w.uid()); } f.cable = null; }
+function unplug(w: World, f: FurnitureSave, p?: Player) {
+  const back = (id: string) => { if (!ITEMS.has(id)) return; if (p) { w.give(p, w.make(id)); w.toast(p, `You have the ${nameOf(id).toLowerCase()} back.`); } else insert(w.save.stash, itemDef, w.make(id), w.time, () => w.uid()); };
+  const B = w.save.base, l = B.leads?.find(l => l.from === f.uid); if (l) { B.leads!.splice(B.leads!.indexOf(l), 1); back(l.itemId ?? ''); } // its plug was lying loose
+  if (!f.cable) return; if (!f.cable.damaged) back(f.cable.itemId); f.cable = null;
+}
 
 // ------------------------------------------------------------------ stock helpers
 const pools = (w: World, p: Player) => [w.save.stash, ...Object.values(w.save.containers), ...w.packs(p)];
@@ -341,12 +371,12 @@ export function command(w: World, p: Player, c: Command) {
     }
     case 'nudge': {
       if (!f || ![c.x, c.z, c.rot].every(Number.isFinite)) return; const old = { x: f.x, z: f.z, rot: f.rot }; Object.assign(f, { x: c.x, z: c.z, rot: c.rot }); if (!settle(w, f)) { Object.assign(f, old); return bad('It will not fit there.'); }
-      if (f.cable) { const o = S.base.outlets.find(o => o.id === f.cable!.outlet); if (o && dist(f.x, f.z, o.x, o.z) > f.cable.length) { unplug(w, f, p); w.toast(p, 'Its cord was too short for that and came out.', 'warn'); } } refresh(w); tickPower(w, 0); w.touchBase(); return;
+      if (f.cable) { const o = ends(w).find(o => o.id === f.cable!.outlet); if (o && dist(f.x, f.z, o.x, o.z) > f.cable.length) { unplug(w, f, p); w.toast(p, 'Its cord was too short for that and came out.', 'warn'); } } refresh(w); tickPower(w, 0); w.touchBase(); return;
     }
     case 'cord': cord(w, p, c.target, Math.sign(Number(c.next) || 0)); return;
     case 'plug': {
-      const o = S.base.outlets.find(o => o.id === c.outlet), len = itemDef(c.cable)?.cable?.length; if (!f || !o || !len) return;
-      if (S.base.furniture.filter(q => q.cable?.outlet === o.id && q !== f).length >= OUTLET_PLUGS[o.kind]) return bad('That outlet is full.');
+      const o = ends(w).find(o => o.id === c.outlet && o.kind !== 'plug'), len = itemDef(c.cable)?.cable?.length; if (!f || !o || !len) return;
+      if (used(w, o) - +(f.cable?.outlet === o.id) >= OUTLET_PLUGS[o.kind]) return bad('That outlet is full.');
       if (dist(f.x, f.z, o.x, o.z) > len) return bad('That cord will not reach.');
       if (f.cable?.itemId === c.cable && !f.cable.damaged) f.cable.outlet = o.id; // its own cord, moved to another socket
       else { const h = p.g.hands?.itemId === c.cable ? p.g.hands : w.packs(p).flatMap(q => q.items).find(i => i.itemId === c.cable); if (!h) return bad('You need that cord on you.'); w.useUp(p, h); unplug(w, f, p); f.cable = { itemId: c.cable, outlet: o.id, length: len, damaged: false }; f.on = true; }
@@ -407,7 +437,7 @@ export function command(w: World, p: Player, c: Command) {
 export function view(w: World): BaseView {
   const S = w.save, T = HUB_TIERS[S.base.tier + 1];
   return structuredClone({
-    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: S.base.outlets, containers: { stash: S.stash, ...S.containers }, power: w.power, breakers: w.save.base.breakers ?? [],
+    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: ends(w), containers: { stash: S.stash, ...S.containers }, power: w.power, breakers: w.save.base.breakers ?? [],
     rc: S.economy.rc, catalog: S.economy.catalog, refreshIn: Math.max(0, S.economy.refreshAt - w.time), rp: S.research.rp, archive: S.research.archive, blueprints: S.research.blueprints, unlocked: S.research.unlocked, milestones: S.research.milestones,
     undeveloped: [...w.players.values()].reduce((a, p) => a + [p.g.hands, ...w.packs(p).flatMap(c => c.items)].reduce((b, i) => b + (i?.shots?.length ?? 0), 0), 0) + S.stash.items.reduce((a, i) => a + (i.shots?.length ?? 0), 0),
     selected: w.selected, caches: S.caches.map(c => ({ floorId: c.floorId, owner: c.owner, count: c.items.length })), legacy: S.legacy, difficulty: S.difficulty, stats: S.stats, submitted: S.economy.submitted, reinforce: T ? { cost: T.cost, label: T.name } : null,

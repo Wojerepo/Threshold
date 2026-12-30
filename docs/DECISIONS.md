@@ -39,3 +39,5 @@
 37. **Someone hiding is inside, not beside.** Others stop seeing them, and the hiding place says who is in it.
 38. **Needs are slower than the longest trip.** Food, water, filters and fuel were tuned for short runs and emptied inside one long one. A full bar or tank now outlasts it.
 39. **The secure container takes anything that fits.** Its size is the limit; the hidden list of allowed items was not.
+40. **Extension cords lie where you put them.** One end goes in a socket, the other is an object in the room, on the floor or over the edge of a table, and more cords plug into that. Power, breakers and voltage follow the chain back to the wall. A cord whose far end is gone returns to the stash.
+41. **Two people on one load share one pace**, that of the slower. Other people are played back a snapshot and a half behind on the host's clock, so uneven internet does not make them shake.

@@ -9,7 +9,7 @@ export class ClientState {
   /** Our own feet just left the ground. */
   onHop: (() => void) | null = null;
   private pending: InputCmd[] = []; private seq = 0; private st: MoveState | null = null; private err = { x: 0, z: 0 };
-  private base = 0; private at = 0; private cols: Obb[] = []; private shown = new Map<string, Mv>(); private speed = 0; private stand = EYE_STAND; private lift = 0;
+  private base = 0; private at = 0; private cols: Obb[] = []; private speed = 0; private stand = EYE_STAND; private lift = 0;
   private env(): MoveEnv { const v = this.view!; return { rooms: v.rooms, speed: v.self.speed, canSprint: v.self.canSprint, canJump: v.self.canJump, extra: id => (id === 'hub' ? this.cols : []), canPass: (r, d) => d.kind !== 'threshold' || r.id !== 'hub' || !v.run || v.run.phase !== 'sealed' }; }
   apply(s: Snapshot, now: number) {
     let v = this.view;
@@ -18,7 +18,7 @@ export class ClientState {
     if (s.inv) v.inv = s.inv;
     if (s.base) { v.base = s.base; this.cols = s.base.furniture.flatMap(f => { const d = itemDef(f.itemId)?.furniture; return d && furnitureSolid(d) ? furnitureObbs(f, d) : []; }); }
     v.self = s.self; v.players = s.players; v.entities = s.entities; v.ground = s.ground; v.patches = s.patches; v.run = s.run;
-    this.base = s.t; this.at = now;
+    this.base = s.t; this.at = now; this.record(s, now);
     // reconcile: start from the host's truth and replay what it has not seen yet
     this.pending = this.pending.filter(i => i.seq > s.self.ack);
     const old = this.st, n: MoveState = { room: s.self.room, x: s.self.x, z: s.self.z, yaw: s.self.yaw, pitch: s.self.pitch, vx: s.self.vx, vz: s.self.vz, crouch: s.self.crouch, sprinting: false, y: s.self.y, vy: s.self.vy };
@@ -49,18 +49,23 @@ export class ClientState {
     // in the air the eye follows the feet exactly; stepping up or down a ledge is eased
     const y = s.y ?? 0, air = Math.abs(s.vy ?? 0) > 0.01; this.lift = air ? y : lerp(this.lift, y, Math.min(1, dt * 16)); this.stand = lerp(this.stand, eye, Math.min(1, dt * 9));
     Object.assign(P, { room: s.room, x: s.x + (clear ? this.err.x : 0), z: s.z + (clear ? this.err.z : 0), yaw: s.yaw, pitch: s.pitch, eye: this.stand + this.lift, y: this.lift, air, zoom: v.self.camera ? P.zoom : 1, speed: this.speed, crouch: s.crouch, sprinting: s.sprinting });
-    this.smooth(v.players, dt); this.smooth(v.entities, dt);
+    this.smooth(v.players, now); this.smooth(v.entities, now);
     return cmd;
   }
-  private smooth(list: (PlayerView | EntityView)[], dt: number) {
-    const k = 1 - Math.exp(-dt * 14);
+  /** Where everyone was, stamped with the host's clock, so they can be played back at an even pace however unevenly the news arrives. */
+  private track = new Map<string, (Mv & { t: number })[]>(); private lag: number | null = null; private every = 1 / 15; private lastT = 0;
+  private record(s: Snapshot, now: number) {
+    const late = now / 1000 - s.t; this.lag = this.lag === null || late < this.lag || late > this.lag + 1.5 ? late : this.lag + (late - this.lag) * 0.02;
+    const gap = s.t - this.lastT; if (gap > 0.01 && gap < 0.5) this.every += (gap - this.every) * 0.1; this.lastT = s.t; const seen = new Set<string>();
+    for (const o of [...s.players, ...s.entities]) { seen.add(o.id); let h = this.track.get(o.id); if (!h) this.track.set(o.id, (h = [])); const p = h.at(-1); if (p && s.t <= p.t) { if (s.t < p.t - 1) h.length = 0; else continue; } h.push({ t: s.t, id: o.id, room: o.room, x: o.x, z: o.z, yaw: o.yaw, y: (o as PlayerView).y ?? 0 }); if (h.length > 12) h.shift(); }
+    for (const id of this.track.keys()) if (!seen.has(id)) this.track.delete(id);
+  }
+  private smooth(list: (PlayerView | EntityView)[], now: number) {
+    const at = now / 1000 - (this.lag ?? 0) - Math.min(0.22, this.every * 1.6 + 0.015); // a snapshot and a half behind: there is nearly always a next one to walk towards
     for (let i = 0; i < list.length; i++) {
-      const o = list[i]!, p = this.shown.get(o.id);
-      const raw = (o as { raw?: Mv }).raw ?? { id: o.id, room: o.room, x: o.x, z: o.z, yaw: o.yaw, y: (o as PlayerView).y ?? 0 };
-      if (!p || p.room !== raw.room || Math.hypot(p.x - raw.x, p.z - raw.z) > 3) this.shown.set(o.id, { ...raw });
-      else { p.x += (raw.x - p.x) * k; p.z += (raw.z - p.z) * k; p.yaw += wrapAngle(raw.yaw - p.yaw) * k; p.y = (p.y ?? 0) + ((raw.y ?? 0) - (p.y ?? 0)) * Math.min(1, k * 1.6); }
-      const q = this.shown.get(o.id)!; list[i] = Object.assign({}, o, { x: q.x, z: q.z, yaw: q.yaw, y: q.y ?? 0, raw });
+      const o = list[i]!, h = this.track.get(o.id); if (!h?.length) continue; let k = h.length - 1; while (k > 0 && h[k - 1]!.t >= at) k--; const b = h[k]!, a = h[k - 1];
+      const f = a && b.t > a.t ? Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))) : 1, cut = !a || a.room !== b.room || Math.hypot(a.x - b.x, a.z - b.z) > 3, q = cut ? (a && f < 0.5 ? a : b) : { room: b.room, x: lerp(a!.x, b.x, f), z: lerp(a!.z, b.z, f), yaw: a!.yaw + wrapAngle(b.yaw - a!.yaw) * f, y: lerp(a!.y ?? 0, b.y ?? 0, f) };
+      list[i] = Object.assign({}, o, { room: q.room, x: q.x, z: q.z, yaw: q.yaw, y: q.y ?? 0 });
     }
-    if (this.shown.size > 80) this.shown.clear();
   }
 }
