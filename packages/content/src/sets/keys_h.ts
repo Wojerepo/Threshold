@@ -7,4 +7,6 @@ export const KEYS_H: KeyRow[] = [
   [72, 'Salt Lamp', 'ᚢ', 916.4, '0 3 8', 'A lump of grey salt with a wire handle. It weeps in dry rooms and is always a little colder than you are.'],
   [427, 'Wooden Tooth', 'ᚷ', 930.6, '11 19 40', 'A single gear tooth in close-grained wood, polished by use. It turns a few degrees when it thinks you are not holding it.'],
   [448, 'Turnkey\'s Ring', 'ᛁ', 935.1, '16 34 52', 'An iron ring with room for sixty keys. It has one, and that has no teeth.'],
+  [456, 'Frozen Compass', 'ᚺ', 940.2, '6 7 56', 'The needle is under ice inside the glass. It has been seen to point up.'],
+  [463, 'Broadcast Log', 'ᚨ', 945.3, '31 46 80', 'A clipboard of numbers read out over the air, five at a time, in a column that is still being added to.'],
 ];
