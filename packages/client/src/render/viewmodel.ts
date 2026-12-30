@@ -40,6 +40,8 @@ function spareHand(s: 1 | -1): THREE.BufferGeometry {
 }
 function spoonGeo(): THREE.BufferGeometry { const g = new Geo(); g.paint(T.paintmetal, 0xb8bcbe, { gloss: 1, grime: 0 }); g.tube([[0, -0.05, 0], [0, 0.05, 0.004], [0, 0.1, 0]], [0.004, 0.003, 0.0025], 6).push(0, 0.125, 0).ball(0, 0, 0, 0.015, 0.024, 0.005, 12, 7).pop(); return g.solid.toGeometry(); }
 
+/** How anything without a pose of its own is carried at a run. */
+const RUN: Six = [0, -0.03, 0.03, -0.12, 0.12, 0];
 interface Part { o: THREE.Group; m: Move | null }
 interface Reload { left: Pt[]; right: Pt[] | null; /** when the old magazine is taken and the new one is home */ grab: number; seat: number; work: number }
 /** What is in the right hand: model, hold and, for guns, the working parts. */
@@ -123,7 +125,7 @@ export class ViewModel {
     // ---- the thing held
     if (H) {
       const P = this.pose, a = aim, rest = hold!.rest, eye = hold!.aim ?? rest, k = gun ? a : hold!.aim ? ease(s.cam / 0.7) : 0, arc = Math.sin(k * Math.PI); for (let i = 0; i < 6; i++) P[i] = lerp(rest[i]!, eye[i]!, k); P[1] = P[1]! - arc * (gun ? 0.012 : 0.03); P[2] = P[2]! + arc * (gun ? 0.01 : -0.05); P[5] = P[5]! - arc * 0.06;
-      const run = hold!.run, rk = this.runK * (1 - a); if (rk > 0.001) { const r: Six = run ?? [0, -0.03, 0.03, -0.12, 0.12, 0]; for (let i = 0; i < 6; i++) P[i] = P[i]! + r[i]! * rk; } if (v.pose.crouch && gun) P[5] = P[5]! + 0.05 * (1 - a);
+      const run = hold!.run, rk = this.runK * (1 - a); if (rk > 0.001) { const r = run ?? RUN; for (let i = 0; i < 6; i++) P[i] = P[i]! + r[i]! * rk; } if (v.pose.crouch && gun) P[5] = P[5]! + 0.05 * (1 - a);
       const low = 1 - this.rise.x; for (let i = 0; i < 6; i++) P[i] = P[i]! + hold!.draw[i]! * low; if (!swap) for (let i = 0; i < 6; i++) P[i] = P[i]! + X[i]!; for (let i = 0; i < 6; i++) P[i] = P[i]! + K[i]!;
       if (this.kind === 'spray' && this.age < 0.5) { const q = Math.sin(clamp(this.age / 0.5) * Math.PI); P[1] = P[1]! + 0.07 * q; P[2] = P[2]! - 0.09 * q; }
       if (gun) this.work(gun, H, P, dt); P[2] = P[2]! + this.back.x * (1 - a * 0.35); P[3] = P[3]! + this.climb.x; P[1] = P[1]! + this.climb.x * 0.05 * (1 - a); P[4] = P[4]! + this.skew.x * 0.5; P[5] = P[5]! + this.skew.x;
@@ -195,8 +197,9 @@ export class ViewModel {
     const d = propDef(furnitureProp(this.carryId)), sc = Math.min(0.75, 1.05 / Math.max(d.w, d.d, 0.4), 0.95 / Math.max(0.4, d.h)), o = this.carry!; void s; o.scale.setScalar(sc); o.position.set(bx * 2, -0.42 - d.h * sc * 0.72 + by * 2 + br * 2, -0.55 - (d.d * sc) / 2); o.rotation.set(0, 0.06 + this.turn.x * 1.5, 0);
     for (const [f, m] of [[this.R, 1], [this.L, -1]] as const) { f.p.set(m * (d.w * sc * 0.5 + 0.02), -0.4 + by * 2, -0.6).applyMatrix4(sw); facing([m * 0.15, 0.55, -0.8], [m * 0.55, -0.3, 0.6], f.q); f.rad = 0.045; f.on = true; } this.torch.visible = false;
   }
+  private wore: unknown = null;
   private reach(v: GameView) {
-    if (Arms.ready(v)) { const k = v.self.look?.body ?? 'a'; if (k !== this.armKey) { this.arms?.person.dispose(); this.arms = new Arms(this.mats, v.self.look); this.armKey = k; this.rig.add(this.arms.person.root); } this.arms!.dress(v); }
+    if ((v.self.wear !== this.wore || !this.arms) && Arms.ready(v)) { this.wore = v.self.wear; const k = v.self.look?.body ?? 'a'; if (k !== this.armKey) { this.arms?.person.dispose(); this.arms = new Arms(this.mats, v.self.look); this.armKey = k; this.rig.add(this.arms.person.root); } this.arms!.dress(v); }
     const A = this.arms, on = !!A; for (let i = 0; i < 2; i++) { const f = i ? this.L : this.R, m = this.spare[i]!; m.visible = !on && f.on; if (m.visible) { m.position.copy(f.p); m.quaternion.copy(f.q); } } if (!this.held?.hold.gun) this.flash.visible = this.bullet.visible = false; if (!A) return;
     const g = this.held?.hold.gun, busy = this.relK > 0.3 && !!this.held?.reload?.right, away = !!g && this.kind === 'gun' && (g.act === 'bolt' || g.act === 'lever') && this.age / this.held!.cool > 0.12 && this.age / this.held!.cool < 0.9, finger = g && !busy && !away ? (this.kind === 'gun' || this.kind === 'dry' ? clamp(1 - Math.abs(this.age - 0.04) / 0.08) : 0) : -1;
     if (this.R.on) A.reach('r', this.R.p, this.R.q, this.R.rad, finger, this.R.flat); else A.rest('r'); if (this.L.on) A.reach('l', this.L.p, this.L.q, this.L.rad, -1, this.L.flat); else A.rest('l');
