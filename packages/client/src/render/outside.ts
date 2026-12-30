@@ -5,10 +5,11 @@ import type { GameView } from '../contracts.ts';
 import { itemDef } from './room.ts';
 import { ease } from './motion.ts';
 
+type P3 = { x: number; y: number; z: number };
 const REACH = 2.7, SKIN = 0.16, still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const inBox = (o: Obb, x: number, z: number) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.rot), s = Math.sin(o.rot); return Math.abs(dx * c - dz * s) < o.hw + SKIN && Math.abs(dx * s + dz * c) < o.hd + SKIN; };
 /** How far from `a` towards `d` a camera can go before it would touch something. */
-export function freeReach(r: RoomInst, boxes: Obb[], a: THREE.Vector3, d: THREE.Vector3, far: number): number {
+export function freeReach(r: RoomInst, boxes: Obb[], a: P3, d: P3, far: number): number {
   const near = boxes.filter(o => !(inBox(o, a.x, a.z) && a.y > o.y - 0.1 && a.y < o.y + o.h + 0.1)); let k = 0.05;
   for (; k < far; k += 0.06) { const x = a.x + d.x * k, y = a.y + d.y * k, z = a.z + d.z * k; if (Math.abs(x) > r.w / 2 - SKIN || Math.abs(z) > r.d / 2 - SKIN || y < 0.15 || (!r.features.outdoor && y > r.h - SKIN)) break; if (near.some(o => y > o.y - 0.1 && y < o.y + o.h + 0.1 && inBox(o, x, z))) break; }
   return Math.max(0, k - 0.06);

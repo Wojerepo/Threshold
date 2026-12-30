@@ -3,6 +3,7 @@ import { DEFAULT_KEYS, EMOTES, type Command } from '@threshold/shared';
 import { World } from '@threshold/sim';
 import { parseCommand } from '../packages/server/src/guard.ts';
 import { emotePose } from '../packages/client/src/render/emotes.ts';
+import { freeReach } from '../packages/client/src/render/outside.ts';
 import { Bot } from './bot.ts';
 
 const wire = (c: unknown) => parseCommand(JSON.parse(JSON.stringify(c)));
@@ -35,5 +36,10 @@ describe('emotes', () => {
   it('have a pose for every moment, and a key nobody else uses', () => {
     for (const e of EMOTES) for (let t = 0; t < 9; t += 0.07) { const p = emotePose(e.id, t, { pitch: 0.2, busy: t > 4 }); expect(!!p.r || !!p.l, e.id).toBe(true); expect(JSON.stringify(p), `${e.id} ${t}`).not.toMatch(/null/); for (const a of [p.r, p.l]) if (a) expect(Math.hypot(...a.f), `${e.id} ${t}`).toBeGreaterThan(0.2); }
     expect(Object.entries(DEFAULT_KEYS).filter(([, c]) => c === DEFAULT_KEYS['emotes'])).toHaveLength(1);
+  });
+  it('never put the camera through a wall, a ceiling or a cupboard', () => {
+    const room = { w: 6, d: 4, h: 2.6, features: {} } as never, box = { x: 0, z: 1.2, hw: 0.5, hd: 0.2, rot: 0, h: 2, y: 0 }, a = { x: 0, y: 1.1, z: 0 }; let near = 9;
+    for (let i = 0; i < 400; i++) { const y = Math.sin(i * 0.7) * 0.7, n = Math.hypot(1, y), d = { x: Math.sin(i) / n, y: y / n, z: Math.cos(i) / n }, k = freeReach(room, [box], a, d, 3), p = { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k }; near = Math.min(near, k); expect(Math.abs(p.x) < 2.86 && Math.abs(p.z) < 1.86 && p.y > 0.1 && p.y < 2.46, `${i}`).toBe(true); expect(Math.abs(p.x) < 0.6 && Math.abs(p.z - 1.2) < 0.3 && p.y < 2).toBe(false); }
+    expect(near).toBeGreaterThan(0.5); expect(freeReach(room, [], a, { x: 1, y: 0, z: 0 }, 2)).toBeGreaterThan(1.8);
   });
 });
