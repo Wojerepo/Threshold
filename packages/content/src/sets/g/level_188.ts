@@ -22,7 +22,7 @@ export const level_188: FloorDef = {
   id: 'floor.level_188', number: 188, name: 'Level 188', subtitle: 'The Courtyard of Windows', status: 'active',
   summary: 'A yard at the bottom of a building with no rooms in it, only windows. Most have the blind down. Cross while you are not being looked at, and do not count the ones that are lit, because the number is not going to help.',
   danger: 5, techEra: 'Municipal, 1950s',
-  palette: { wall: 0x8a8c78, wall2: 0x6a6c5c, floor: 0x46532f, ceiling: 0x8a8a7a, trim: 0x55584a, accent: 0xffcc70, light: 0xa8b8a8, fog: 0x0b100e, fogDensity: 0.02, ambient: 0.62, grade: { tint: 0xf0f4e4, sat: 0.86, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'plaster', sky: { top: 0x010202, low: 0x030504, far: 'plain' } },
+  palette: { wall: 0x8a8c78, wall2: 0x6a6c5c, floor: 0x46532f, ceiling: 0x8a8a7a, trim: 0x55584a, accent: 0xffcc70, light: 0xa8b8a8, fog: 0x0b100e, fogDensity: 0.02, ambient: 0.62, grade: { tint: 0xf0f4e4, sat: 0.86, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x010202, low: 0x030504, far: 'dunes' } },
   ambience: { hum: 0.05, hvac: 0, drip: 0.35, wind: 0.25, machinery: 0, water: 0.05, tone: 41, reverb: 0.7, footstep: 'rock', oneshots: ['tv', 'whisper', 'knock', 'creak', 'phone'] },
   quirks: ['sanity_drain'], rooms: { min: 14, max: 19 }, runSeconds: 1320, powerCost: 58,
   modules: [

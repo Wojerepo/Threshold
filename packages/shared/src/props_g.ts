@@ -130,7 +130,7 @@ export const PROPS_G = {
   cryst_onyx: p(1.8, 1.7, 3.0),
   cryst_onyx_hang: p(2.4, 2.4, 2.4, false),
   cryst_geode: p(6.4, 2.8, 4.6),
-  cryst_sitter: p(0.8, 0.8, 1.25, false),
+  cryst_sitter: p(0.8, 0.8, 1.25),
   cryst_lantern: p(0.4, 0.4, 1.2, false),
   cryst_bridge: p(2.8, 4.0, 0.9),
   cryst_step: p(2.4, 1.6, 0.45),
