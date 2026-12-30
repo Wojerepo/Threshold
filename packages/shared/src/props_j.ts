@@ -7,7 +7,7 @@ export const PROPS_J = {
   round_boxes: p(1.2, 0.8, 0.95, true, { loot: 'armory' }),
   plot_table: p(2.4, 1.4, 0.95, true, { loot: 'desk' }),
   switchboard: p(1.5, 0.65, 1.8, true, { loot: 'desk' }),
-  blast_door: p(3.2, 0.6, 3.0),
+  bunker_door: p(3.2, 0.6, 3.0),
   camo_net: p(6.0, 6.0, 2.7, false),
   watch_tower: p(3.4, 3.4, 9.0),
   searchlight: p(1.5, 1.5, 2.1),
@@ -35,7 +35,7 @@ export const PROPS_J = {
   tail_fin: p(0.9, 0.9, 1.5),
   blockhouse: p(7.0, 6.0, 3.8),
   // Level 607: the checkpoint
-  barrier_arm: p(5.0, 0.6, 1.3),
+  post_barrier: p(5.0, 0.6, 1.3),
   sentry_box: p(1.2, 1.2, 2.6, true, { hide: true }),
   chain_fence: p(4.0, 0.3, 2.9),
   dragon_tooth: p(1.3, 1.3, 1.2),

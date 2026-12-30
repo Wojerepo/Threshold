@@ -154,7 +154,7 @@ export interface RecipeDef {
 export type Wall = 'n' | 'e' | 's' | 'w';
 export type LootContainerKind =
   | 'desk' | 'cabinet' | 'locker' | 'crate' | 'vending' | 'fridge' | 'toolbox' | 'medkit' | 'suitcase'
-  | 'barrel' | 'corpse' | 'nest' | 'car' | 'meg' | 'dresser' | 'kitchen' | 'poolbin' | 'mailbox' | 'floor' | 'armory';
+  | 'barrel' | 'corpse' | 'nest' | 'car' | 'meg' | 'dresser' | 'kitchen' | 'poolbin' | 'mailbox' | 'floor' | 'armory' | 'kit';
 
 /** Every prop the renderer knows how to draw. Footprints live in props.ts. */
 export type PropKind = keyof typeof import('./props.ts').PROPS;
@@ -194,7 +194,7 @@ export interface RoomModuleDef {
   features?: RoomFeatures;
   minDepth?: number; maxDepth?: number;
   weight?: number;                     // relative frequency, default 1
-  role?: 'normal' | 'threshold' | 'cache' | 'outpost' | 'anomaly' | 'deep';
+  role?: 'normal' | 'threshold' | 'cache' | 'arms' | 'outpost' | 'anomaly' | 'deep';
   subject?: string;                    // archive id documented by filming the room
 }
 export interface LootEntry { id: string; weight: number; min?: number; max?: number; minDepth?: number }
@@ -258,6 +258,8 @@ export interface FloorDef {
   radio: 'clear' | 'distorted' | 'blocked';
   megCache: number;                    // chance per run that a M.E.G. cache room exists
   outpost: number;
+  /** chance per run that soldiers left a room behind here. Unset: a little more likely the worse the level is. */
+  armsCache?: number;
   /** 0 = generous, 1 = everything already taken */
   scarcity: number;
   canonNote: string;                   // short, own-words note of what the wiki establishes
