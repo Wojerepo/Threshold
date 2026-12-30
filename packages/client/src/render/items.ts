@@ -134,7 +134,15 @@ export function itemFile(id: string): string | null {
   if (/^furniture\./.test(id)) { const f = manifests.props?.[furnitureProp(id)]; return f?.length ? `props/${f[0]!}` : null; }
   if (OWN.test(id)) return null; const m = manifests.items; if (!m) return null; const s = id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
 }
+/** What is in a clear bottle or jar, so a full one looks full. Colour, how opaque, and how far up it comes. */
+const LIQUID: [RegExp, number, number, number, number][] = [[/water\.clean_bottle/, 0x7fb4cc, 0.5, 0.72, 0.8], [/water\.dirty_bottle/, 0x6a5228, 0.86, 0.7, 0.8], [/water_sample/, 0x5f7a4a, 0.75, 0.6, 0.86], [/greek_fire/, 0xd8601c, 0.9, 0.62, 0.86]];
+const liquids = new Map<string, THREE.MeshStandardMaterial>();
+function fillUp(o: THREE.Group, id: string, box: THREE.Box3, mats: Materials) {
+  const l = LIQUID.find(([re]) => re.test(id)); if (!l) return; const [, color, opacity, up, fat] = l, s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), r = Math.min(s.x, s.z) / 2 * fat, tall = s.y * up;
+  let m = liquids.get(id); if (!m) { m = new THREE.MeshStandardMaterial({ color, opacity, transparent: true, roughness: 0.15 }); liquids.set(id, m); }
+  const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tall, 20), mats.textured(m)); me.position.set(c.x, box.min.y + s.y * 0.03 + tall / 2, c.z); me.renderOrder = -1; o.add(me);
+}
 export function itemMesh(id: string, mats: Materials): THREE.Object3D {
-  const o = new THREE.Group(), f = itemFile(id), g = f ? glb(f, 2) : null; if (g) { o.userData.box = g.box; for (const p of g.parts) { const me = new THREE.Mesh(p.geo, mats.textured(p.mat)); me.applyMatrix4(p.matrix); o.add(me); } return o; }
+  const o = new THREE.Group(), f = itemFile(id), g = f ? glb(f, 2) : null; if (g) { o.userData.box = g.box; for (const p of g.parts) { const me = new THREE.Mesh(p.geo, mats.textured(p.mat)); me.applyMatrix4(p.matrix); o.add(me); } fillUp(o, id, g.box, mats); return o; }
   const mo = itemModel(id); if (mo.solid) o.add(new THREE.Mesh(mo.solid, mats.solid)); if (mo.cut) o.add(new THREE.Mesh(mo.cut, mats.cut)); return o;
 }

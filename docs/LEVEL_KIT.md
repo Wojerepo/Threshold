@@ -1,6 +1,6 @@
 # Making a set of levels
 
-Several people can add levels at once. Each works on one set (`a` to `g`) and touches only these files:
+Several people can add levels at once. Each works on one set (`a` to `i`) and touches only these files:
 
 | File | Holds |
 |---|---|

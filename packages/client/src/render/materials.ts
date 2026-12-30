@@ -299,6 +299,9 @@ void main(){
   if(g>.02){ float r=h21(floor(gl_FragCoord.xy*vec2(.08,.5))+uGl.z); if(r>1.-g*.08) col=mix(col,vec3(pow(h11(r*917.),4.))*dot(amb+dif,vec3(.33))*.5,.75); }
 #endif
   float f=fogF(dist); col=mix(col,uFog.rgb,f*(1.-em*.6));
+#ifdef GLASS
+  { float ga=clamp(uFac.w*1.15+.6*pow(1.-nv,2.2),0.,.95); col=dc*(amb+dif)*ga*1.4+spc+env*(F0*ab.x+ab.y)*so*1.5+emc; oC=vec4(col,ga); return; }
+#endif
 #ifdef DECAL
   float al=tx.a*uFac.w*smoothstep(26.,16.,dist); oC=vec4(max(col,0.)*al,al); return;
 #endif
@@ -425,10 +428,10 @@ export class Materials {
   private white = px(255, 255, 255); private flatN = px(128, 128, 255);  private texd = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
   /** Our lighting on a glTF material's own maps. Cached per source material unless it carries per-figure uniforms. */
   textured(src: THREE.MeshStandardMaterial, o: { skin?: SkinUniforms; decal?: boolean } = {}): THREE.ShaderMaterial {
-    if (!o.skin) { const c = this.texd.get(src); if (c) return c; } const cut = src.alphaTest > 0 || ((src.transparent || src.alphaMap) && !o.decal), c = src.color ?? new THREE.Color(1, 1, 1), e = src.emissive ?? new THREE.Color(0, 0, 0), k = src.emissiveIntensity ?? 1;
+    if (!o.skin) { const c = this.texd.get(src); if (c) return c; } const glass = !o.skin && !o.decal && src.transparent && !src.map && !src.alphaMap && src.opacity < 1, cut = !glass && (src.alphaTest > 0 || ((src.transparent || src.alphaMap) && !o.decal)), c = src.color ?? new THREE.Color(1, 1, 1), e = src.emissive ?? new THREE.Color(0, 0, 0), k = src.emissiveIntensity ?? 1;
     for (const t of [src.map, src.normalMap, src.roughnessMap, src.emissiveMap]) if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; } // the shader linearises by itself, like every other surface here
     const u: TexUniforms = { uMap: uni(src.map ?? this.white), uNrm: uni(src.normalMap ?? this.flatN), uOrm: uni(src.roughnessMap ?? src.metalnessMap ?? this.white), uEmap: uni(src.emissiveMap ?? this.white), uFac: uni(new THREE.Vector4(src.roughness ?? 0.8, src.metalness ?? 0, src.aoMap || src.roughnessMap ? 1 : 0, src.opacity ?? 1)), uCol: uni(c.clone()), uEmi: uni(new THREE.Color(e.r * k, e.g * k, e.b * k)), uHasN: uni(src.normalMap ? 1 : 0) };
-    const m = this.reg(mk(UBER_V, this.uberF, { ...u, ...(o.skin ?? {}) } as unknown as Record<string, { value: unknown }>, { defines: { TEXSET: 1, ...(o.skin ? { SKIN: 1, CLIP: 1 } : {}), ...(cut ? { CUT: 1 } : {}), ...(o.decal ? { DECAL: 1 } : {}) }, side: cut || src.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide, ...(o.decal ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }));
+    const m = this.reg(mk(UBER_V, this.uberF, { ...u, ...(o.skin ?? {}) } as unknown as Record<string, { value: unknown }>, { defines: { TEXSET: 1, ...(o.skin ? { SKIN: 1, CLIP: 1 } : {}), ...(cut ? { CUT: 1 } : {}), ...(glass ? { GLASS: 1 } : {}), ...(o.decal ? { DECAL: 1 } : {}) }, side: cut || src.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.FrontSide, ...(glass ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}), ...(o.decal ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }));
     if (!o.skin) this.texd.set(src, m); return m;
   }
   /** Shader features that depend on quality and on what has been loaded. */

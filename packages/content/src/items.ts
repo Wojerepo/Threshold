@@ -6,6 +6,8 @@ import { KEYS_D } from './sets/keys_d.ts';
 import { KEYS_E } from './sets/keys_e.ts';
 import { KEYS_F } from './sets/keys_f.ts';
 import { KEYS_G } from './sets/keys_g.ts';
+import { KEYS_H } from './sets/keys_h.ts';
+import { KEYS_I } from './sets/keys_i.ts';
 
 /**
  * Where an item turns up when no floor table names it. `weight` is relative to the average entry of the table it joins.
@@ -14,7 +16,7 @@ import { KEYS_G } from './sets/keys_g.ts';
 export interface LootHint { in: LootContainerKind[]; weight: number; minDepth?: number; max?: number }
 export const LOOT_HINTS: Record<string, LootHint> = {};
 
-const SETS = [...KEYS_A, ...KEYS_B, ...KEYS_C, ...KEYS_D, ...KEYS_E, ...KEYS_F, ...KEYS_G];
+const SETS = [...KEYS_A, ...KEYS_B, ...KEYS_C, ...KEYS_D, ...KEYS_E, ...KEYS_F, ...KEYS_G, ...KEYS_H, ...KEYS_I];
 const ALL = ['0 1 2 3 4 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128', ...SETS.map(k => k[0])].join(' ');
 export const floorIds = (s: string) => s.split(' ').filter(Boolean).map(n => `floor.level_${n}`);
 
