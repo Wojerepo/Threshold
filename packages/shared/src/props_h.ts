@@ -82,4 +82,14 @@ export const PROPS_H = {
   rot_mass: p(1.5, 1.3, 2.1),
   waste_crack: p(8.0, 1.6, 0.03, false),
   waste_rise: p(14, 8, 3.2),
+  // work to be done, and places to be when something passes over
+  wound_clock: p(0.6, 0.4, 2.2),
+  pit_shore: p(1.6, 0.6, 2.6),
+  loose_bell: p(1.2, 0.9, 2.2),
+  flare_mast: p(0.7, 0.7, 2.7),
+  gear_brake: p(0.7, 0.5, 1.35),
+  cell_winch: p(0.9, 0.55, 1.25),
+  kero_stove: p(0.7, 0.7, 1.15),
+  raft_hut: p(3.0, 2.6, 2.5, true, { loot: 'crate', hide: true }),
+  snow_dugout: p(2.8, 2.6, 1.7, true, { loot: 'crate', hide: true }),
 } satisfies Record<string, PropDef>;
