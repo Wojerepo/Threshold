@@ -21,6 +21,12 @@ export const ENTITIES_G: EntityDef[] = [
     drops: [{ id: 'item.tool.flashlight', chance: 0.5 }, { id: 'item.component.cloth', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.4 }], doc: doc('usher', false, true, 0.45),
     look: { shape: 'humanoid', tint: 0xb8202e, scale: 1.12, glow: 0.35, like: 'entity.faceling' }, voice: 'wind', habitat: [],
   },
+  {
+    id: 'entity.roof_runner', name: 'Runner', threat: 4, hp: 75, speed: { patrol: 2.4, hunt: 4.9 }, damage: 16, attackRange: 1.6, attackCooldown: 1.0, radius: 0.4, height: 1.9,
+    senses: { sight: 26, sound: 18 }, behavior: 'faceling_hostile', lightReaction: 'none', repelledBy: ['spray', 'firesalt', 'greekfire'], searchSeconds: 14,
+    drops: [{ id: 'item.component.cloth', chance: 0.5 }, { id: 'item.power.fuel_bottle', chance: 0.25 }, { id: SAMPLE, chance: 0.45 }], doc: doc('roof_runner', false, true, 0.45),
+    look: { shape: 'humanoid', tint: 0x0c0c10, scale: 1.05, like: 'entity.skin_stealer' }, voice: 'click', habitat: [],
+  },
 ];
 const ent = (slug: string, title: string, rp: number, partial: string, full: string, x: Partial<ArchiveDef>): ArchiveDef => ({ id: `archive.entity.${slug}`, category: 'entity', title, subject: `entity.${slug}`, rp, partial, full, ...x });
 export const ARCHIVE_G: ArchiveDef[] = [
@@ -38,4 +44,9 @@ export const ARCHIVE_G: ArchiveDef[] = [
     { threat: 3, weakness: 'Silence. A noise thrown into the next auditorium. Fire, though you will miss the ending.', found: 'By the curtain on the left.', drops: 'A torch, a scrap of red cloth.', variants: [
       { source: 'Man living in Screen 9', claim: 'Show it a ticket and it leaves you alone.', verdict: 'It tore the ticket in half and gave half back. Then it looked at the other member of the crew.' },
       { source: 'Expedition 51', claim: 'It cannot follow during the film.', verdict: 'There is no point at which it is not during the film.' } ] }),
+  ent('roof_runner', 'Runner', 70, 'Five of them on the next roof, black against the haze, all leaning the same way. The next frame is the inside of a coat.',
+    'Matt black, shaped like a person and coated in something between oil and sweat that it leaves on everything it touches. Runners live on the roofs of one city and hunt in fives and sixes. Each is thin and goes down quickly. That is not how they work. One comes at the front, and while you deal with it the others arrive from the side that has the edge on it. They do not climb well and they do not like a doorway, so put your back against a stairhead and let them come one at a time. Black handprints mean a route. Do not camp on a route.',
+    { threat: 4, weakness: 'Frail alone. Doorways, corners, and anything with a wide swing.', found: 'Between you and the stairs.', drops: 'Cloth, grease that burns, a sample.', variants: [
+      { source: 'Expedition 52', claim: 'They are racing each other.', verdict: 'Possibly. We have been unable to establish where the finish is.' },
+      { source: 'Graffiti, Level 208', claim: 'If you run with them they accept you.', verdict: 'For eleven roofs. The twelfth roof was the point of the exercise.' } ] }),
 ];

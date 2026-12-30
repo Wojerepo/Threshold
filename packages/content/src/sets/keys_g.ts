@@ -9,4 +9,6 @@ export const KEYS_G: KeyRow[] = [
   [290, 'Torn Stub', 'ᚨ', 847.6, '31 33', 'Half a ticket for Screen 41, row F. The other half is already in somebody\'s pocket, one seat along.'],
   [188, 'Blind Cord', 'ᚾ', 884.9, '5 9', 'The end of a cord from a window blind, with an acorn on it. Pull, and somewhere a window goes dark. Pull again and it does not.'],
   [197, 'Humming Shard', 'ᛃ', 872.5, '8 1', 'A finger of turquoise crystal. It hums one note, and people holding it become easy to lead.'],
+  [208, 'Roof Door Key', 'ᚷ', 855.2, '11 9', 'A small brass key on a loop of wire. The tag says ROOF, and on the back, in another hand, DO NOT LOOK DOWN YET.'],
+  [902, 'Copper Tally', 'ᚲ', 863.8, '3 20', 'A disc stamped with an arrow. Turn it over and the arrow points the same way, which on reflection it should not.'],
 ];
