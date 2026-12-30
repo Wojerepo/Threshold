@@ -6,6 +6,7 @@ import { SET_ENTITIES } from './sets/index.ts';
 import { FLOORS as RAW_FLOORS } from './floors/index.ts';
 import { FURNITURE as BASE_FURNITURE } from './furniture.ts';
 import { FLOOR_EVENTS, FLOOR_JOBS } from './jobs.ts';
+import { ARMOUR } from './armour.ts';
 import { ARMS, ARMORY } from './arms.ts';
 import { FURNITURE_MORE, placeFinds } from './furniture_more.ts';
 import { GEAR as BASE_GEAR } from './gear.ts';
@@ -17,7 +18,7 @@ import { BASE_MILESTONES } from './milestones.ts';
 import { BASE_RECIPES } from './recipes.ts';
 
 const GEAR: ItemDef[] = [...BASE_GEAR, ...GEAR_MORE], FURNITURE: ItemDef[] = [...BASE_FURNITURE, ...FURNITURE_MORE];
-export { ARMORY, FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
+export { ARMORY, ARMOUR, FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
 export { RUNES, RUNE_PATHS, RUNE_NAMES, routeOf } from './route.ts';
 export const CONTENT_VERSION = '0.2.0';
 
@@ -68,7 +69,7 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
 
 /** A creature lives wherever a level puts it, so habitats never fall behind the levels. */
 const entities = [...BASE_ENTITIES, ...SET_ENTITIES].map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
-const items = [...BASE_ITEMS, ...ARMS, ...MORE_ITEMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
+const items = [...BASE_ITEMS, ...ARMS, ...MORE_ITEMS, ...ARMOUR, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */
 export const PACK: ContentPack = {

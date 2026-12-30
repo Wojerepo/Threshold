@@ -8,6 +8,7 @@ import { furnitureProp, itemDef } from './room.ts';
 import type { Materials } from './materials.ts';
 import { MORE_MODELS } from './items_more.ts';
 import { glb, manifests } from './art.ts';
+import { ARMS_ID, ARM_MODELS } from './items_arms.ts';
 import { Rng, hashString, propDef } from '@threshold/shared';
 
 export type Hold = 'melee' | 'long' | 'gun' | 'device' | 'small' | 'lantern';
@@ -29,6 +30,7 @@ const grip = (g: Geo, c = 0x24221f, l = 0.13) => p(g, c, 0.15).cyl(0, -0.02, 0, 
 const ring = (g: Geo, r: number, t: number, n = 20) => g.lathe(0, 0, 0, [[r - t, 0], [r, t], [r + t, 0], [r, -t], [r - t, 0]], n);
 const R: [RegExp, F][] = [
   ...MORE_MODELS,
+  ...ARM_MODELS,
   [/junk\.mug$/, g => { p(g, 0xe8e2d2, 0.8).lathe(0, 0, 0, [[0, 0], [0.036, 0], [0.041, 0.006], [0.041, 0.095], [0.037, 0.095], [0.036, 0.012], [0, 0.012]], 20).tube([[0.04, 0.078, 0], [0.07, 0.072, 0], [0.074, 0.045, 0], [0.062, 0.024, 0], [0.04, 0.02, 0]], 0.006, 7); p(g, 0x2f5a8a, 0.8).cyl(0, 0.03, 0, 0.0415, 0.0415, 0.036, 20, false); }],
   [/junk\.desk_toy$/, g => { w(g, 0x3a2418).box(0, 0, 0, 0.17, 0.018, 0.11, 0.004); m(g, 0xc8ccd0, 1); for (const z of [-0.045, 0.045]) g.tube([[-0.07, 0.018, z], [-0.07, 0.15, z], [0.07, 0.15, z], [0.07, 0.018, z]], 0.0035, 7); for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.0225, out = i === 4 ? 0.045 : 0, y = i === 4 ? 0.055 : 0.042; m(g, 0xd8dce0, 1).ball(x + out, y, 0, 0.011, 0.011, 0.011, 12, 8); p(g, 0x9a9a98, 0.5); for (const z of [-0.045, 0.045]) g.tube([[x, 0.15, z], [x + out, y + 0.008, 0]], 0.0007, 3); } return { h: 0.16 }; }],
   [/junk\.toy$/, g => { const fur = 0x8a5a34; f(g, fur).ball(0, 0.07, 0, 0.062, 0.07, 0.055, 14, 10).ball(0, 0.17, 0, 0.05, 0.046, 0.046, 14, 10); for (const s of [-1, 1]) { f(g, fur).ball(s * 0.04, 0.207, 0, 0.019, 0.019, 0.011, 10, 7).ball(s * 0.068, 0.1, 0.018, 0.022, 0.042, 0.022, 10, 7).ball(s * 0.042, 0.022, 0.05, 0.025, 0.024, 0.042, 10, 7); f(g, 0xc8a070).ball(s * 0.042, 0.024, 0.088, 0.017, 0.017, 0.006, 8, 6).ball(s * 0.04, 0.207, 0.009, 0.011, 0.011, 0.004, 8, 6); } f(g, 0xc8a070).ball(0, 0.158, 0.04, 0.022, 0.018, 0.016, 10, 7); p(g, 0x120e0c, 0.9).ball(0, 0.166, 0.055, 0.008, 0.006, 0.005, 8, 6).ball(-0.019, 0.182, 0.041, 0.006, 0.006, 0.004, 8, 6); f(g, 0x2a1a10).tube([[0.012, 0.188, 0.042], [0.026, 0.176, 0.041]], 0.0014, 4).tube([[0.026, 0.188, 0.041], [0.012, 0.176, 0.042]], 0.0014, 4); f(g, 0xa82a2a).push(0, 0.126, 0).cyl(0, -0.006, 0, 0.036, 0.036, 0.012, 14).pop(); return { h: 0.22 }; }],
@@ -134,7 +136,7 @@ const OWN = /junk\.(mug|desk_toy|toy|snow_globe|jewelry|license_plate|trophy|wal
 /** The scanned or modelled file for an item: by id, by slug, or by the closest short name. */
 export function itemFile(id: string): string | null {
   if (/^furniture\./.test(id)) { const f = manifests.props?.[furnitureProp(id)]; return f?.length ? `props/${f[0]!}` : null; }
-  if (OWN.test(id)) return null; const m = manifests.items; if (!m || MORE_MODELS.some(([re]) => re.test(id))) return null; const s = id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
+  if (OWN.test(id) || ARMS_ID.test(id)) return null; const m = manifests.items; if (!m || MORE_MODELS.some(([re]) => re.test(id))) return null; const s = id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
 }
 /** What is in a clear bottle or jar, so a full one looks full. Colour, how opaque, and how far up it comes. */
 const LIQUID: [RegExp, number, number, number, number][] = [[/water\.clean_bottle/, 0x7fb4cc, 0.5, 0.72, 0.8], [/water\.dirty_bottle/, 0x6a5228, 0.86, 0.7, 0.8], [/water_sample/, 0x5f7a4a, 0.75, 0.6, 0.86], [/greek_fire/, 0xd8601c, 0.9, 0.62, 0.86]];
