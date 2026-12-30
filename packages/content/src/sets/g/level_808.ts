@@ -1,6 +1,6 @@
 import type { FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { page } from './common.ts';
+import { FINDS, page, prize, WORKS } from './common.ts';
 
 const room = roomsFor(808), OUT = { outdoor: true };
 /** Grid underfoot, sun to the north. Every room has the same ones. */
@@ -31,6 +31,7 @@ export const level_808: FloorDef = {
   loot: stock(['crate', 'car', 'suitcase', 'cabinet', 'desk', 'vending', 'fridge', 'toolbox', 'nest', 'medkit', 'locker', 'floor'], {
     crate: [['component.electronics', 7], ['junk.circuit_tangle', 8], ['junk.vhs_tape', 9], ['component.lens', 4], ['component.glass', 7]], car: [['junk.vhs_tape', 8], ['water.energy_drink', 6]], cabinet: [['junk.vhs_tape', 16]], suitcase: [['junk.pool_toy', 6], ['tool.glowstick', 8, 0, 1, 3]], floor: [['tool.glowstick', 5]],
   }),
+  jobs: [{ id: 'messages', title: 'Messages', hint: 'This one is asking to be closed. There are five of them open, and the evening is running slowly because of it.', prop: 'synth_error', count: 5, verb: 'Pressing YES until it notices', seconds: 2, noise: 6, sound: 'terminal', then: ['calm'], prize: prize('synth_vault', 'saved work', [...FINDS, ...WORKS], [5, 7]), done: 'The grid steadies. Someone\'s work has been recovered, last saved in 1986.', rp: 35 }],
   spawns: [
     { entity: 'entity.outline', weight: 5, minDepth: 1, max: 4, when: 'always' }, { entity: 'entity.deathmoth_male', weight: 1.6, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.hound', weight: 1.2, minDepth: 3, max: 1, when: 'always' }, { entity: 'entity.faceling', weight: 1.6, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.stalker', weight: 0.6, minDepth: 5, max: 1, when: 'late' },
   ],

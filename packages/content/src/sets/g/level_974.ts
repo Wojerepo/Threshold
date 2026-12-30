@@ -1,6 +1,6 @@
 import type { FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { page } from './common.ts';
+import { page, prize, TREATS } from './common.ts';
 
 const room = roomsFor(974), H = 3.3;
 const soft = { kind: 'panel' as const, intensity: 0.75 };
@@ -30,6 +30,7 @@ export const level_974: FloorDef = {
   loot: stock(['desk', 'dresser', 'fridge', 'kitchen', 'crate', 'locker', 'suitcase', 'nest', 'medkit', 'mailbox'], {
     fridge: [['food.spoiled_mush', 0], ['food.milk', 14], ['food.cheese', 8], ['food.candy_bar', 10], ['food.eggs', 8], ['water.juice', 10]], kitchen: [['food.cereal', 12], ['food.candy_bar', 8], ['food.bread', 8]], desk: [['junk.circuit_tangle', 6], ['component.electronics', 5]], dresser: [['junk.jewelry', 6], ['junk.toy', 10], ['gear.scarf', 3]], floor: [['junk.toy', 9], ['food.candy_bar', 6]],
   }),
+  jobs: [{ id: 'gifts', title: 'House presents', hint: 'A little stand with nothing on it but the mark of something round. It would like a toy. There are three, and guests are expected to bring something.', prop: 'gift_stand', count: 3, verb: 'Arranging it nicely', seconds: 3, need: 'item.junk.toy', noise: 2, sound: 'pickup', then: ['calm', 'hold'], prize: prize('ribbon_box', 'box with your name on it', TREATS, [6, 8]), done: 'From three rooms away, a sound like a very large coat being hung up. There is a box with your name on it.', rp: 30 }],
   spawns: [
     { entity: 'entity.tall_tenant', weight: 5, minDepth: 1, max: 1, when: 'always' }, { entity: 'entity.toy_hound', weight: 1.6, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.duller', weight: 1.6, minDepth: 2, max: 1, when: 'lowSanity' }, { entity: 'entity.window', weight: 1.6, minDepth: 3, max: 1, when: 'always' }, { entity: 'entity.skin_stealer', weight: 0.5, minDepth: 5, max: 1, when: 'late' },
   ],

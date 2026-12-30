@@ -1,6 +1,6 @@
 import type { FloorDef, Wall } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { fringe, page } from './common.ts';
+import { FINDS, fringe, page, prize } from './common.ts';
 
 const room = roomsFor(290);
 const RISER = ['cine_riser_a', 'cine_riser_b', 'cine_riser_c', 'cine_riser_d'] as const;
@@ -42,6 +42,8 @@ export const level_290: FloorDef = {
   loot: stock(['kitchen', 'desk', 'cabinet', 'suitcase', 'crate', 'vending', 'locker', 'fridge', 'dresser', 'nest', 'medkit', 'floor', 'toolbox', 'poolbin'], {
     kitchen: [['food.candy_bar', 14], ['food.soda', 14], ['food.chips', 8], ['food.cereal', 0]], cabinet: [['junk.vhs_tape', 12], ['tool.film', 9], ['component.lens', 4]], floor: [['junk.wallet', 7], ['food.candy_bar', 8], ['junk.empty_bottle', 10]], desk: [['junk.keycard', 6], ['tool.flashlight', 5]],
   }),
+  jobs: [{ id: 'reels', title: 'Changeovers', hint: 'A second projector with the next reel laced and nobody to start it. Three machines, three reels, and the reels are numbered.', prop: 'cine_changeover', count: 3, verb: 'Starting the next reel', seconds: 5, ordered: true, noise: 12, sound: 'generator', then: ['lights', 'hold'], prize: prize('cine_takings', 'takings safe', FINDS, [5, 7]), done: 'The house lights come up. Every screen shows the same thing, which is the end. The manager has left the takings out for you.', rp: 35 }],
+  events: [{ id: 'feature', name: 'the feature', every: [220, 380], lasts: [18, 28], warn: { text: 'The lights go down. A card on the screen asks patrons to remain seated.', seconds: 10, sound: 'blackout' }, look: 'dark', unsafe: 'moving', sanity: 0.8, hunt: true, caught: 'A small light swings round to find your shoes. Keep still.', end: 'An interval. You may stretch your legs.' }],
   spawns: [
     { entity: 'entity.usher', weight: 4, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.faceling', weight: 3, minDepth: 1, max: 3, when: 'always' }, { entity: 'entity.smiler', weight: 1.6, minDepth: 3, max: 1, when: 'dark' }, { entity: 'entity.skin_stealer', weight: 1, minDepth: 4, max: 1, when: 'late' }, { entity: 'entity.window', weight: 1, minDepth: 3, max: 1, when: 'always' },
   ],

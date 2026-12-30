@@ -88,4 +88,17 @@ export const PROPS_G = {
   cine_popcorn_drift: p(2.2, 2.0, 0.85),
   cine_sconce: p(0.4, 0.22, 0.6, false),
   cine_kiosk: p(1.7, 1.3, 2.5, true, { loot: 'desk' }),
+  // things to be done
+  pillow_torch: p(0.9, 0.7, 0.5, false),
+  bedside_chest: p(1.2, 0.7, 0.85),
+  gift_stand: p(0.7, 0.7, 1.0),
+  ribbon_box: p(1.1, 0.9, 1.0),
+  roadside_phone: p(0.6, 0.4, 1.9),
+  glove_strongbox: p(1.0, 0.7, 0.75),
+  synth_error: p(1.8, 0.3, 2.0),
+  synth_vault: p(1.4, 1.0, 1.3),
+  metro_lever: p(0.6, 0.6, 1.3),
+  metro_effects: p(1.4, 0.6, 1.9),
+  cine_changeover: p(0.8, 1.3, 1.6),
+  cine_takings: p(1.0, 0.8, 1.2),
 } satisfies Record<string, PropDef>;

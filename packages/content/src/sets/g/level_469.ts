@@ -1,6 +1,6 @@
 import { Rng, type FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { page } from './common.ts';
+import { page, prize, WORKS } from './common.ts';
 
 const room = roomsFor(469), OUT = { outdoor: true, cover: 'grass' as const };
 /** Flowers over everything except the ways through and whatever is already standing there. */
@@ -40,6 +40,7 @@ export const level_469: FloorDef = {
   loot: stock(['car', 'crate', 'suitcase', 'barrel', 'locker', 'fridge', 'mailbox', 'nest', 'medkit', 'floor', 'toolbox', 'cabinet'], {
     car: [['junk.license_plate', 8], ['food.trail_mix', 7], ['water.clean_bottle', 8], ['junk.toy', 4]], floor: [['component.seeds', 12, 0, 1, 2], ['food.greens', 5]], crate: [['food.canned_peaches', 8], ['water.jug', 3], ['tool.rope', 3]], fridge: [['food.soda', 12], ['food.sandwich', 9], ['food.apple', 9]], mailbox: [['component.seeds', 10]],
   }),
+  jobs: [{ id: 'callboxes', title: 'Call boxes', hint: 'It rings when you touch it. A voice asks you to do the next one along. They are numbered, and there are three.', prop: 'roadside_phone', count: 3, verb: 'Holding for an operator', seconds: 5, ordered: true, noise: 5, sound: 'record', then: ['hold'], prize: prize('glove_strongbox', 'breakdown box', WORKS, [4, 6]), done: 'Help is on its way. It has been on its way for some years, but it has left you a box.', rp: 25 }],
   spawns: [],
   unlock: { key: 'item.key.level_469', docs: 8, hint: 'A pressed blue flower. Somebody on Level 10 was using them as bookmarks, and there is one in a car on Level 80.' },
   killEvent: { id: 'kill.level_469', text: 'The wind drops, and every flower stands up straight. It is still the afternoon.' },

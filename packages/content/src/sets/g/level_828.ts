@@ -1,6 +1,6 @@
 import type { FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { fringe, page, SIDES, span } from './common.ts';
+import { fringe, page, prize, SIDES, span, TREATS } from './common.ts';
 
 const room = roomsFor(828);
 /** Pillows up every wall and across the ceiling. `gates` repeats the room's doors. */
@@ -36,6 +36,8 @@ export const level_828: FloorDef = {
   loot: stock(['crate', 'dresser', 'suitcase', 'cabinet', 'fridge', 'nest', 'medkit', 'locker'], {
     suitcase: [['junk.toy', 14], ['food.candy_bar', 10], ['water.almond', 6]], crate: [['component.cloth', 18, 0, 2, 4], ['food.milk', 6], ['food.candy_bar', 7]], dresser: [['gear.scarf', 4], ['gear.beanie', 4], ['component.cloth', 18, 0, 1, 3]], fridge: [['food.milk', 14], ['water.juice', 6]], floor: [['component.cloth', 8], ['junk.toy', 6], ['tool.flashlight', 5], ['power.battery', 5]],
   }),
+  jobs: [{ id: 'torches', title: 'Night lights', hint: 'A torch has gone out inside this pillow, and there are three more like it. Something is waiting for all four.', prop: 'pillow_torch', count: 4, verb: 'Feeling about for the switch', seconds: 3, noise: 3, sound: 'click', then: ['calm'], prize: prize('bedside_chest', 'toy chest', TREATS, [4, 6]), done: 'Four pillows glow. Whatever was worried about the dark goes off to bed, and a small blue chest unlocks itself.', rp: 15 }],
+  events: [{ id: 'bedtime', name: 'bedtime', every: [260, 420], lasts: [16, 24], warn: { text: 'The piano stops. Somebody is coming round to see that everyone is in bed.', seconds: 14, sound: 'e_steps' }, look: 'dark', unsafe: 'unhidden', sanity: 1.1, caught: 'You are out of bed. Get under something.', end: 'The footsteps go away satisfied. The piano finds its place.' }],
   spawns: [
     { entity: 'entity.toy_hound', weight: 3, minDepth: 1, max: 3, when: 'always' }, { entity: 'entity.deathmoth_male', weight: 3, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.faceling', weight: 1.4, minDepth: 2, max: 1, when: 'always' }, { entity: 'entity.duller', weight: 1, minDepth: 4, max: 1, when: 'lowSanity' },
   ],

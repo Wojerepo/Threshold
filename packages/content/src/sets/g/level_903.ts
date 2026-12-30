@@ -1,6 +1,6 @@
 import type { FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
-import { page } from './common.ts';
+import { FINDS, page, prize, WORKS } from './common.ts';
 
 const room = roomsFor(903), UP = { y: 0.9 }, H = 4.6;
 /** Track down one or both sides, `xs` the centre of each. */
@@ -37,6 +37,8 @@ export const level_903: FloorDef = {
   loot: stock(['suitcase', 'crate', 'vending', 'desk', 'locker', 'kitchen', 'fridge', 'cabinet', 'toolbox', 'nest', 'medkit', 'floor'], {
     suitcase: [['junk.old_newspaper', 10], ['food.sandwich', 6], ['junk.wallet', 9]], kitchen: [['water.coffee', 12], ['food.instant_noodles', 9]], crate: [['component.motor', 4], ['component.wiring', 8, 0, 1, 2]], floor: [['junk.old_newspaper', 14], ['junk.keycard', 4]],
   }),
+  jobs: [{ id: 'points', title: 'Points', hint: 'A lever for the points, stamped with its number. Four set the road for the train on the left. Out of order, they all fall back.', prop: 'metro_lever', count: 4, verb: 'Throwing the points', seconds: 2, ordered: true, noise: 16, sound: 'clank', then: ['hold'], prize: prize('metro_effects', 'lost property', [...WORKS, ...FINDS], [5, 8]), done: 'Far off, a train leans into a corner it has never taken. It will wait for you. Lost property is open.', rp: 35 }],
+  events: [{ id: 'express', name: 'the express', every: [200, 340], lasts: [9, 14], warn: { text: 'The rails sing. An express is not stopping here. Get down.', seconds: 9, sound: 'rumble' }, sound: 'e_wind', look: 'quake', unsafe: 'standing', hurt: 3, caught: 'It pulls at you as it goes by. Get down low.', end: 'Newspapers settle. The signs apologise, probably.' }],
   spawns: [
     { entity: 'entity.faceling', weight: 6, minDepth: 1, max: 5, when: 'always' }, { entity: 'entity.clump', weight: 1.6, minDepth: 2, max: 2, when: 'vents' }, { entity: 'entity.duller', weight: 1.4, minDepth: 2, max: 1, when: 'lowSanity' }, { entity: 'entity.faceling_hostile', weight: 1.1, minDepth: 3, max: 1, when: 'late' }, { entity: 'entity.hound', weight: 0.8, minDepth: 5, max: 1, when: 'late' },
   ],
