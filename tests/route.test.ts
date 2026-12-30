@@ -25,8 +25,8 @@ describe('the threshold console', () => {
     const { w, b } = at(); b.cmd({ t: 'open' }); expect(w.run!.floor.id).toBe('floor.level_4'); w.endRun('x');
     const seen = new Map<string, number>(); let same = 0, last = ''; know(w, 'floor.level_0', 'floor.level_1');
     for (let i = 0; i < 150; i++) { w.power.stored = 50; b.cmd({ t: 'open' }); const id = w.run!.floor.id; expect(w.power.stored).toBe(50 - Route.BLIND_COST); expect(w.run!.blind).toBe(true); seen.set(id, (seen.get(id) ?? 0) + 1); if (id === last) same++; last = id; w.endRun('x'); }
-    expect(seen.size).toBeGreaterThanOrEqual(4); expect(same).toBeLessThan(25); // level 5 is not in the route book yet, and still turns up
-    expect([...seen.keys()].every(id => FLOORS.get(id)!.unlock.docs <= 5)).toBe(true); expect(seen.has('floor.level_11')).toBe(false);
+    expect(seen.size).toBeGreaterThanOrEqual(30); expect(same).toBe(0); // most of these are not in the route book yet, and still turn up
+    expect([...seen.keys()].every(id => FLOORS.get(id)!.unlock.docs <= Route.REACH)).toBe(true); expect(seen.has('floor.level_11')).toBe(false); expect(Math.max(...seen.values())).toBeLessThan(9);
   });
   it('can be aimed by hand, and the caught route slips if nobody throws the lever', () => {
     const { w, b } = at(); know(w, 'floor.level_1'); dial(w, b, 'floor.level_1'); expect(hold(w, b, 0.7, 0.02)).not.toBeNull(); expect(w.selected).toBe('floor.level_1');

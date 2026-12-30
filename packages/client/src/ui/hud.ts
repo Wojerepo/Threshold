@@ -344,7 +344,7 @@ export class Hud {
     }
 
     // --- crosshair, prompt, timed action
-    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
+    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out, or just walk' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
     const sig = p ? JSON.stringify(p) : '';
     if (sig !== this.promptSig) {
       this.promptSig = sig; show(this.prompt, !!p);

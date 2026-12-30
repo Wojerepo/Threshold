@@ -1,6 +1,6 @@
 # Making a set of levels
 
-Four people can add levels at once. Each works on one set (`a`, `b`, `c` or `d`) and touches only these files:
+Several people can add levels at once. Each works on one set (`a` to `g`) and touches only these files:
 
 | File | Holds |
 |---|---|
@@ -17,7 +17,7 @@ Four people can add levels at once. Each works on one set (`a`, `b`, `c` or `d`)
 - 10 to 14 rooms: one with `role: 'threshold'` whose first door is `n0`, several ordinary ones, at least one `role: 'anomaly'` (props marked with `anomaly('orb')`, `'stairs_nowhere'`, `'wrong_clock'` or another existing slug), one `role: 'deep'` with `minDepth: 5`. Usually an `outpost` with M.E.G. things in it. 2 to 4 doors a room.
 - 3 to 5 rooms marked `doc: true`.
 - A look of its own: palette, light, fog, ambience, footsteps, and 2 to 4 landmarks made for it. Two levels must never be mistaken for each other in a screenshot. Only surfaces flagged `tint` take the palette colour strongly; wallpaper, brick, rock and wood keep most of their own.
-- Creatures that belong there (`spawns`), at sensible depths. Prefer the existing 19. Add a new one only when the level is known for it.
+- Creatures that belong there (`spawns`), at sensible depths. Prefer the existing ones (`content/src/entities.ts` and `sets/creatures_*.ts`). Add a new one only when the level is known for it.
 - `loot: stock([...], {...})` listing every container kind its props use, plus finds that suit the place.
 - `unlock`: a key, how many documented subjects it needs, a hint that says where the key is.
 - `killEvent`, `radio`, `megCache`, `outpost`, `scarcity`, `danger`, `quirks`, `runSeconds`, `canonNote` in your own words, `wikiUrl`.
@@ -31,6 +31,15 @@ Four people can add levels at once. Each works on one set (`a`, `b`, `c` or `d`)
 - Text is plain, dry and slightly wrong. No jokes that explain themselves, no em dashes, no real brands, films, games, songs or living people. Never copy wiki prose.
 - Never name another video game anywhere.
 - New creature: borrow an animated model with `look: { like: 'entity.hound', ... }`, a `tint` and a `scale`, and pick the `behavior` closest to it. It needs an `archive.entity.<slug>` entry.
+
+## Learned the hard way
+
+- Something standing in a sunk pool is drawn at the bottom unless its name contains `tile_block`, `tile_plinth`, `float_ring` or `buoy`.
+- A `water.rect` of 0.2 m or less outdoors shows its edges. Model a puddle instead.
+- `T.paintmetal` is chipped and rusty even on `pristine` levels. Use `T.flat` with gloss for clean metal and plastic.
+- Glossy floors outdoors reflect an indoor room. Keep them matte.
+- `wallTex: 'field'` with a sky turns that level's indoor rooms into wood panelling.
+- Search every existing `props*.ts` before naming a prop. `tests/names.test.ts` catches clashes.
 
 ## Check it
 

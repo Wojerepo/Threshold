@@ -15,6 +15,22 @@ describe('hiding', () => {
     expect(w.snapshot('two').players.find(p => p.id === b.p.id)).toMatchObject({ hiding: true, spot: 'bunny' }); r.props.length = 0; run(w, 0.1); expect(b.p.hiding).toBeNull(); expect(w.snapshot('two').players[0]!.spot).toBeUndefined();
   });
 });
+describe('getting out again', () => {
+  it('works over the network, by the key, by walking off, and by cancelling', async () => {
+    const { parseCommand } = await import('../packages/server/src/guard.ts'); const { w, b, r } = out(); r.props.push({ id: 'lk', kind: 'locker', x: 0, z: -1.6, y: 0, rot: 0 }); r.rev++;
+    const go = () => { b.cmd({ t: 'interact', target: { kind: 'prop', id: 'lk' } }); run(w, 1.2); expect(b.p.hiding).toBe('lk'); };
+    for (const id of ['out', '']) { go(); const c = parseCommand(JSON.parse(JSON.stringify({ t: 'interact', target: { kind: 'prop', id } }))); expect(c).not.toBeNull(); b.cmd(c!); expect(b.p.hiding).toBeNull(); }
+    go(); b.cmd({ t: 'cancel' }); expect(b.p.hiding).toBeNull();
+    go(); let seq = b.p.ack; for (let i = 0; i < 12; i++) { b.cmd({ t: 'input', i: [{ seq: ++seq, dt: 0.05, mx: 0, mz: 1, yaw: 0, pitch: 0, sprint: false, crouch: false }] as never }); w.tick(0.05); } expect(b.p.hiding).toBeNull();
+  });
+});
+describe('doing things on your feet', () => {
+  it('lets you eat, drink and read while walking, but not bandage', () => {
+    const { w, b } = out(); let seq = b.p.ack; const walk = (s: number) => { for (let i = 0; i < s * 20; i++) { b.p.m.x = Math.max(-1, Math.min(1, b.p.m.x)); b.cmd({ t: 'input', i: [{ seq: ++seq, dt: 0.05, mx: 0, mz: i % 60 < 30 ? 1 : -1, yaw: 0, pitch: 0, sprint: true, crouch: false }] as never }); w.tick(0.05); } };
+    b.p.g.food = 20; const beans = w.make('item.food.canned_beans'); b.p.g.pockets.items = [{ ...beans, x: 0, y: 0 }]; b.cmd({ t: 'use', uid: beans.uid }); expect(b.p.action?.walk).toBe(true); expect(w.canSprint(b.p)).toBe(false); walk(6); expect(b.p.g.food).toBeGreaterThan(25);
+    const wrap = w.make('item.medical.bandage'); b.p.g.pockets.items = [{ ...wrap, x: 0, y: 0 }]; b.p.g.health = 40; b.cmd({ t: 'use', uid: wrap.uid }); walk(1.4); expect(b.p.action).toBeNull(); expect(b.p.g.health).toBeLessThan(45);
+  });
+});
 describe('wearing what you find', () => {
   it('goes on straight from a cache', () => {
     const { w, b, r } = out(), pack = w.make('item.pack.backpack_school'), boots = w.make('item.gear.boots_work'), box = { id: 'x', room: r.id, x: 0, z: 0, title: 'cache', c: { w: 10, h: 12, items: [pack, { ...boots, x: 4 }] }, user: null, userUntil: 0 }; w.run!.boxes.set('x', box as never);

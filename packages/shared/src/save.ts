@@ -45,7 +45,7 @@ export interface SaveGame {
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };
-  research: { rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[] };
+  research: { rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[]; /** where the threshold has been lately, newest last */ recent?: string[] };
   floors: Record<string, { seed: number; visits: number }>;
   caches: CacheSave[];
   stats: Record<string, number>;

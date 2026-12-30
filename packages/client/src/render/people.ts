@@ -117,7 +117,8 @@ export class Person {
       this.phase = (((this.phase + (sp * dt * rev) / Math.max(0.3, stride)) % 1) + 1) % 1; // one cycle per stride length covered: feet stay where they land
       const busy = this.upper(o); r.play('idle', (1 - move) * (1 - cw) * (1 - busy), (1 - move) * (1 - cw)); r.play(first('crouch_idle', 'idle'), (1 - move) * cw * (1 - busy), (1 - move) * cw); for (const [n, w] of W) r.play(n, w * move * (1 - busy), w * move, this.phase);
     }
-    r.end(dt); this.after(o, sp);
+    // The mixer only writes a bone when its value changes, so in a still pose last frame's tilt would stay on and be added to again. Take it off first.
+    for (const [b, was] of this.tilted) b.quaternion.copy(was); r.end(dt); this.after(o, sp);
   }
   private upper(o: { t: number; act: string | null; swing: number; camera: boolean; film: boolean; id: boolean; carrying: boolean; hands: string | null; vf: number; talking: number }): number {
     const r = this.rig, pick = (...n: string[]) => n.find(x => r.has(x)); let n: string | undefined, w = 1; const sw = o.t - o.swing;
@@ -129,9 +130,10 @@ export class Person {
     if (n) { r.play(n, w, 0, n === 'carry_walk' ? this.phase : undefined); return w; } return 0;
   }
   /** Procedural finish: looking where the head looks, leaning into speed, breathing. */
+  private tilted = new Map<THREE.Bone, THREE.Quaternion>();
   private after(o: { t: number; dt: number; pitch: number; state: string; wrong?: boolean; vf: number; light: boolean; hands: string | null }, sp: number) {
-    const add = (n: string, x: number, y: number, z: number) => { const b = this.bones.get(n); if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); }; const lag = o.wrong ? 2.2 : 12; this.pitch += (clamp(o.pitch, -1.1, 1.1) - this.pitch) * (1 - Math.exp(-o.dt * lag)); this.lean += (clamp(this.vf * 0.02, -0.06, 0.1) - this.lean) * (1 - Math.exp(-o.dt * 5));
-    if (o.state !== 'alive') return; const p = -this.pitch; add('spine', p * 0.12 + this.lean, 0, 0); add('chest', p * 0.18, 0, 0); add('neck', p * 0.25, 0, 0); add('head', p * 0.4, 0, 0); if (!o.wrong) { const b = Math.sin(o.t * (1.5 + sp * 0.5) + this.phase * 0) * (0.012 + 0.012 * clamp(sp / 4)); add('chest', -b, 0, 0); add('shoulder_l', 0, 0, b * 0.8); add('shoulder_r', 0, 0, -b * 0.8); } else add('head', 0, 0.35 * Math.sin(o.t * 0.31) * Math.sin(o.t * 1.13), 0.16);
+    const add = (n: string, x: number, y: number, z: number) => { const b = this.bones.get(n); if (!b) return; if (!fresh.has(b)) { fresh.add(b); const was = this.tilted.get(b); if (was) was.copy(b.quaternion); else this.tilted.set(b, b.quaternion.clone()); } b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); }; const fresh = new Set<THREE.Bone>(); const lag = o.wrong ? 2.2 : 12; this.pitch += (clamp(o.pitch, -1.1, 1.1) - this.pitch) * (1 - Math.exp(-o.dt * lag)); this.lean += (clamp(this.vf * 0.02, -0.06, 0.1) - this.lean) * (1 - Math.exp(-o.dt * 5));
+    if (o.state !== 'alive') { this.tilted.clear(); return; } const p = -this.pitch; add('spine', p * 0.12 + this.lean, 0, 0); add('chest', p * 0.18, 0, 0); add('neck', p * 0.25, 0, 0); add('head', p * 0.4, 0, 0); if (!o.wrong) { const b = Math.sin(o.t * (1.5 + sp * 0.5) + this.phase * 0) * (0.012 + 0.012 * clamp(sp / 4)); add('chest', -b, 0, 0); add('shoulder_l', 0, 0, b * 0.8); add('shoulder_r', 0, 0, -b * 0.8); } else add('head', 0, 0.35 * Math.sin(o.t * 0.31) * Math.sin(o.t * 1.13), 0.16);
     if (o.light && !o.hands) { /* torch arm */ if (!this.rig.has('hold_light')) { add('upperarm_r', -0.55, 0, 0); add('forearm_r', -0.9, 0, 0); } }
   }
   dispose() { this.strip(); this.root.removeFromParent(); this.twin.removeFromParent(); this.hold?.removeFromParent(); }

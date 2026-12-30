@@ -5,7 +5,7 @@ import type {
 import type { Rooms } from './worldgen.ts';
 import type { Field } from './nav.ts';
 
-export interface Action { label: string; kind: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string; item?: string }
+export interface Action { label: string; kind: string; start: number; dur: number; x: number; z: number; done: () => void; held?: string; item?: string; /** can be done on the move */ walk?: boolean }
 export interface Player {
   id: string; key: string; name: string; hue: number; isHost: boolean; online: boolean;
   m: MoveState; ack: number; queue: InputCmd[]; budget: number;
@@ -26,6 +26,8 @@ export interface Player {
   rope: { chain: string; seq: number; uid: string; x: number; z: number } | null;
   /** what kind of thing each hotbar slot holds, so it can move to the next stack */
   bar: (string | null)[];
+  /** seconds spent trying to walk out of a hiding place */
+  leaving: number;
   cord: { uid: string; cable: string; length: number } | null;
   bad: number;                          // 0..1 how foul the air here is
   phantoms: { until: number; players: PlayerView[]; entities: EntityView[]; ground: GroundView[] };

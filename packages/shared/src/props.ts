@@ -5,9 +5,12 @@ import { PROPS_A } from './props_a.ts';
 import { PROPS_B } from './props_b.ts';
 import { PROPS_C } from './props_c.ts';
 import { PROPS_D } from './props_d.ts';
+import { PROPS_E } from './props_e.ts';
+import { PROPS_F } from './props_f.ts';
+import { PROPS_G } from './props_g.ts';
 /** Prop catalogue: footprint (metres), collision, default loot container and default haulable item. Front faces +Z at rot 0. */
 export const PROPS = {
-  ...PROPS_A, ...PROPS_B, ...PROPS_C, ...PROPS_D,
+  ...PROPS_A, ...PROPS_B, ...PROPS_C, ...PROPS_D, ...PROPS_E, ...PROPS_F, ...PROPS_G,
   // office
   desk: p(1.5, 0.75, 0.75, true, { loot: 'desk', haul: 'furniture.desk.office' }),
   office_chair: p(0.6, 0.6, 1.0, false, { haul: 'furniture.chair.office' }),

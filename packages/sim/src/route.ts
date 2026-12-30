@@ -48,13 +48,19 @@ export function tick(w: World, dt: number): void {
   r.lock = clamp(r.lock + (ok ? dt / holdFor(f!) : -dt / (at ? 12 : 2)));
   if (r.lock >= 1 && f) { r.held = HELD_FOR; w.selected = f.id; w.sound('unlock', 'hub', 0, -9); w.touchBase(); }
 }
-/** Somewhere. Mostly known country, sometimes a level nobody has opened, and rarely the same one twice running. */
+/** Somewhere. A place you have not been lately, and preferably nothing like the last one. */
 export function blind(w: World): FloorDef {
   const all = [...FLOORS.values()].filter(f => f.status === 'active'), R = w.save.research; if (!w.save.stats.runs) { const first = all.find(f => R.unlocked.includes(f.id)); if (first) return first; }
-  const docs = Object.values(R.archive).filter(a => a.level === 2).length, last = w.route.last;
-  const can = all.filter(f => R.unlocked.includes(f.id) || f.unlock.docs <= docs + 5);
-  return w.rng.weighted(can.length ? can : all, f => (R.unlocked.includes(f.id) ? 1 : 0.8 / Math.max(1, f.danger)) * (f.id === last ? 0.15 : 1)) ?? all[0]!;
+  const docs = Object.values(R.archive).filter(a => a.level === 2).length, been = R.recent ?? (w.route.last ? [w.route.last] : []), last = [...FLOORS.values()].find(f => f.id === been.at(-1));
+  const can = all.filter(f => R.unlocked.includes(f.id) || f.unlock.docs <= docs + REACH), pool = can.length ? can : all;
+  // like a shuffled deck: nothing comes round again until well over half of what is in reach has been seen
+  const stale = new Set(been.slice(-Math.max(1, Math.floor(pool.length * 0.65)))), fresh = pool.filter(f => !stale.has(f.id));
+  return w.rng.weighted(fresh.length ? fresh : pool, f => (R.unlocked.includes(f.id) ? 1 : 1 / (1 + Math.max(0, f.unlock.docs - docs) * 0.06)) * (been.includes(f.id) ? 0.5 : 1) * (last && kin(f, last) ? 0.25 : 1)) ?? pool[0]!;
 }
+/** How far past your own research the lever can throw you, in finished archive entries. */
+export const REACH = 14;
+/** Built of the same stuff under the same sort of sky: two of those in a row feel like one place. */
+const kin = (a: FloorDef, b: FloorDef) => !!a.palette.sky === !!b.palette.sky && (!!a.palette.sky || a.palette.wallTex === b.palette.wallTex);
 export function view(w: World): RouteView {
   const r = w.route, f = r.on ? tuned(w) : null, right = !!f && routeOf(f).rune === r.jack;
   return { digits: [...r.digits], drift: r.drift, jack: r.jack, fade: [...r.fade], on: r.on, lock: r.lock, held: r.held, ghost: f && r.on ? aim(w, f) : null, crossed: !!f && !right, slack: f ? slack(f) : 0 };

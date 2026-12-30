@@ -87,7 +87,7 @@ export class World {
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, zoom: 1, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
-      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null, bar: [],
+      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null, bar: [], leaving: 0,
     };
     Gear.issue(this, p, !!this.save.players[key]);
     if (g.health <= 0) g.health = 40;
@@ -202,7 +202,7 @@ export class World {
     if (p.recording) s *= 0.85;
     return s;
   }
-  canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
+  canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.action?.walk && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
   canJump(p: Player) { return p.state === 'alive' && p.stamina > 12 && !p.carrying && !p.helping && !p.hiding && !p.action && this.weight(p) <= WEIGHT_CAP; }
   env(p: Player): MoveEnv {
     return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canJump: this.canJump(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []) };
@@ -241,7 +241,7 @@ export class World {
       case 'voice': { const q = this.players.get(c.to); if (q) this.emit(q, { e: 'voice', from: p.id, data: c.data }); return; }
       case 'talking': p.talking = clamp(Number(c.level) || 0); return;
       case 'ping': for (const q of this.near(p.m, 30)) this.emit(q, { e: 'ping', from: p.id, room: p.m.room, x: p.m.x + forward(p.m.yaw).x * 2, z: p.m.z + forward(p.m.yaw).z * 2 }); return;
-      case 'cancel': this.endAction(p); p.station = null; this.closeBox(p); return;
+      case 'cancel': p.hiding = null; this.endAction(p); p.station = null; this.closeBox(p); return;
       case 'respawn': if (p.state === 'dead' && this.time - p.deadAt > 2) this.respawn(p); return;
       case 'hotbar': if (c.slot >= 0 && c.slot < 6) { p.g.hotbar = p.g.hotbar.map(u => (u === c.uid ? null : u)); p.g.hotbar[c.slot] = c.uid; this.touchInv(p); } return;
       case 'use': if (alive || p.state === 'downed') this.use(p, c.uid); return;
@@ -419,7 +419,7 @@ export class World {
       }
       if (p.g.hands && p.g.hands.count <= 0) p.g.hands = null; this.touchInv(p); this.touchBase();
     });
-    if (p.action) p.action.item = d.id;
+    if (p.action) { p.action.item = d.id; p.action.walk = d.category !== 'medical' && (!u.special || u.special === 'read'); } // you can eat, drink and read on your feet
   }
   private special(p: Player, c: Container, it: ItemStack, s: string): boolean {
     const run = this.run, r = this.roomOf(p.m.room)!;
@@ -663,7 +663,7 @@ export class World {
     }
     if (room.id === 'hub') Hub.interact(this, p, t, alt);
   }
-  hide(p: Player, id: string) { this.act(p, 'Hiding', 0.8, () => { p.hiding = id; p.camera = false; p.light = false; }); }
+  hide(p: Player, id: string) { this.act(p, 'Hiding', 0.8, () => { p.hiding = id; p.leaving = 0; p.camera = false; p.light = false; }); }
   hasTool(p: Player, k: 'pry' | 'breach') { return [p.g.hands, ...this.packs(p).flatMap(c => c.items)].some(i => i && defs(i.itemId)?.weapon?.[k]); }
   private openDoor(r: RoomInst, d: DoorInst) {
     d.kind = 'open'; r.rev++; const o = d.to && this.run?.rooms.get(d.to.room), od = o ? o.doors[d.to!.door] : undefined;
@@ -790,7 +790,7 @@ export class World {
   openThreshold(p: Player) {
     if (this.run) return; const aimed = this.selected ? FLOORS.get(this.selected) : undefined, cost = aimed ? aimed.powerCost : Route.BLIND_COST;
     if (this.power.stored < cost) { this.toast(p, `The threshold needs ${cost} units. The bank holds ${Math.floor(this.power.stored)}.`, 'warn'); this.emit(p, { e: 'sound', key: 'reject' }); return; }
-    const f = aimed ?? Route.blind(this); this.power.stored -= cost; this.selected = null; this.route = Route.newRoute(() => this.rng.next(), f.id);
+    const f = aimed ?? Route.blind(this); this.power.stored -= cost; this.selected = null; this.route = Route.newRoute(() => this.rng.next(), f.id); const seen = (this.save.research.recent ??= []); seen.push(f.id); if (seen.length > 40) seen.shift();
     const mem = (this.save.floors[f.id] ??= { seed: 0, visits: 0 });
     // it is never the same place twice; what was left behind is in there somewhere
     const caches = this.save.caches.filter(c => c.floorId === f.id); mem.seed = this.rng.int(1, 2 ** 31 - 1);
@@ -884,6 +884,7 @@ export class World {
     while (p.queue.length && p.budget > 0) {
       const i: InputCmd = p.queue.shift()!; p.budget -= i.dt; p.ack = i.seq;
       if (p.state === 'downed') { i.sprint = false; i.crouch = true; }
+      if (p.hiding) { p.leaving = Math.abs(i.mx) + Math.abs(i.mz) > 0.3 ? p.leaving + i.dt : 0; if (p.leaving > 0.35) { p.hiding = null; p.leaving = 0; } } // walking off is a way out too
       const res = stepMovement(p.m, i, this.env(p)); moved += res.moved;
       if (res.jumped) p.stamina = Math.max(0, p.stamina - 6);
       if (res.landed > 1.5) this.noise(p, (4 + res.landed) * Gear.stats(p).noise + this.weight(p) * 0.1);
@@ -896,7 +897,7 @@ export class World {
     if (p.station && p.moving === 2) p.station = null;
     if (p.hiding && !this.roomOf(p.m.room)?.props.some(q => q.id === p.hiding)) { p.hiding = null; this.toast(p, 'Your hiding place is gone.', 'warn'); }
     if (p.action) {
-      const a = p.action; if (dist(a.x, a.z, p.m.x, p.m.z) > 0.7) this.endAction(p);
+      const a = p.action; if (!a.walk && dist(a.x, a.z, p.m.x, p.m.z) > 0.7) this.endAction(p);
       else if (this.time - a.start >= a.dur) { p.action = null; a.done(); }
     }
     const run = this.run?.rooms.has(p.m.room) ? this.run : null, r = this.roomOf(p.m.room)!, q = run?.floor.quirks ?? [], D = this.save.difficulty;
