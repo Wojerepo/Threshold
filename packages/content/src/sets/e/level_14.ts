@@ -14,7 +14,7 @@ export const level_14: FloorDef = {
   id: 'floor.level_14', number: 14, name: 'Level 14', subtitle: 'Paradise', status: 'active',
   summary: 'A forest at night. The grass is crimson and wet, there is water falling somewhere, and the moon is out. It is lovely. Everybody who has written to us about it says how lovely it is, in the same handwriting.',
   danger: 5, techEra: 'None. It was always here',
-  palette: { wall: 0x4a2c34, wall2: 0x38222c, floor: 0x7c1a2a, ceiling: 0x08081a, trim: 0x4a3038, accent: 0xf4e8f0, light: 0xcfdcff, fog: 0x3c2244, fogDensity: 0.0075, ambient: 0.62, grade: { tint: 0xf4ecff, sat: 1.12, contrast: 1.1 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x070720, low: 0x43264e, stars: 1, far: 'mountains', sun: { az: 351, el: 27, color: 0xc4d4ff, k: 0.75 } } },
+  palette: { wall: 0x4a2c34, wall2: 0x38222c, floor: 0x7e1024, ceiling: 0x08081a, trim: 0x4a3038, accent: 0xf4e8f0, light: 0xcfdcff, fog: 0x3c2244, fogDensity: 0.0075, ambient: 0.62, pristine: true, grade: { tint: 0xf4ecff, sat: 1.12, contrast: 1.1 }, wallTex: 'field', floorTex: 'asphalt', ceilTex: 'sky', sky: { top: 0x070720, low: 0x43264e, stars: 1, far: 'mountains', sun: { az: 351, el: 15.5, color: 0xc4d4ff, k: 0.75 } } },
   ambience: { hum: 0, hvac: 0, drip: 0.1, wind: 0.3, machinery: 0, water: 0.6, tone: 73, reverb: 0.2, footstep: 'snow', oneshots: ['whisper', 'moan', 'splash', 'flutter', 'whisper'] },
   quirks: ['sanity_drain', 'hallucinations', 'no_live_shift'], rooms: { min: 9, max: 12 }, runSeconds: 1200, powerCost: 52,
   modules: [

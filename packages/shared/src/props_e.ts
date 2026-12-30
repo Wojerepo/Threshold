@@ -1,6 +1,7 @@
 /** Furniture and landmarks for level set E. Same shape as PROPS in props.ts; ids must be new. */
 import type { PropDef } from './props.ts';
 const p = (w: number, d: number, h: number, solid = true, extra: Omit<PropDef, 'w' | 'd' | 'h' | 'solid'> = {}): PropDef => ({ w, d, h, solid, ...extra });
+/** Anything 0.2 tall is thin, hollow or overhead: that height keeps the light baker from giving it a solid shadow. */
 export const PROPS_E = {
   // 13: the tower block
   flat_door: p(1.2, 0.16, 2.2, false),
@@ -13,17 +14,18 @@ export const PROPS_E = {
   // 14: paradise
   reaching_tree: p(1.1, 1.1, 9),
   moon_fall: p(12, 5, 9),
-  soil_guest: p(1.0, 2.1, 0.3, false, { loot: 'corpse' }),
+  soil_guest: p(1.0, 2.1, 0.2, false, { loot: 'corpse' }),
   choir_row: p(3.6, 0.8, 1.2),
   low_moon: p(2.0, 0.1, 0.05, false),
-  red_grass: p(5, 5, 0.6, false),
-  paradise_bower: p(3.4, 3.4, 2.9, false),
+  red_grass: p(5, 5, 0.2, false),
+  paradise_bower: p(3.4, 3.4, 0.2, false),
   // 21: numbered doors
   numbered_door: p(1.3, 0.24, 2.7, false),
   lone_numbered_door: p(1.4, 0.5, 2.7),
   door_stack: p(2.2, 1.1, 0.7),
   door_barricade: p(3.8, 0.8, 2.7),
   bell_desk: p(3.0, 1.2, 1.1, true, { loot: 'desk' }),
+  sand_spill: p(4.4, 3, 0.2, false),
   marble_square: p(4, 4, 0.02, false),
   key_board: p(1.8, 0.12, 1.2, false),
   // 22: the ruined car park
@@ -35,19 +37,21 @@ export const PROPS_E = {
   nation_flag: p(0.7, 0.7, 5.2, false),
   car_ramp: p(5, 11, 3.4),
   split_column: p(1.1, 1.1, 3.4),
+  deck_hole: p(4.6, 4.6, 0.2, false),
+  gate_booth: p(1.7, 1.5, 2.5),
   bay_paint: p(5, 5, 0.02, false),
   parapet: p(6, 0.35, 1.05),
   // 23: the petrified garden
   lumen_tree: p(1.4, 1.4, 7),
-  root_arch: p(7, 1.6, 5.4, false),
+  root_arch: p(7, 1.6, 0.2, false),
   round_pyramid: p(9, 9, 8.6),
   three_sided_temple: p(8, 7.4, 6),
   bark_sentry: p(1.8, 0.5, 2.7, false),
   failure_plaque: p(1.5, 0.4, 1.8),
-  glow_bush: p(1.3, 1.3, 1.0, false),
+  glow_bush: p(1.3, 1.3, 0.2, false),
   sorry_lights: p(2.4, 2.4, 1.6, false),
   giant_trunk: p(6.5, 6.5, 14),
-  moss_bank: p(4, 3, 0.35, false),
+  moss_bank: p(4, 3, 0.2, false),
   // 25: the quarter hub
   dead_cabinet: p(0.78, 0.9, 1.85),
   toppled_cabinet: p(0.85, 1.9, 0.8),
@@ -57,7 +61,7 @@ export const PROPS_E = {
   puck_table: p(1.35, 2.5, 0.82),
   claw_booth: p(1.15, 1.15, 2.15, true, { loot: 'suitcase' }),
   prize_wall: p(3.6, 0.9, 2.3, true, { loot: 'crate' }),
-  sagged_ceiling: p(2.6, 2.6, 1.0, false),
+  sagged_ceiling: p(2.6, 2.6, 0.2, false),
   // 26: the ship
   ship_rail: p(4, 0.4, 1.12),
   sea_edge: p(2.0, 0.1, 0.05, false),
@@ -73,11 +77,11 @@ export const PROPS_E = {
   spring_fall: p(4.4, 2.2, 5),
   flowstone_step: p(2.6, 2.0, 0.5),
   flowstone_mound: p(2.8, 2.4, 2.6),
-  hanging_stone: p(2.6, 2.6, 2.2, false),
+  hanging_stone: p(2.6, 2.6, 0.2, false),
   towel_stand: p(1.3, 0.45, 1.2, true, { loot: 'locker' }),
   spring_lantern: p(0.45, 0.45, 0.9, false),
   timber_stair: p(1.9, 4.2, 3.0),
-  roof_opening: p(6, 6, 0.4, false),
+  roof_opening: p(6, 6, 0.2, false),
   storm_slab: p(3.0, 2.4, 1.3),
   // 29: hyperian
   white_leaf_tree: p(0.8, 0.8, 8),
@@ -86,17 +90,17 @@ export const PROPS_E = {
   hyperia_front: p(9, 1.6, 9.5),
   trade_boat: p(3.0, 8.0, 7.5),
   plank_jetty: p(3.0, 8, 0.4),
-  crop_row: p(6, 1.3, 0.9, false),
+  crop_row: p(6, 1.3, 0.2, false),
   almond_stream: p(5, 10, 0.03, false),
   fish_rack: p(2.6, 0.8, 1.9, true, { loot: 'fridge' }),
   market_stall: p(2.6, 1.6, 2.5, true, { loot: 'crate' }),
   // 30: the islands
   cloud_edge: p(2.0, 0.1, 0.05, false),
-  cloud_bank: p(8, 2.6, 1.5, false),
+  cloud_bank: p(8, 2.6, 0.2, false),
   sky_island: p(10, 10, 8, false),
-  crossed_bridges: p(11, 11, 3.4, false),
+  crossed_bridges: p(6.4, 6.4, 3.4),
   memory_corner: p(3.6, 3.6, 2.7),
   stone_lip: p(5, 1.8, 0.7),
-  held_moment: p(2.0, 2.0, 2.6, false),
+  held_moment: p(2.0, 2.0, 0.2, false),
   torn_ground: p(4, 4, 0.03, false),
 } satisfies Record<string, PropDef>;

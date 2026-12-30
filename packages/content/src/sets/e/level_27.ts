@@ -2,14 +2,14 @@ import type { FloorDef } from '@threshold/shared';
 import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
 
 const room = roomsFor(27);
-const warm = (y = 2.2, intensity = 1.2) => ({ kind: 'glow', color: 0xffd49a, y, intensity, range: 13 }) as const;
+const warm = (y = 2.2, intensity = 1.2) => ({ kind: 'glow', color: 0xffd49a, y, intensity: intensity * 1.7, range: 15 }) as const;
 const lanterns = (b: RoomBuilder, at: [number, number][]) => { for (const [x, z] of at) b.put('spring_lantern', x, z); return b; };
 
 export const level_27: FloorDef = {
   id: 'floor.level_27', number: 27, name: 'Level 27', subtitle: 'The Bunker Springs', status: 'active',
   summary: 'A hot spring in a limestone cave. The water is at blood heat, somebody has put out towels, and nothing at all lives here. Crews come back rested. They are asked not to go up the second waterfall.',
   danger: 1, techEra: 'Geological, with towels',
-  palette: { wall: 0xe8d6b0, wall2: 0xd0bc94, floor: 0xe6d6b2, ceiling: 0xdcc8a0, trim: 0x8a6a44, accent: 0x58c4c0, light: 0xffe0b0, fog: 0xd8ceb4, fogDensity: 0.014, ambient: 0.55, grade: { tint: 0xfffaf0, sat: 1.05, contrast: 1.02 }, wallTex: 'rock', floorTex: 'snow', ceilTex: 'rock', sky: { top: 0x1c1a5a, low: 0x6a5cb8, stars: 0.8, far: 'plain', sun: { az: 200, el: 40, color: 0xb8b4ff, k: 0.55 } } },
+  palette: { wall: 0xe8d6b0, wall2: 0xd0bc94, floor: 0xe6d6b2, ceiling: 0xdcc8a0, trim: 0x8a6a44, accent: 0x58c4c0, light: 0xffe0b0, fog: 0xf0e8d4, fogDensity: 0.008, ambient: 1, grade: { tint: 0xfffaf0, sat: 1.05, contrast: 1.02 }, wallTex: 'rock', floorTex: 'snow', ceilTex: 'rock', sky: { top: 0x1c1a5a, low: 0x6a5cb8, stars: 0.8, far: 'plain', sun: { az: 200, el: 40, color: 0xb8b4ff, k: 0.55 } } },
   ambience: { hum: 0, hvac: 0, drip: 0.6, wind: 0.05, machinery: 0, water: 0.75, tone: 98, reverb: 0.7, footstep: 'rock', oneshots: ['splash', 'splash', 'creak'] },
   quirks: ['safe', 'no_live_shift', 'heat'], rooms: { min: 11, max: 14 }, runSeconds: 1200, powerCost: 18,
   modules: [
