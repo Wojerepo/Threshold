@@ -6,6 +6,7 @@ import { createPreview, createRenderer } from '../index.ts';
 import { FALLBACK, debugPalettes } from '../room.ts';
 import { loading, manifests } from '../art.ts';
 import { bakeStats } from '../bake.ts';
+import { itemPicture } from './icon.ts';
 
 const P = (o: Partial<FloorPalette>): FloorPalette => ({ ...FALLBACK, ...o });
 const pals: Record<string, FloorPalette> = {
@@ -72,7 +73,13 @@ W.shot = (name: string, o: Record<string, any> = {}) => {
   if (o.settings) { set = { ...defaultSettings(), ...o.settings }; R.applySettings(set); } if (curName !== name) { cur = name.startsWith('mod:') ? modScene(name.slice(4)) : scenes[name]!(); curName = name; } if (o.mut) (0, eval)(o.mut)(cur); if (name.startsWith('hub') && o.base === undefined) o.base = hubBase;
   const t0 = performance.now(); const n = o.frames ?? 4; let v = mkView(cur, o); for (let i = 0; i < n; i++) { v = mkView(cur, { ...o, t: (o.t ?? 100) + i * (o.step ?? 0.1) }); v.dt = o.step ?? 0.1; if (o.ev && i === n - 1) for (const e of o.ev) R.onEvent(e, v); R.render(v); } W.view = v; return { ms: performance.now() - t0, pick: R.pick(v, 3.2), floor: R.floorPoint(v) };
 };
+/** A movement as a strip: runs the clock in even steps and keeps a picture at each time asked for. `o.at` is source for `(t, o) => void`, run before every step. */
+W.strip = (name: string, o: Record<string, any>, times: number[], step = 1 / 30) => {
+  const at = o.at ? (0, eval)(o.at) as (t: number, o: Record<string, any>) => void : null, out: string[] = []; let k = 0, i = 0;
+  W.shot(name, { ...o, at: undefined, frames: o.settle ?? 24, step: 1 / 24, t: 98.9 });
+  for (let t = 0; k < times.length && i < 900; i++, t = i * step) { o.ev = undefined; at?.(t, o); W.shot(name, { ...o, frames: 1, step, t: 100 + t }); while (k < times.length && t + step * 0.5 >= times[k]!) { out.push(canvas.toDataURL('image/jpeg', 0.86)); k++; } } return out;
+};
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
-W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
+W.picture = itemPicture; W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
 const q = new URLSearchParams(location.search).get('scene'); if (q) { let yaw = 0, pitch = 0; addEventListener('mousemove', e => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } }); const loop = (ms: number) => { W.shot(q, { frames: 1, step: 0.016, t: ms / 1000, pose: { yaw, pitch } }); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
