@@ -349,6 +349,81 @@
     "forearms",
     "neck"
    ]
+  },
+  "neck_guard": {
+   "file": "characters/neck_guard.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "shin_guards": {
+   "file": "characters/shin_guards.glb",
+   "slot": "accessory",
+   "hides": []
+  },
+  "gauntlets_plate": {
+   "file": "characters/gauntlets_plate.glb",
+   "slot": "hands",
+   "hides": [
+    "hands"
+   ]
+  },
+  "boots_combat": {
+   "file": "characters/boots_combat.glb",
+   "slot": "feet",
+   "hides": [
+    "feet"
+   ]
+  },
+  "flak_jacket": {
+   "file": "characters/flak_jacket.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
+  },
+  "helmet_steel": {
+   "file": "characters/helmet_steel.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "helmet_ballistic": {
+   "file": "characters/helmet_ballistic.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "helmet_riot": {
+   "file": "characters/helmet_riot.glb",
+   "slot": "headwear",
+   "hides": []
+  },
+  "vest_soft": {
+   "file": "characters/vest_soft.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
+  },
+  "vest_plate": {
+   "file": "characters/vest_plate.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
   }
  },
  "bodies": {
