@@ -72,6 +72,7 @@ export const PROPS_E = {
   stateroom_door: p(1.2, 0.16, 2.2, false),
   backwards_poster: p(1.1, 0.06, 1.5, false),
   teak_deck: p(6, 10, 0.02, false),
+  red_runner: p(1.7, 6, 0.02, false),
   deck_bar: p(3.6, 1.2, 1.15, true, { loot: 'kitchen' }),
   // 27: the hot spring
   spring_fall: p(4.4, 2.2, 5),
@@ -82,6 +83,7 @@ export const PROPS_E = {
   spring_lantern: p(0.45, 0.45, 0.9, false),
   timber_stair: p(1.9, 4.2, 3.0),
   roof_opening: p(6, 6, 0.2, false),
+  storm_plate: p(8, 8, 0.03, false),
   storm_slab: p(3.0, 2.4, 1.3),
   // 29: hyperian
   white_leaf_tree: p(0.8, 0.8, 8),
