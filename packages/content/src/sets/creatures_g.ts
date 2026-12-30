@@ -9,6 +9,12 @@ export const ENTITIES_G: EntityDef[] = [
     drops: [{ id: 'item.food.candy_bar', chance: 1, min: 2, max: 4 }, { id: 'item.component.cloth', chance: 0.8, min: 1, max: 3 }, { id: SAMPLE, chance: 0.7 }], doc: doc('tall_tenant', false, false, 0.45),
     look: { shape: 'tall', tint: 0x17131a, scale: 1.75, like: 'entity.faceling' }, voice: 'silence', habitat: [],
   },
+  {
+    id: 'entity.outline', name: 'Outline', threat: 1, hp: 60, speed: { patrol: 1.4, hunt: 3.4 }, damage: 14, attackRange: 1.4, attackCooldown: 1.3, radius: 0.4, height: 1.8,
+    senses: { sight: 16, sound: 8 }, behavior: 'faceling', lightReaction: 'none', repelledBy: ['spray', 'firesalt', 'greekfire'], searchSeconds: 5,
+    drops: [{ id: 'item.component.electronics', chance: 0.6 }, { id: 'item.component.glass', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.2 }], doc: doc('outline', false, false, 0.45),
+    look: { shape: 'humanoid', tint: 0x2ff0ff, scale: 1.02, glow: 0.7, like: 'entity.faceling' }, voice: 'click', habitat: [],
+  },
 ];
 const ent = (slug: string, title: string, rp: number, partial: string, full: string, x: Partial<ArchiveDef>): ArchiveDef => ({ id: `archive.entity.${slug}`, category: 'entity', title, subject: `entity.${slug}`, rp, partial, full, ...x });
 export const ARCHIVE_G: ArchiveDef[] = [
@@ -17,4 +23,8 @@ export const ARCHIVE_G: ArchiveDef[] = [
     { threat: 2, weakness: 'It gives up quickly. It is also in its own home, so consider leaving.', found: 'One room behind you.', drops: 'Sweets, cloth, a sample.', variants: [
       { source: 'Expedition 47', claim: 'It likes to be given things.', verdict: 'It accepted a plush rabbit and stood with it for forty minutes. The crew slept very well and woke up closer to the door.' },
       { source: 'Field Medic Oduya', claim: 'It has no hands.', verdict: 'Correct. The buttons on the cooker are therefore a separate question.' } ] }),
+  ent('outline', 'Outline', 45, 'A person drawn in turquoise light. The background shows through wherever the drawing was not finished.',
+    'A figure made of the same bright lines as the ground it walks on, with very little inside. Outlines stroll the strip, stand in front of shop windows and look at the sun, which is what everybody does here. One may walk with you for a street or two. They cast light instead of blocking it, so a crew with an outline in tow can put its torches away. Struck, they come apart at the corners and take it personally first. It is not known who they are outlines of.',
+    { threat: 1, weakness: 'Fragile. Any weapon will do, and none is needed.', found: 'Facing north.', drops: 'Electronics, glass.', variants: [
+      { source: 'Expedition 49', claim: 'If you stand still long enough one will trace you.', verdict: 'There is a fifth outline in the group photograph. It has the camera strap.' } ] }),
 ];

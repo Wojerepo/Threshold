@@ -3,4 +3,6 @@ import type { KeyRow } from './types.ts';
 export const KEYS_G: KeyRow[] = [
   [828, 'Pillow Tag', 'ᚹ', 808.3, '4 5', 'A sewn label that must not be removed, removed. The penalty is given in a currency nobody has seen.'],
   [974, 'Ribboned House Key', 'ᚢ', 816.1, '0 4 5', 'A front door key on a pink ribbon. The house it belongs to has no front door, so it must open something else.'],
+  [469, 'Pressed Bluebonnet', 'ᛃ', 823.7, '10 80', 'A small blue flower, flat and dry. It opens again when it is held up to a door, and only then.'],
+  [808, 'Mirrored Lens', 'ᛁ', 839.4, '31 40', 'Half a pair of sunglasses. There is a sunset in the lens whichever way you hold it.'],
 ];
