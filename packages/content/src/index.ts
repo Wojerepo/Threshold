@@ -4,14 +4,21 @@ import { buildArchive, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive }
 import { BASE_ENTITIES } from './entities.ts';
 import { SET_ENTITIES } from './sets/index.ts';
 import { FLOORS as RAW_FLOORS } from './floors/index.ts';
-import { FURNITURE } from './furniture.ts';
-import { GEAR } from './gear.ts';
+import { FURNITURE as BASE_FURNITURE } from './furniture.ts';
+import { FLOOR_EVENTS, FLOOR_JOBS } from './jobs.ts';
+import { ARMOUR } from './armour.ts';
+import { ARMS, ARMORY } from './arms.ts';
+import { FURNITURE_MORE, placeFinds } from './furniture_more.ts';
+import { GEAR as BASE_GEAR } from './gear.ts';
+import { GEAR_MORE } from './gear_more.ts';
+import { MORE_ITEMS, MORE_RECIPES } from './items_more.ts';
 import { STRUCTURES } from './structures.ts';
 import { BASE_ITEMS, LOOT_HINTS } from './items.ts';
 import { BASE_MILESTONES } from './milestones.ts';
 import { BASE_RECIPES } from './recipes.ts';
 
-export { FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
+const GEAR: ItemDef[] = [...BASE_GEAR, ...GEAR_MORE], FURNITURE: ItemDef[] = [...BASE_FURNITURE, ...FURNITURE_MORE];
+export { ARMORY, ARMOUR, FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
 export { RUNES, RUNE_PATHS, RUNE_NAMES, routeOf } from './route.ts';
 export const CONTENT_VERSION = '0.2.0';
 
@@ -48,23 +55,25 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
         return subject === p.subject && haul === p.haul ? p : { ...p, ...(subject ? { subject } : {}), ...(haul ? { haul } : {}) };
       }),
     }));
+    placeFinds(f.id, modules);
     // anomalous furniture hides among its ordinary twins, once per source floor, in the deepest room that has one
     for (const it of items) if (it.furniture?.anomalous && it.sourceFloors.includes(f.id)) {
       const spots = modules.filter(m => m.role !== 'threshold').flatMap(m => m.props.flatMap((p, i) => p.kind === it.furniture!.prop && !p.haul && !p.noHaul ? [{ m, i }] : []));
       const s = spots.sort((a, b) => (b.m.minDepth ?? 0) - (a.m.minDepth ?? 0))[0];
       if (s) s.m.props[s.i] = { ...s.m.props[s.i]!, haul: it.id };
     }
-    return { ...f, loot, modules };
+    const jobs = f.jobs ?? FLOOR_JOBS[f.number], events = f.events ?? FLOOR_EVENTS[f.number];
+    return { ...f, loot, modules, ...(jobs ? { jobs } : {}), ...(events ? { events } : {}) };
   });
 }
 
 /** A creature lives wherever a level puts it, so habitats never fall behind the levels. */
 const entities = [...BASE_ENTITIES, ...SET_ENTITIES].map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
-const items = [...BASE_ITEMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
+const items = [...BASE_ITEMS, ...ARMS, ...MORE_ITEMS, ...ARMOUR, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */
 export const PACK: ContentPack = {
-  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES], floors, entities: [...entities], archive: buildArchive(items, floors, entities), milestones: [...BASE_MILESTONES],
+  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES, ...MORE_RECIPES], floors, entities: [...entities], archive: buildArchive(items, floors, entities), milestones: [...BASE_MILESTONES],
 };
 
 const index = <T extends { id: string }>(xs: T[], what: string): Map<string, T> => {

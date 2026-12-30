@@ -1,4 +1,6 @@
+import type { HazardState, JobState } from './jobs.ts';
 import type {
+  EmoteView,
   SelfView,
   ContainerRef, EntityDef, EntityView, FurnitureSave, GameEvent, InputCmd, ItemStack, MoveState, PatchView, PlayerSave, PlayerView, Container, FloorDef, Look, Target, GroundView,
 } from '@threshold/shared';
@@ -19,8 +21,10 @@ export interface Player {
   carrying: { itemId: string; condition: number; fuel?: number; stock?: number; contents?: Container } | null; helper: string | null; helping: string | null;
   inRun: boolean; enteredAt: number;    // -1 = has not entered this run
   checkpoint: PlayerSave | null;
+  /** a gesture or dance, and when its next sound is due */
+  emote: (EmoteView & { heard: number }) | null;
   cooldown: number; swing: number; idShown: number; talking: number; stepAcc: number; moving: 0 | 1 | 2;
-  events: GameEvent[]; sent: Map<string, number>; sentInv: number; sentBase: number; invRev: number;
+  events: GameEvent[]; sent: Map<string, number>; sentInv: number; sentBase: number; sentCat: number; invRev: number;
   field: Field | null; fieldAt: number;
   prox: number; waterTime: number; lastHurt: number; unsealed: boolean;
   rope: { chain: string; seq: number; uid: string; x: number; z: number } | null;
@@ -28,6 +32,8 @@ export interface Player {
   bar: (string | null)[];
   /** seconds spent trying to walk out of a hiding place */
   leaving: number;
+  /** gun raised to the eye */
+  aim: boolean;
   /** set from the host's console, never saved */
   god: boolean; unseen: boolean; boost: number;
   cord: { uid: string; cable: string; length: number } | null;
@@ -50,6 +56,6 @@ export interface Run {
   blackoutUntil: number; nextBlackout: number; nextSpawn: number; nextShift: number; sealedFor: number;
   entities: Entity[]; ground: Ground[]; boxes: Map<string, LootBox>; patches: Patch[];
   lastSeen: Map<string, number>; shifted: Map<string, number>; visited: Set<string>;
-  extracted: Set<string>; lost: Set<string>; docs: number; anyEntered: boolean; reopened: boolean; cover: Map<string, number> | null; visits: number;
+  extracted: Set<string>; lost: Set<string>; jobs: JobState[]; hazard: HazardState | null; hazardAt: number[]; docs: number; anyEntered: boolean; reopened: boolean; cover: Map<string, number> | null; visits: number;
 }
 export type { Target, FurnitureSave };

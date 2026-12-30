@@ -188,7 +188,7 @@ export class Lobby extends Room {
     for (const r of s.rooms ?? []) m.rooms.set(r.id, r);
     for (const id of s.dropRooms ?? []) m.rooms.delete(id);
     if (s.inv) m.inv = s.inv;
-    if (s.base) m.base = s.base;
+    if (s.base) m.base = s.base.catalog ? s.base : { ...s.base, catalog: m.base?.catalog ?? [] };
     if (this.inRun && !s.run) this.saveSoon = performance.now() + 500; // a run just ended: worth keeping right away
     this.inRun = !!s.run;
     if (!m.client || !m.ready) { // keep only what still matters when they are back

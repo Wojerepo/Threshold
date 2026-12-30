@@ -78,6 +78,7 @@ export function wear(s: ItemStack): { f: number; label: string; kind: 'charge' |
       : { f, label: `${Math.round(f * 100)}% charge`, kind: 'charge' };
   }
   const max = d.weapon?.durability ?? Math.max(s.dur, 1);
+  if (d.weapon?.kind === 'gun') { const q = s.dur / max, k = q > 0.66 ? 0 : q > 0.3 ? 1 : 2; return { f: [1, 0.55, 0.15][k]!, label: ['Clean action', 'Worn action', 'About to fail'][k]!, kind: 'durability' }; } // in steps, or the bar would count your shots for you
   return { f: s.dur / max, label: `${Math.ceil(s.dur)} of ${max} uses left`, kind: 'durability' };
 }
 export const hex = (n: number) => `#${(n & 0xffffff).toString(16).padStart(6, '0')}`;

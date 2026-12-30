@@ -49,3 +49,39 @@ Every player always wears something in `head`: a respirator. It can be swapped, 
 Rigs and backpacks (`item.pack.*`) are also visible: models rig_basic, rig_meg, backpack_school, backpack_hiker, backpack_meg.
 Consumable: `item.gear.filter` (spare filter, use = refill respirator).
 Cartridge respirators and visors must fit over the face without the skin poking through; hooded suits leave the respirator visible; `hazmat_sealed` shows it through the visor. Every combination of head + body + headwear must look right unless `blocks` forbids it.
+
+## Second wardrobe
+
+Content in `packages/content/src/gear_more.ts`, models built by `art/characters/gear_x.py` (icons by `icons.py`, contact sheets by `row.py`). A boot whose entry in `characters.json` says `over` is worn outside the trousers: clothes are cut away below its top.
+
+| Slot | Item id | Model | Name |
+|---|---|---|---|
+| head | item.gear.mask_goggles | mask_goggles | Scarf and Goggles |
+| head | item.gear.mask_welder | mask_welder | Welding Mask |
+| head | item.gear.mask_beak | mask_beak | Stuffed Beak |
+| head | item.gear.mask_escape | mask_escape | Escape Hood |
+| headwear | item.gear.miner_helmet | miner_helmet | Miner's Helmet |
+| headwear | item.gear.rain_hat | rain_hat | Wide Rain Hat |
+| headwear | item.gear.ear_defenders | ear_defenders | Ear Defenders |
+| headwear | item.gear.watch_cap | watch_cap | Night-Watch Cap |
+| headwear | item.gear.flat_cap | flat_cap | Patched Flat Cap |
+| body | item.gear.coat_oilskin | coat_oilskin | Long Oilskin Coat |
+| body | item.gear.uniform_caretaker | uniform_caretaker | Caretaker's Uniform |
+| body | item.gear.vest_quilted | vest_quilted | Quilted Vest |
+| body | item.gear.poncho | poncho | Blanket Poncho |
+| body | item.gear.coat_lab | coat_lab | Lab Coat |
+| body | item.gear.cardigan | cardigan | Patched Cardigan |
+| body | item.gear.robe_hotel | robe_hotel | Hotel Dressing Gown |
+| hands | item.gear.gloves_fingerless | gloves_fingerless | Fingerless Mittens |
+| hands | item.gear.gloves_welder | gloves_welder | Welding Gauntlets |
+| hands | item.gear.gloves_mitts | gloves_mitts | Boiled Wool Mitts |
+| feet | item.gear.boots_wellington | boots_wellington | Yellow Wellingtons |
+| feet | item.gear.boots_slippers | boots_slippers | Fleece Slippers |
+| feet | item.gear.boots_clogs | boots_clogs | Wooden Clogs |
+| accessory | item.gear.vest_hivis | vest_hivis | Reflective Vest |
+| accessory | item.gear.satchel | satchel | Canvas Satchel |
+| accessory | item.gear.vest_cork | vest_cork | Cork Life Vest |
+| accessory | item.gear.key_ring | key_ring | Caretaker's Key Ring |
+| accessory | item.gear.umbrella | umbrella | Furled Umbrella |
+| rig | item.pack.rig_apron | rig_apron | Carpenter's apron with pockets |
+| backpack | item.pack.backpack_basket | backpack_basket | Wicker pack basket |

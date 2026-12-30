@@ -2,9 +2,10 @@ import type { Container, ItemStack, Shot } from './grid.ts';
 import type { WearSlot } from './content-types.ts';
 import type { RoomInst } from './geometry.ts';
 import type { InputCmd } from './movement.ts';
+import type { EmoteView } from './emotes.ts';
 import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
 
@@ -23,6 +24,9 @@ export type Command =
   | { t: 'use'; uid: string }                                // eat, drink, heal, deploy, read
   | { t: 'drop'; uid: string; count?: number }
   | { t: 'hotbar'; slot: number; uid: string | null } | { t: 'slot'; slot: number; hold?: boolean } // assign / activate 0..5; hold only brings it to hand, never uses it
+  | { t: 'giveup' }                                          // stop waiting for help
+  | { t: 'salvage'; uids: string[] }                         // take things apart at a workbench
+  | { t: 'aim'; on: boolean }
   | { t: 'attack' } | { t: 'reload' }
   | { t: 'light'; on: boolean }                              // toggle carried flashlight
   | { t: 'camera'; raised: boolean } | { t: 'capture'; on: boolean } // photo/scan fires on on:true; video records while on
@@ -32,7 +36,7 @@ export type Command =
   | { t: 'cord'; target: Target | null; next?: number }             // click an end of the held cord into a machine or an outlet, pull one out, or (next: 1 or -1) change to another carried cord
   | { t: 'nudge'; uid: string; x: number; z: number; rot: number } // re-place installed furniture
   | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cord they carry, or the one already on that machine
-  | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
+  | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number; n?: number } | { t: 'terminal'; op: 'refresh' }
   | { t: 'craft'; recipe: string }
   | { t: 'finish'; zone: 'core' | 'dug'; surface: 'wall' | 'ceiling' | 'floor'; id: string | null } // null strips it back to bare
   | { t: 'raise' }                                         // lift the base ceiling one step
@@ -42,6 +46,7 @@ export type Command =
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
   | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'zoom'; v: number } | { t: 'seal' } // threshold console
+  | { t: 'emote'; id: string | null }                       // a gesture or dance; null stops it
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string } | { t: 'console'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
@@ -61,13 +66,14 @@ export interface PlayerView {
   carryHelper: boolean;
   wear: string[];                      // worn item ids, respirator always present
   look: Look;
-  /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
-  act: string | null;
+  /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'read' 'bandage' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
+  act: string | null; /** the item that action is about, if it is one */ using?: string;
   hiding: boolean; /** what they are hiding in */ spot?: string;
   moving: 0 | 1 | 2;                   // still / walk / sprint
   swing: number;                       // world time of last attack, for animation
   idShown: number;                     // world time until which "show ID" is up
   talking: number;
+  emote?: EmoteView;
 }
 export interface EntityView {
   id: string; def: string; room: string; x: number; z: number; yaw: number;
@@ -111,7 +117,7 @@ export interface SelfView {
   frame: { subject: string; title: string; q: number; why?: FrameFault; dead?: boolean; /** a still will only ever be partial */ film?: boolean } | null;
   open: ContainerRef | null;           // container currently open
   station: string | null;              // hub fixture/furniture UI to show: 'selector' | 'terminal' | 'archive' | 'stash' | 'bench' | 'stove'
-  hiding: boolean;
+  hiding: boolean; emote?: EmoteView;
   isHost: boolean;
   wear: string[]; look: Look;
   /** respirator: 0..1 filter left, and whether the air here is bad right now */
@@ -130,6 +136,8 @@ export interface RunView {
   blind: boolean;                      // nobody aimed it and nobody has been through yet
   t: number; total: number;            // elapsed / total seconds
   blackout: boolean;
+  /** jobs somebody has found, and what the level is doing just now */
+  jobs: { id: string; title: string; done: number; total: number }[]; hazard: { id: string; on: boolean; look: string | null } | null;
   inside: string[];                    // player ids still beyond the threshold
 }
 export interface BaseView {
@@ -139,7 +147,7 @@ export interface BaseView {
   containers: Record<string, Container>; // 'stash' and furniture uids
   power: { stored: number; capacity: number; generation: number; draw: number; state: 'ok' | 'brownout' | 'blackout'; /** fuel burned a minute right now */ burn: number; /** the auto-start relay is resting the generators; the load shedder has cut the comforts */ held: boolean; shed: boolean };
   breakers: string[];
-  rc: number; catalog: CatalogSlot[]; refreshIn: number;
+  rc: number; /** left out when it has not changed since the last base sent */ catalog: CatalogSlot[]; refreshIn: number;
   rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[];
   undeveloped: number;
   selected: string | null;             // the level the console has caught, for as long as it holds
@@ -174,7 +182,7 @@ export const SOUND_KEYS = [
   'step', 'door', 'transit', 'pickup', 'drop', 'open_container', 'eat', 'drink', 'heal', 'craft', 'plug', 'power_down', 'power_up', 'generator',
   'swing', 'hit', 'clank', 'break', 'gun', 'dry', 'reload', 'spray', 'fire', 'glass', 'shutter', 'record', 'scan', 'beacon', 'hurt', 'down', 'die', 'revive',
   'threshold_open', 'threshold_pulse', 'threshold_seal', 'shift', 'terminal', 'reject', 'coin', 'page', 'unlock', 'light_break', 'blackout',
-  'e_growl', 'e_chitter', 'e_wind', 'e_laugh', 'e_mimic', 'e_flutter', 'e_wet', 'e_boom', 'e_click', 'e_screech', 'e_steps', 'ping', 'noise', 'splash', 'click',
+  'e_growl', 'e_chitter', 'e_wind', 'e_laugh', 'e_mimic', 'e_flutter', 'e_wet', 'e_boom', 'e_click', 'e_screech', 'e_steps', 'ping', 'noise', 'splash', 'click', 'siren', 'rumble', 'shotgun', 'rifle',
 ] as const;
 export type SoundKey = (typeof SOUND_KEYS)[number];
 

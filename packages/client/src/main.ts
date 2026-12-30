@@ -19,7 +19,7 @@ const desktop = (globalThis as { thresholdDesktop?: Desktop }).thresholdDesktop;
 const SKEY = 'threshold.settings';
 function loadSettings(): Settings {
   const d = defaultSettings();
-  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); } catch { /* storage blocked: defaults */ }
+  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); if (!s.captionsAsked) d.subtitles = false; } catch { /* storage blocked: defaults */ }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches && !d.seenWarning) Object.assign(d, { headBob: false, cameraSway: 0, warp: false, flicker: false });
   if (!d.playerKey) d.playerKey = `p-${crypto.randomUUID()}`;
   return d;
@@ -126,17 +126,30 @@ function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: n
   for (const f of v.base!.furniture) { const q = itemDef(f.itemId)?.furniture; if (!q || !furnitureSolid(q) || furnitureTop(v.base!.furniture, id => itemDef(id)?.furniture, q, f.x, f.z, f.uid) || (d.structure && q.structure && !(q.structure === d.structure && f.x === x && f.z === z))) continue; for (const a of furnitureObbs(f, q).map(box)) for (const b of mine) if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.03 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.03) return false; }
   return true;
 }
+let held = false, giveAt = 0, aiming = false, shotAt = 0;
+const gunInHand = (v: GameView) => itemDef(v.self.hands?.itemId ?? '')?.weapon?.kind === 'gun' && !v.self.carrying && !v.self.camera;
+/** Keys that mean something for as long as they are down. */
+function holding(v: GameView, now: number) {
+  if (v.self.state !== 'downed') giveAt = 0; v.giving = giveAt ? Math.min(1, (now - giveAt) / 1600) : 0; if (v.giving >= 1) { giveAt = 0; send({ t: 'giveup' }); }
+  if (aiming && (!gunInHand(v) || ui.open || v.self.action?.label === 'Reloading')) { aiming = false; send({ t: 'aim', on: false }); } v.aim = aiming; if (aiming) v.pose.zoom = 1.3;
+  const w = itemDef(v.self.hands?.itemId ?? '')?.weapon; if (!held || ui.open || !w || w.kind === 'thrown' || (w.kind === 'gun' && w.action !== 'auto') || v.self.carrying || v.self.camera || v.self.cord || v.self.state !== 'alive') return;
+  if (now > shotAt) { shotAt = now + w.cooldown * 1000 * 0.9; send({ t: 'attack' }); }
+}
 const stopBuild = () => { building = null; ghostRot = 0; };
 const place = () => {
   if (building && !state.view?.self.carrying) { const g = ghost(); if (g && 'cell' in g && g.cell) { send({ t: 'dig', i: g.cell[0], j: g.cell[1] }); return; } if (g?.valid) send({ t: 'build', itemId: building, x: g.x, z: g.z, rot: g.rot }); return; } const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
 input.onAction = (a, down) => {
   const v = state.view; if (!v || !session) return;
   if (a === 'talk') { voice?.setTalking(down); return; }
+  if (a === 'emotes' && !down) { ui.wheel.release(); return; }
+  if (ui.wheel.open && (a === 'primary' || a === 'secondary' || a === 'escape')) { if (down) { if (a === 'primary') ui.wheel.choose(); else ui.wheel.cancel(); } return; }
   if (down && building && a === 'escape') { stopBuild(); return; }
   if (down && ui.action(a, v)) { if (ui.open) input.unlock(); return; }
   if (ui.open) return;
   const S = v.self;
   if (building && down) { if (a === 'primary' || a === 'interact') { place(); return; } if (a === 'secondary' || a === 'alt' || a === 'camera') { stopBuild(); return; } if (a === 'reload') { ghostRot += itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12; return; } }
+  if (a === 'primary') held = down; if (a === 'interact') giveAt = down && S.state === 'downed' ? performance.now() : 0;
+  if (a === 'secondary' && (!down || gunInHand(v))) { if (aiming !== down) { aiming = down; send({ t: 'aim', on: down }); } if (down) return; }
   if (!down) { if (a === 'primary' && recording) { recording = false; send({ t: 'capture', on: false }); } return; }
   if (S.state === 'dead') { if (a === 'interact' || a === 'primary') send({ t: 'respawn' }); return; }
   switch (a) {
@@ -155,7 +168,8 @@ input.onAction = (a, down) => {
 };
 let cursorOff = false; function canvasCursor(hide: boolean) { hide = hide && !input.noLock; if (hide !== cursorOff) { cursorOff = hide; document.documentElement.style.cursor = hide ? 'none' : ''; } }
 addEventListener('keydown', e => { if ((e.altKey && e.code === 'Enter') || (e.code === 'F11' && !(window as { thresholdDesktop?: unknown }).thresholdDesktop)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) void setFull(!isFull()).then(ok => { if (!ok) ui.onEvent({ e: 'toast', text: 'This window does not allow full screen.', tone: 'warn' }, state.view!); }); } }, true);
-input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
+input.onUnlock = () => { const v = state.view; if (session && v && ui.wheel.open) { ui.wheel.cancel(); input.lock(); return; } // Escape closes the wheel, not the game
+  if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 let wheelAt = 0;
 const cordInHand = (v: GameView) => v.pose.room === 'hub' && (!!v.self.cord || !!itemDef(v.self.hands?.itemId ?? '')?.cable);
@@ -187,10 +201,11 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
   const v = state.view; if (!v || !session) return;
   v.uiOpen = ui.open; const active = !ui.open && (input.locked || input.free); if (ui.open) input.rest(); canvasCursor(active);
-  const cmd = state.frame(input.sample(dt, active), dt, now); if (cmd) queue.push(cmd);
+  const inp = input.sample(dt, active); if (ui.wheel.open) { const k = 0.0021 * Math.max(0.1, settings.sensitivity); ui.wheel.steer(-inp.dyaw / k, (-inp.dpitch / k) * (settings.invertY ? -1 : 1)); inp.dyaw = inp.dpitch = 0; }
+  const cmd = state.frame(inp, dt, now); if (cmd) queue.push(cmd);
   if (queue.length && now >= sendAt) { sendAt = now + (session.mode === 'solo' ? 0 : 33); send({ t: 'input', i: queue }); queue = []; }
   lastPick = ui.open || v.self.state === 'dead' ? null : renderer.pick(v, v.self.carrying ? 0 : 2.6);
-  drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);
+  holding(v, now); drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);
 }
 try {
   renderer = createRenderer(canvas);

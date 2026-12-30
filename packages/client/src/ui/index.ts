@@ -13,8 +13,10 @@ import { InventoryPanel } from './inventory.ts';
 import { MenuScreen } from './menu.ts';
 import { SettingsPanel } from './settings.ts';
 import { HostConsole } from './hostcon.ts';
+import { EmoteWheel } from './emotes.ts';
 import { SelectorPanel } from './console.ts';
 import { BreakerPanel } from './breakers.ts';
+import { BenchPanel } from './bench.ts';
 import { CraftPanel, TerminalPanel, type Panel } from './stations.ts';
 import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
@@ -42,10 +44,11 @@ export function createUI(deps: UIDeps): IUI {
   };
   const hud = new Hud(ctx, () => { if (!isOpen()) deps.resume(); });
   const con = new HostConsole(ctx, () => { if (!isOpen()) deps.resume(); });
+  const wheel = new EmoteWheel(ctx);
   hud.onCommand = t => { if (!view?.self.isHost) { hud.toast('Only the host can use commands', 'warn'); return; } con.add([`> ${t}`], 'me'); con.show(); freeMouse(); deps.send({ t: 'console', text: t }); };
   const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), build = new BuildPanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
   hand.station = 'hand';
-  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench, breakers: new BreakerPanel(ctx) };
+  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench: new BenchPanel(ctx, bench), stove: bench, breakers: new BreakerPanel(ctx) };
 
   // --- layers
   const tabs = h('div', { class: 'shell-tabs', role: 'tablist' }), title = h('h2'), body = h('div', { class: 'shell-body' });
@@ -53,7 +56,7 @@ export function createUI(deps: UIDeps): IUI {
   const shell = h('div', { class: 'shell', hidden: true }, win), modal = h('div', { class: 'modal', hidden: true }), load = h('div', { class: 'loading', hidden: true, role: 'status' }, h('div', { class: 'ld-bars', 'aria-hidden': 'true' }), h('p')), fatalEl = h('div', { class: 'fatal', hidden: true, role: 'alert' }), overlay = h('div', { class: 'overlay' });
   const menu = new MenuScreen(ctx, t => loading(t));
   overlay.append(hud.toasts); inv.mountOverlay(overlay);
-  root.append(hud.el, shell, modal, con.el, menu.el, overlay, load, fatalEl); deps.root.append(root);
+  root.append(hud.el, wheel.el, shell, modal, con.el, menu.el, overlay, load, fatalEl); deps.root.append(root);
   // Typing never reaches the game. keyup still does, so keys held before focusing a field are released properly.
   root.addEventListener('keydown', e => {
     const t = e.target as HTMLElement; if (!t.matches?.('input:not([type=checkbox]):not([type=range]), textarea, select')) return;
@@ -137,7 +140,7 @@ export function createUI(deps: UIDeps): IUI {
   function unpause() { paused = false; drawModal(); if (!isOpen()) deps.resume(); }
   function loading(t: string | null) { show(load, t !== null); if (t !== null) txt(load.lastElementChild!, t); }
   function resetGame() { closeAll(); con.reset(); stopPlacing(); inv.dispose(); hud.reset(); summary = null; deathText = null; dead = false; paused = false; view = null; drawModal(); }
-  function closeAll() { tab = null; suppressed = null; peek = false; if (screen) panelOf[screen].hide?.(); screen = null; tabSig = ''; show(shell, false); body.replaceChildren(); }
+  function closeAll() { wheel.cancel(); tab = null; suppressed = null; peek = false; if (screen) panelOf[screen].hide?.(); screen = null; tabSig = ''; show(shell, false); body.replaceChildren(); }
 
   apply(settings); probeItemArt(); onItemArt(() => inv.redraw());
   return {
@@ -151,6 +154,7 @@ export function createUI(deps: UIDeps): IUI {
       if ((v.self.state === 'dead') !== dead) { dead = v.self.state === 'dead'; if (dead) { deadAt = performance.now(); closeAll(); hud.closeChat(true); } else deathText = null; drawModal(); if (!isOpen()) deps.resume(); }
       sync(); if (screen) drawTabs();
       if (placing && (!inHub(v) || dead || v.self.state !== 'alive' || v.self.carrying)) stopPlacing();
+      if (wheel.open && (isOpen() || v.self.state !== 'alive')) wheel.cancel();
       hud.placing(v, placing); hud.update(v, placing ? null : pick, !!screen || !!paused || !!summary || dead);
     },
     onEvent(ev: GameEvent, v) {
@@ -170,7 +174,7 @@ export function createUI(deps: UIDeps): IUI {
       }
     },
     caption: (t, d) => { if (mode === 'game') hud.caption(t, d); },
-    get open() { return isOpen(); },
+    get open() { return isOpen(); }, wheel,
     action(name, v) {
       if (mode !== 'game') return name === 'escape' ? menu.back() : false;
       view = v;
@@ -194,6 +198,7 @@ export function createUI(deps: UIDeps): IUI {
       if (name === 'archive') { if (screen === 'archive' || screen === 'desk') closePanels(); else { leaveStation(); tab = 'archive'; sync(); } return true; }
       if (name === 'build') { if (screen === 'build') closePanels(); else if (inHub(v)) { leaveStation(); tab = 'build'; sync(); } else if (!screen) hud.toast('You can only build in the base', 'info'); return true; }
       if (name === 'chat') { if (!screen) hud.openChat(); return true; }
+      if (name === 'emotes' && !screen) { wheel.show(v); return true; }
       if (!screen) return false;
       if ((name === 'rotate' || name === 'reload') && (inv.rotate() || base.rotate())) return true;
       if (screen === 'inventory' && inv.itemAction(name)) return true;

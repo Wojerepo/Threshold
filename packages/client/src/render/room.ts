@@ -11,6 +11,7 @@ import { decal, glb, manifests, type Glb } from './art.ts';
 import { MAT0, STUFF_OF, mid } from './pbr.ts';
 import { bakeRoom, cancelBake, type BakeBox } from './bake.ts';
 import { PROP_GLOW, buildProp, doorLeaf, propY, type PropCtx } from './props.ts';
+import { SHINE_X } from './places_x.ts';
 
 const C = Content as unknown as { FLOORS?: Map<string, FloorDef>; ITEMS?: Map<string, ItemDef> };
 export const itemDef = (id: string): ItemDef | undefined => C.ITEMS?.get?.(id);
@@ -195,7 +196,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   }
   // ---- props
   for (const p of inst.props) {
-    const r = new Rng(hashString(p.id) ^ (inst.seed ?? 0)), py = propY(p.kind, p.y), y = pool && poolDrop(inst, p.x, p.z, true) > 0 ? (/float_ring|buoy/.test(p.kind) ? POOL_SURFACE - 0.06 : /tile_(block|plinth)/.test(p.kind) ? py : py - pool.depth) : py, c: PropCtx = { r, accent: pal.accent, wall: rocky || pal.floorTex === 'rock' ? pal.wall : 0x8f8a80, roomH: h - y, looted: p.looted, locked: p.locked, condition: p.condition };
+    const r = new Rng(hashString(p.id) ^ (inst.seed ?? 0)), py = propY(p.kind, p.y), y = pool && poolDrop(inst, p.x, p.z, true) > 0 ? (/float_ring|buoy/.test(p.kind) ? POOL_SURFACE - 0.06 : /tile_(block|plinth)/.test(p.kind) ? py : py - pool.depth) : py, c: PropCtx = { r, accent: pal.accent, wall: rocky || pal.floorTex === 'rock' ? pal.wall : 0x8f8a80, roomH: h - y, looted: p.looted, locked: p.locked, on: p.on, condition: p.condition };
     if (p.kind === 'pillar' || open) c.wall = pal.wall;
     const lampy = p.kind === 'floor_lamp' || p.kind === 'desk_lamp'; if (lampy) { c.lit = r.chance(f.dark ? 0 : 0.6); if (c.lit) addLight({ x: p.x, y: y + (p.kind === 'floor_lamp' ? 1.45 : 0.34), z: p.z, color: 0xffca86, intensity: p.kind === 'floor_lamp' ? 0.7 : 0.4, range: 5.5, flicker: 0, broken: false, halo: 0.55 }); }
     const gl = PROP_GLOW[p.kind]; if (gl) { const q = rotY(0, p.kind === 'street_lamp' ? 0.8 : 0.3, p.rot); addLight({ x: p.x + q.x, y: y + gl[0], z: p.z + q.z, color: gl[1], intensity: gl[2] * 1.3 * (gl[0] > 3 ? 1.9 : 1), range: gl[3], flicker: p.kind === 'campfire' ? 0.3 : 0, broken: false, halo: 0.8 }); }
@@ -214,7 +215,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
     const iy = hangY(it.kind, h) || it.up; g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.pop();
     const L = fd?.light ?? (/lamp/.test(it.kind) ? { color: 0xffc27a, intensity: 1, range: 6.5 } : it.kind === 'tv' ? { color: 0x9ab8e0, intensity: 0.45, range: 4 } : it.kind === 'hydroponics' ? { color: 0xff9ae0, intensity: 0.45, range: 3.5 } : it.kind === 'fridge' ? { color: 0xbfe4ff, intensity: 0.12, range: 2.2 } : null);
-    if (live && L) { const y = it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? it.up + 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? it.up + 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: /lamp|tv|stove|hydro/.test(it.kind), halo: /lamp/.test(it.kind) ? 0.8 : 0 }); }
+    if (live && L) { const y = it.kind in SHINE_X ? it.up + SHINE_X[it.kind]! : it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? it.up + 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? it.up + 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'home_pinball' || it.kind === 'home_heater' || it.kind === 'home_fish_tank' ? 0.35 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: it.kind in SHINE_X || /lamp|tv|stove|hydro/.test(it.kind), halo: it.kind in SHINE_X ? (/lamp/.test(it.kind) ? 0.22 : 0) : /lamp/.test(it.kind) ? 0.8 : 0 }); }
     if (it.cable) { cable(g, it, r); if (it.cable.damaged) { const t = 0.5; sparks.push({ x: lerp(it.x, it.cable.x, t), y: 0.05, z: lerp(it.z, it.cable.z, t) }); } }
   }
   if (hub) for (const o of base?.outlets ?? []) outlet(g, inst, o, base!);
