@@ -35,7 +35,31 @@ export interface PaintOpts { gloss?: number; em?: number; grime?: number; cut?: 
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/** How a piece that is drawn on its own moves. The piece turns or slides about the origin it was drawn at. */
+export type Motion =
+  | { how: 'spin'; axis: 'x' | 'y' | 'z'; rate: number }
+  /** clock hands: turns a minute; `beat` jumps once a second and quivers */ | { how: 'hand'; rate: number; at: number; beat?: boolean }
+  /** hangs and swings: length in metres sets how slowly, `amp` keeps it going by itself, `near` is how close something must pass to set it off */ | { how: 'hang'; length: number; amp?: number; near?: number; /** only about x, like a flap or a pendulum seen from the front (z) */ only?: 'x' | 'z'; /** the lamp it carries, by place in the list */ light?: number }
+  /** tilts to and fro about the floor when brushed */ | { how: 'rock'; near: number }
+  | { how: 'bob'; amp: number } | { how: 'hum'; amp: number }
+  /** runs along z and comes round again every `pitch` metres */ | { how: 'belt'; pitch: number; speed: number }
+  /** a lid, a leaf or a drawer. Drawn shut. */ | { how: 'open'; ry?: number; rx?: number; dz?: number; heavy?: number; /** opened and shut again by name; otherwise it opens once and stays */ id?: string; /** when it began to open, by the room's clock; undefined = long ago */ slam?: boolean }
+  /** boards off a door */ | { how: 'fall'; seed: number }
+  /** shakes when someone works at it */ | { how: 'rattle'; id: string };
+export interface Part { m: Motion; at: THREE.Matrix4; geo?: Geo; /** a ready-made model instead */ own?: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; em: number }; key?: string }
 export class Geo {
+  /** Set by the room builder: pieces that move are kept apart instead of being drawn into the room. Null draws everything where it stands. */
+  parts: Part[] | null = null;
+  /** this prop was opened a moment ago, in front of us */ fresh = false; /** this one opens and shuts while the room stands */ live: string | null = null;
+  /** Draw a moving piece. Pieces with the same `key` share one mesh, so they must come out the same every time. */
+  part(m: Motion, draw: () => void, key?: string): this {
+    if (!this.parts) { draw(); return this; } const at = this.matrix(), had = key ? this.parts.find(p => p.key === key) : undefined; if (had) { this.parts.push({ m, at, geo: had.geo!, key: key! }); return this; }
+    const s = this.solid, c = this.cut, M = this.m, g = new Geo(); this.solid = g.solid; this.cut = g.cut; this.m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; const was = this.parts; this.parts = null; draw(); this.parts = was; this.solid = s; this.cut = c; this.m = M; this.parts.push({ m, at, geo: g, ...(key ? { key } : {}) }); return this;
+  }
+  /** A lid or leaf hinged at x, y, z, or a drawer that slides: stands open once searched. `ry` and `rx` are how far, `shut` how it hangs before. */
+  lid(x: number, y: number, z: number, o: { ry?: number; rx?: number; dz?: number; heavy?: number }, open: boolean | undefined, draw: () => void, shut = 0): this {
+    this.push(x, y, z); if (this.parts && ((open && this.fresh) || this.live)) this.part({ how: 'open', ...o, ...(this.live ? { id: this.live } : {}) }, draw); else { this.push(0, 0, open ? o.dz ?? 0 : 0, open ? o.ry ?? 0 : o.ry ? shut : 0, open ? o.rx ?? 0 : o.rx ? shut : 0); draw(); this.pop(); } return this.pop();
+  }
   solid = new Buf(); cut = new Buf();
   /** 3x4 row-major current matrix */
   private m: number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];

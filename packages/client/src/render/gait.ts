@@ -109,10 +109,13 @@ export class Mover {
   private lookY = new Spring(9, 0.9); private lookP = new Spring(9, 0.9); private tilt = new Spring(16, 0.7); private tickAt = 0; private tickTo = 0;
   private fp = new Spring(13, 0.42); private fr = new Spring(13, 0.42); private fy = new Spring(12, 0.5); private sx = new Spring(11, 0.7); private sz = new Spring(11, 0.7); private sag = new Spring(12, 0.5); private hips = new Spring(14, 0.9);
   private fallYaw = 0; private blowA = NaN; private blowAt = -9; private tail = new Float32Array(6);
+  /** Seconds since it last changed its mind, or died. */ get sinceState() { return this.since; }
   /** How far any planted foot slid this frame, in metres a second. Read by the tests. */ slip = 0; planted = 0;
   constructor(public inner: THREE.Object3D, public body: Body, def: string) {
     this.bones = bonesOf(inner); this.pose = new Float32Array(this.bones.length * 4); this.pos = new Float32Array(this.bones.length * 3); this.manner = mannerOf(def); this.holds = body.legs.map(() => ({ down: false, x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, step: -1, sx: 0, sz: 0, age: 0, far: 9 }));
   }
+  /** It was out of sight for a while: take it as it is, without playing through what was missed. */
+  snap() { this.first = true; this.px = NaN; if (this.state === 'dead') this.since = 99; }
   private want(n: string, up: number, low = up) { let l = this.layers.get(n); if (!l) { if (!this.body.reels.has(n)) return; this.layers.set(n, (l = { up: 0, low: 0, tu: 0, tl: 0, t: 0 })); } l.tu += up; l.tl += low; }
   /** Something landed on it. dx, dz point the way the blow was travelling. */
   hit(dx: number, dz: number, power: number, t: number, kill: boolean) {
