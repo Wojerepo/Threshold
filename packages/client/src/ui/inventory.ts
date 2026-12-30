@@ -29,7 +29,7 @@ export function abbreviate(name: string, max: number): string {
 }
 export const useVerb = (d: ItemDef): string => {
   const u = d.use!;
-  if (u.special) return ({ glow: 'Drop one', chalk: 'Draw arrow', extender: 'Plant here', rope: 'Pay out / tie off', beacon: 'Place beacon', relay: 'Reopen threshold', spray: 'Spray', firesalt: 'Throw', greekfire: 'Throw', chlorine: 'Throw', noise: 'Throw', cake: 'Place', purify: 'Purify water', repair: 'Repair held item', battery: 'Recharge held device', film: 'Load camera', read: 'Read', outlet: 'Install outlet', stove: 'Cook', filter: 'Fit new filter' } as const)[u.special];
+  if (u.special) return ({ glow: 'Drop one', cutkey: 'Hold on to it', chalk: 'Draw arrow', extender: 'Plant here', rope: 'Pay out / tie off', beacon: 'Place beacon', relay: 'Reopen threshold', spray: 'Spray', firesalt: 'Throw', greekfire: 'Throw', chlorine: 'Throw', noise: 'Throw', cake: 'Place', purify: 'Purify water', repair: 'Repair held item', battery: 'Recharge held device', film: 'Load camera', read: 'Read', outlet: 'Install outlet', stove: 'Cook', filter: 'Fit new filter' } as const)[u.special];
   return d.category === 'food' ? 'Eat' : d.category === 'water' ? 'Drink' : 'Use';
 };
 const canEquip = (d: ItemDef | undefined) => !!d && (!!d.weapon || !!d.device || !!d.cable || d.use?.special === 'repair');
@@ -43,7 +43,6 @@ export function tooltip(s: { itemId: string; count: number } & Partial<ItemStack
     const f = s.uid ? freshInfo(s as ItemStack, now) : null, w = s.uid ? wear(s as ItemStack) : null;
     if (f) rows.push(['Freshness', `${f.label}, ${Math.round(f.f * 100)}%`, f.tone]);
     if (w) rows.push([{ charge: 'Charge', film: 'Film', filter: 'Filter', durability: 'Durability' }[w.kind], w.label, w.f < 0.2 ? 'bad' : undefined]);
-    if (s.ammo !== undefined) rows.push(['Loaded', `${s.ammo}${d.weapon?.mag ? ` of ${d.weapon.mag}` : ''}`]);
     if (s.shots?.length) rows.push(['Footage', `${s.shots.length} undeveloped`]);
     const u = d.use;
     if (u) {
@@ -53,7 +52,7 @@ export function tooltip(s: { itemId: string; count: number } & Partial<ItemStack
     for (const [k, v] of gearRows(s as ItemStack, worn)) rows.push([k, v]);
     if (d.pack) rows.push(['Holds', `${d.pack.w} by ${d.pack.h}`]);
     if (d.weapon) rows.push(['Damage', `${d.weapon.damage}, heard at ${d.weapon.noise} m`]);
-    if (full && d.weapon) { rows.push(['Reach', `${d.weapon.reach} m`]); if (d.weapon.pry) rows.push(['Opens', 'Locked doors and containers']); if (d.weapon.breach) rows.push(['Breaks', 'Barricades']); if (d.weapon.ammo) rows.push(['Takes', itemName(d.weapon.ammo)]); }
+    if (full && d.weapon) { if (d.weapon.mag) rows.push(['Holds', `${d.weapon.mag}, ${itemName(d.weapon.ammo!).toLowerCase()}`]); rows.push(['Damage', d.weapon.pellets ? `${d.weapon.pellets} x ${d.weapon.damage}` : String(d.weapon.damage)], ['Pace', `${(1 / d.weapon.cooldown).toFixed(1)} a second`]); rows.push(['Reach', `${d.weapon.reach} m`]); if (d.weapon.pry) rows.push(['Opens', 'Locked doors and containers']); if (d.weapon.breach) rows.push(['Breaks', 'Barricades']); if (d.weapon.ammo) rows.push(['Takes', itemName(d.weapon.ammo)]); }
     if (d.cable) rows.push(['Reach', `${d.cable.length} m`]);
     if (d.fuel) rows.push(['Fuel', `${d.fuel} units`]);
     rows.push(['Appraisal', d.unique ? 'Refused, one of a kind' : d.value ? `${d.value} RC each` : 'Refused']);
@@ -239,7 +238,12 @@ export class InventoryPanel {
     return h('section', null, h('h3', null, title, note ? h('small', null, note) : null, c.items.length > 1 ? btn('Sort', () => this.ctx.send({ t: 'sort', ref }), { class: 'link' }) : null), this.grid(ref, c));
   }
   private grid(ref: ContainerRef, c: Container) {
-    return h('div', { class: `grid${c.secure ? ' secure' : ''}`, 'data-ref': ref, style: `width:${c.w * this.cell + 1}px;height:${c.h * this.cell + 1}px` }, c.items.map(s => this.tile(s, ref)));
+    return h('div', { class: `grid${c.secure ? ' secure' : ''}`, 'data-ref': ref, style: `width:${c.w * this.cell + 1}px;height:${c.h * this.cell + 1}px` }, [...c.items.map(s => this.tile(s, ref)), this.ghost(c)]);
+  }
+  /** What you are holding still has its place in the bag: drawn there, faded, and it can be dragged from there. */
+  private ghost(c: Container) {
+    const h0 = this.view?.self.hands, at = c.held; if (!h0 || !at || at.uid !== h0.uid) return null;
+    const el = this.tile({ ...h0, x: at.x, y: at.y, rot: at.rot }, 'hands'); el.classList.add('inhand'); el.setAttribute('aria-label', `${itemName(h0.itemId)}, in your hands`); el.append(h('span', { class: 'tile-h' }, 'In hands')); return el;
   }
   private tile(s: ItemStack, from: From, free = false) {
     const d = defs(s.itemId), sz = sizeOf(d, free ? 0 : s.rot), C = this.cell, w = wear(s), f = this.view ? freshInfo(s, this.view.t) : null;
@@ -249,7 +253,7 @@ export class InventoryPanel {
       f ? h('i', { class: `fresh t-${f.tone}`, style: `--f:${f.f.toFixed(2)}` }) : null,
       h('span', { class: 'tile-i', style: turned ? `width:${H}px;height:${W}px;transform:rotate(90deg)` : `width:${W}px;height:${H}px` }, itemArt(s.itemId, d)),
       h('span', { class: 'tile-n' }, d ? abbreviate(d.name, ch) : 'Legacy'),
-      s.count > 1 ? h('span', { class: 'tile-c' }, s.count) : s.ammo !== undefined ? h('span', { class: 'tile-c' }, `${s.ammo}/${d?.weapon?.mag ?? '?'}`) : null,
+      s.count > 1 ? h('span', { class: 'tile-c' }, s.count) : null,
       w ? h('i', { class: `dur${w.f < 0.2 ? ' low' : ''}`, style: `--f:${clamp(w.f).toFixed(2)}` }) : null, s.shots?.length ? h('span', { class: 'tile-s' }, glyph('eye')) : null);
   }
   private freshen() {

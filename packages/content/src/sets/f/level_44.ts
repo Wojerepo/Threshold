@@ -1,0 +1,40 @@
+import type { FloorDef } from '@threshold/shared';
+import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
+
+const room = roomsFor(44);
+/** What it has got to so far: patches on the floor, holes in the walls, and some of it coming through the ceiling. */
+const eaten = (b: RoomBuilder, slicks: readonly (readonly [number, number])[], drips: readonly (readonly [number, number])[] = []) => { slicks.forEach(([x, z], i) => b.put('acid_slick', x, z, i)); for (const [x, z] of drips) b.put('drip_curtain', x, z); return b; };
+
+export const level_44: FloorDef = {
+  id: 'floor.level_44', number: 44, name: 'Level 44', subtitle: 'Corroding Retail Outlet', status: 'active',
+  summary: 'A shop with everything taken except the shelves, and something black working on the shelves. The windows show a street with weather in it. The windows do not open and the street has never once been the same.',
+  danger: 3, techEra: 'Closing down, 1990s',
+  palette: { wall: 0xe6e2d2, wall2: 0x8a867a, floor: 0xc4c0b0, ceiling: 0xc8c6ba, trim: 0x54524c, accent: 0x8a3a30, light: 0xe6ece0, fog: 0x4c4c48, fogDensity: 0.022, ambient: 0.32, grade: { tint: 0xf0f4ec, sat: 0.5, contrast: 1.2 }, wallTex: 'panel', floorTex: 'tile', ceilTex: 'droptile' },
+  ambience: { hum: 0.35, hvac: 0.1, drip: 0.8, wind: 0.05, machinery: 0, water: 0.2, tone: 66, reverb: 0.6, footstep: 'tile', oneshots: ['moan', 'creak', 'pipe', 'whisper', 'distant_steps'] },
+  quirks: ['contaminated_water', 'blackouts'], rooms: { min: 18, max: 25 }, runSeconds: 1200, powerCost: 38,
+  modules: [
+    room('threshold', 'Entrance, Not an Exit', [16, 14, 3.2], 'n0 s0 e-3', b => eaten(b.wall('s', 'street_pane', [-4.6, 4.6]).put('dead_till', -4.6, -1).put('dead_till', -2.4, -1).put('shopping_cart', 5, 2, 1).put('shopping_cart', 5.4, 3.4, 1).wall('w', 'vending_machine', 4.4), [[4, -3.4]]).lit(3, 2, {}, 4), { role: 'threshold' }),
+    room('sales_floor', 'Everything Must', [28, 24, 4], 'n0 s0 w6', b => eaten(b.grid('bare_gondola', [-10, -6.4, 6, 9.6], [-8.4, -4.8, -1.2, 2.4, 7]).put('coal_growth', 2.6, -4.6), [[4, 0], [-3.2, 4.4], [8, 9.4], [-8, -10]], [[2.6, -4.6], [-3, 5]]).wall('e', 'eaten_wall', [-6, 3]).lit(4, 3, {}, 3), { doc: true, weight: 1.8 }),
+    room('window_wall', 'Window Display', [22, 9, 3.4], 'w0 e0', b => eaten(b.wall('n', 'street_pane', [-8, -4, 0, 4, 8]).put('mannequin', -5.6, -2.6).put('mannequin', 2.2, -2.8, 1).put('mannequin', 6.4, -2.4, 3).put('gallery_bench', -1.4, 2.6, 2).wall('s', 'crate', [5, 6.4]), [[4, 1.4]]).light(-7, 1.6, { intensity: 0.4 }).light(6, 1.6, { intensity: 0.4, flicker: 0.6 }), { doc: true, weight: 1.5 }),
+    room('till_line', 'Ten Items', [20, 13, 3.4], 'n6 s0 e2', b => eaten(b.row('dead_till', -8, 0, 2.6, 0, 5).put('coal_growth', 6, 3.6).wall('w', 'eaten_wall', 3.6).put('shopping_cart', -4, 4, 2).put('shopping_cart', -6.6, 4.2, 1).put('corpse', 5.6, -2.4), [[6, 4], [-2, -4.4]]).lit(3, 2, {}, 2), { weight: 1.4 }),
+    room('grown_over', 'Aisle 9', [12, 26, 3.6], 'n0 s0', b => { b.along('w', 'bare_gondola', -10, 10, 2.5).along('e', 'bare_gondola', -10, 10, 2.5); for (const [x, z] of [[-1.6, -6], [1.7, 0.6], [-1.6, 7]] as const) b.put('coal_growth', x, z); return eaten(b, [[1, -8], [-1, 2], [1.4, 9]], [[1.7, 0.6]]).lit(1, 4, {}, 2); }, { weight: 1.4, minDepth: 1, doc: true }),
+    room('stockroom', 'Deliveries', [14, 14, 3.6], 's0 w-3', b => eaten(b.along('n', 'shelf', -6, 6, 1.35).palletOf('crate', 3, -1.4).palletOf('cardboard_boxes', 5, 2).put('barrel', -6, 3).put('barrel', -6, 4).wall('e', 'locker', [-4.4, -3.8]).put('rollup_door', 6.9, 5, 3), [[-1.6, -2.4], [1, 4]], [[-1.6, -2.4]]).lit(2, 2, { kind: 'bulb' }, 2), { weight: 1.2 }),
+    room('flooded_bay', 'Loading Bay, Under', [12, 12, 3.4], 'n0 e0', b => b.put('coal_growth', -3.6, 3).put('coal_growth', 3.4, 4, 1).wall('w', 'eaten_wall', -2.6).wall('s', 'shelf', [-1, 0.4]).put('crate', -4.8, -4.8).put('drip_curtain', 0.4, 2).lit(1, 2, { kind: 'bulb', flicker: 0.4 }), { weight: 0.9, minDepth: 2, features: { water: { depth: 0.32, dark: true } } }),
+    room('staff_only', 'Staff Only', [9, 8, 2.8], 'n0 w1', b => eaten(b.wall('e', 'locker', [-2.8, -2.2, -1.6]).dining(1, 1.6).wall('s', 'kitchen_counter', -1.6).wall('s', 'fridge', -3.4).wall('n', 'corkboard', 2.6).wall('e', 'eaten_wall', 1.6), [[2.6, 1.6]]).lit(1, 1, {}, 0), { weight: 0.9 }),
+    room('manager', 'Office of the Manager', [8, 7, 2.8], 's0 e-1', b => b.deskAt('n', -1).wall('n', 'filing_cabinet', [1, 1.6]).wall('w', 'bookshelf', 1).put('acid_slick', 2, 1.4).wall('w', 'electrical_panel', -1.6).put('papers', -0.4, 0.8).lit(1, 1, { flicker: 0.5 }), { weight: 0.8 }),
+    room('deaciders', 'The De-aciders', [16, 14, 3.4], 'n0 s0', b => eaten(b.put('meg_crate', -5, -4.4).put('meg_crate', -3.6, -4.4).put('meg_table', 5, -4).wall('e', 'meg_banner', 0).put('purifier_unit', 7.4, -5.8, 3).row('barrel', -7, 1, 0, 0.8, 5).put('barrow', -4.4, 3, 1).put('barrow', -4, 5, 1).put('build_wall_sandbag', 3.6, 2.4).put('build_wall_sandbag', 5.6, 2.4), [[5, 4.8]]).lit(2, 2), { role: 'outpost', minDepth: 2 }),
+    room('statuette', 'The Outlined One', [13, 13, 3.4], 'n0 s0', b => eaten(b.put('outlined_figure', -3.4, 0, 1, anomaly('orb')).wall('w', 'eaten_wall', [-3, 3]).put('chair', 0.4, -3, 3).wall('e', 'street_pane', 0), [[-3.4, 0.2]]).light(-3, 0, { intensity: 0.45, flicker: 0.5 }).light(4, 4, { intensity: 0.4 }), { role: 'anomaly', minDepth: 3 }),
+    room('far_edge', 'Not Much Shop Left', [26, 28, 4], 'n0 s0', b => eaten(b.put('coal_growth', -4.4, -6).put('coal_growth', -6.4, -4.6, 1).put('coal_growth', 5, 2).put('coal_growth', 7, 3.6, 1).put('coal_growth', -7, 8).put('coal_growth', 4.4, -9, 1).put('bare_gondola', -9, 1, 1).put('bare_gondola', 9.6, -4, 1).put('dead_till', 3.4, 9.6, 1).put('corpse', -3, 2.4).put('corpse', 2.4, -4.6, 1).put('nest', -9.6, -9.6).wall('w', 'eaten_wall', [-6, 5]).wall('e', 'eaten_wall', [-9, 1, 9]), [[-5, -5], [0, 0], [6, 3], [-6, 8], [4, -9], [-2, -10], [9, 9]], [[-5.4, -5.2], [6, 2.8], [0.6, 8]]).lit(2, 3, { intensity: 0.8 }, 2), { role: 'deep', minDepth: 5, features: { steam: true, fog: 0.3 } }),
+  ],
+  loot: stock(['crate', 'desk', 'vending', 'locker', 'barrel', 'cabinet', 'fridge', 'kitchen', 'nest', 'floor'], {
+    crate: [['component.fasteners', 9, 0, 1, 3], ['component.glass', 7], ['component.scrap', 14, 0, 1, 3], ['gear.gloves_rubber', 2, 1]], barrel: [['component.salt', 8, 0, 1, 2], ['weapon.chlorine', 5]], locker: [['gear.hazmat_light', 1, 3], ['gear.boots_rubber', 3, 1], ['component.filter', 6, 0, 1, 2]], desk: [['junk.wall_clock', 5]],
+  }),
+  spawns: [
+    { entity: 'entity.clump', weight: 2.6, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.duller', weight: 2.6, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.window', weight: 2, minDepth: 2, max: 1, when: 'always' }, { entity: 'entity.false_puddle', weight: 2.4, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.smiler', weight: 1, minDepth: 5, max: 1, when: 'dark' },
+  ],
+  unlock: { key: 'item.key.level_44', docs: 14, hint: 'A corroded brass shop bell. There is a metal door on Level 0 that leads there when it leads anywhere, and one of its bells came off. Two more were carried as far as Level 33 and Level 9.' },
+  killEvent: { id: 'kill.level_44', text: 'The buzzing of the lights drops by a third. Then the ceiling at the far end of the shop comes down quite slowly, all in one piece, like a cloth.' },
+  radio: 'distorted', megCache: 0.35, outpost: 0.35, scarcity: 0.6,
+  canonNote: 'A deserted shop where some lamps still work. A black, coal-like, very acid liquid eats the wood and cardboard quickly, the walls slowly, and spreads; its steam does things to memory. Windows show the ordinary world and cannot be spoken through. The rooms do not lead back the way they came, and most noises come from above the ceiling. A M.E.G. team of about twenty tries to hold it back, and an outlined figure repeats short warnings. In THRESHOLD the slicks are harmless to boots and the deep water is not.',
+  wikiUrl: 'https://backrooms-wiki.wikidot.com/level-44',
+};

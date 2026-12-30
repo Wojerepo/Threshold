@@ -1,6 +1,6 @@
 # Making a set of levels
 
-Several people can add levels at once. Each works on one set (`a` to `g`) and touches only these files:
+Several people can add levels at once. Each works on one set (`a` to `k`) and touches only these files:
 
 | File | Holds |
 |---|---|
@@ -31,6 +31,15 @@ Several people can add levels at once. Each works on one set (`a` to `g`) and to
 - Text is plain, dry and slightly wrong. No jokes that explain themselves, no em dashes, no real brands, films, games, songs or living people. Never copy wiki prose.
 - Never name another video game anywhere.
 - New creature: borrow an animated model with `look: { like: 'entity.hound', ... }`, a `tint` and a `scale`, and pick the `behavior` closest to it. It needs an `archive.entity.<slug>` entry.
+
+## Things to do, and things that happen
+
+A floor is not only rooms. `FloorDef.jobs` and `FloorDef.events` (types `JobDef` and `HazardDef` in `content-types.ts`, examples in `content/src/jobs.ts`, engine in `sim/src/jobs.ts`) are plain data:
+
+- **Job**: `count` copies of a prop are put in different rooms by the engine. Players work each by hand, in any order or in a stamped order, with or without an item used up. Finishing it can open a locked prize somewhere deep, bring the lights back, buy quiet, buy time, or call company. You may use your own prop for `prop` and `prize.prop` (the prop gets `on` in its context once worked, `locked` while the prize is shut).
+- **Event**: on its own clock the level warns everyone, then for a while one thing is a bad idea: moving, standing up, showing a light, being in the dark, being outdoors, being alone, not being hidden. It can hurt, wear on the mind, or tell everything where you are. `look` changes the picture: `dark`, `red`, `flash`, `quake`, `fog`.
+- **Guns** live in `content/src/arms.ts`. `ARMORY` is the loot table for soldiers' lockers; give a floor `loot: { armory: ARMORY }` and props with `loot: 'armory'` (`gun_safe`, `weapon_rack`).
+- Test yours with `tests/arms.test.ts`, which plays every job and event on every floor.
 
 ## Learned the hard way
 

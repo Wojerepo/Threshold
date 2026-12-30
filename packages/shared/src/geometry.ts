@@ -36,6 +36,7 @@ export interface DoorInst {
 export interface PropInst {
   id: string; kind: PropKind; x: number; y: number; z: number; rot: number; // radians
   haul?: string; looted?: boolean; locked?: boolean; loot?: string; subject?: string; condition?: number;
+  /** part of a job: which, its number, and whether it has been worked */ job?: string; step?: number; on?: boolean;
 }
 export interface Pose { room: string; x: number; z: number; yaw: number; pitch: number }
 

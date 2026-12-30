@@ -195,7 +195,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   }
   // ---- props
   for (const p of inst.props) {
-    const r = new Rng(hashString(p.id) ^ (inst.seed ?? 0)), py = propY(p.kind, p.y), y = pool && poolDrop(inst, p.x, p.z, true) > 0 ? (/float_ring|buoy/.test(p.kind) ? POOL_SURFACE - 0.06 : /tile_(block|plinth)/.test(p.kind) ? py : py - pool.depth) : py, c: PropCtx = { r, accent: pal.accent, wall: rocky || pal.floorTex === 'rock' ? pal.wall : 0x8f8a80, roomH: h - y, looted: p.looted, locked: p.locked, condition: p.condition };
+    const r = new Rng(hashString(p.id) ^ (inst.seed ?? 0)), py = propY(p.kind, p.y), y = pool && poolDrop(inst, p.x, p.z, true) > 0 ? (/float_ring|buoy/.test(p.kind) ? POOL_SURFACE - 0.06 : /tile_(block|plinth)/.test(p.kind) ? py : py - pool.depth) : py, c: PropCtx = { r, accent: pal.accent, wall: rocky || pal.floorTex === 'rock' ? pal.wall : 0x8f8a80, roomH: h - y, looted: p.looted, locked: p.locked, on: p.on, condition: p.condition };
     if (p.kind === 'pillar' || open) c.wall = pal.wall;
     const lampy = p.kind === 'floor_lamp' || p.kind === 'desk_lamp'; if (lampy) { c.lit = r.chance(f.dark ? 0 : 0.6); if (c.lit) addLight({ x: p.x, y: y + (p.kind === 'floor_lamp' ? 1.45 : 0.34), z: p.z, color: 0xffca86, intensity: p.kind === 'floor_lamp' ? 0.7 : 0.4, range: 5.5, flicker: 0, broken: false, halo: 0.55 }); }
     const gl = PROP_GLOW[p.kind]; if (gl) { const q = rotY(0, p.kind === 'street_lamp' ? 0.8 : 0.3, p.rot); addLight({ x: p.x + q.x, y: y + gl[0], z: p.z + q.z, color: gl[1], intensity: gl[2] * 1.3 * (gl[0] > 3 ? 1.9 : 1), range: gl[3], flicker: p.kind === 'campfire' ? 0.3 : 0, broken: false, halo: 0.8 }); }

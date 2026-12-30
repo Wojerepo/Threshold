@@ -1,6 +1,6 @@
 /** Static checks over a whole content pack. Returns human-readable problems; an empty array means the pack is shippable. */
 import type { ContentPack, FloorDef, RoomModuleDef } from '../../packages/shared/src/index.ts';
-import { DOOR_W, PLAYER_R, PROPS, propDef } from '../../packages/shared/src/index.ts';
+import { DOOR_W, PLAYER_R, PROPS, parts, propDef } from '../../packages/shared/src/index.ts';
 
 export const CANON_FLOORS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 20, 31, 33, 34, 36, 37, 40, 46, 52, 80, 128].map(n => `floor.level_${n}`);
 export const REQUIRED_ANOMALIES = ['asymmetric_door', 'rearrangement', 'threshold', 'phenomenon_15', 'dead_light', 'looping_hall', 'stairs_nowhere', 'static_tear', 'wrong_clock', 'orb'].map(s => `archive.anomaly.${s}`);
@@ -105,7 +105,7 @@ export function obtainable(pack: ContentPack): Set<string> {
       if (it.cooked) got.add(it.cooked);
       if (it.spoilageRate > 0) got.add('item.food.spoiled_mush');
       if (it.use?.returns) got.add(it.use.returns);
-      for (const s of Object.keys(it.salvage ?? {})) got.add(s);
+      for (const s of Object.keys(parts(it) ?? {})) got.add(s);
     }
     for (const r of pack.recipes) if ((!r.blueprint || got.has(r.blueprint)) && Object.keys(r.inputs).every(i => got.has(i))) got.add(r.output.id);
   }
@@ -184,6 +184,8 @@ export function validate(pack: ContentPack): string[] {
     if (e.speed.hunt < e.speed.patrol || e.hp <= 0) err(`${e.id} has nonsensical stats`);
   }
   for (const f of pack.floors) {
+    for (const j of f.jobs ?? []) { if (!Object.hasOwn(PROPS, j.prop) || (j.prize && !Object.hasOwn(PROPS, j.prize.prop))) err(`${f.id} job ${j.id} uses an unknown prop`); if (j.need) needItem(j.need, `${f.id} job ${j.id}`); for (const e of j.prize?.loot ?? []) needItem(e.id, `${f.id} job ${j.id}`); if (j.count < 1 || j.count > 8) err(`${f.id} job ${j.id} has an odd count`); }
+    for (const h of f.events ?? []) if (h.every[0] < 60 || h.warn.seconds < 4) err(`${f.id} event ${h.id} gives people no chance`);
     const n = f.modules.length;
     if (f.status === 'active') {
       if (n < 10 || n > 20) err(`${f.id} has ${n} modules, needs 10 to 20`);

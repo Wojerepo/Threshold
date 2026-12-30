@@ -1,10 +1,11 @@
 import {
   pushOut, topAt, type Standing,
-  BASE_CAPACITY, MAX_PLAYERS, Rng, SCHEMA_VERSION, SPOIL, WEIGHT_CAP, WEIGHT_COMFORT, canPlace, canStack, clamp, dist, doorPassable, doorPos,
+  BASE_CAPACITY, MAX_PLAYERS, Rng, SCHEMA_VERSION, SPOIL, WEIGHT_CAP, WEIGHT_COMFORT, canPlace, findSpot, canStack, clamp, dist, doorPassable, doorPos,
   forward, hubMid, freshness, insert, loadSave, mergeSpoil, propDef, setSpoilMult, sizeOf, stepMovement, waterDepthAt, weightOf, wrapAngle, yawTo, clearLine, cachedColliders,
   type BaseView, type Command, type Container, type ContainerRef, type DoorInst, type FloorDef, type GameEvent, type InputCmd, type ItemStack, type LootContainerKind, type MoveEnv, type Obb, type PlayerSave,
   type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone, type FrameFault,
 } from '@threshold/shared';
+import { fixtureOf } from '@threshold/shared';
 import { ENTITIES, ARCHIVE, CONTENT_VERSION, FLOORS, ITEMS, itemDef } from '@threshold/content';
 import type { Action, Entity, Ground, LootBox, Player, Run } from './state.ts';
 import { generate, isAsymmetric, reshape, rewire, wayBack, type Rooms } from './worldgen.ts';
@@ -13,6 +14,9 @@ import { damageEntity, hearNoise, spawn, stun, tickEntities } from './ai.ts';
 import * as Hub from './hub.ts';
 import * as Trail from './trail.ts';
 import * as Gear from './gear.ts';
+import type { LootEntry, WeaponDef } from '@threshold/shared';
+import * as Jobs from './jobs.ts';
+import * as Console from './console.ts';
 import * as Route from './route.ts';
 
 const defs = (id: string) => itemDef(id);
@@ -51,6 +55,12 @@ export class World {
   baseRev = 1; dirty = false; selected: string | null = null;
   private slow = 0; hubObbs: Obb[] = []; breachAt = 0;
 
+  /** Host's console: nothing new arrives. */
+  peace = false;
+  /** counts changes of the shop's catalogue, which is only sent when it differs */
+  catRev = 1;
+  /** Which of the base's fixtures are being carried just now. */
+  away = '';
   constructor(save: SaveGame) {
     this.save = save; this.time = save.worldTime; this.rng = new Rng(`${save.seed}:${Math.floor(save.worldTime)}`); this.route = Route.newRoute(() => this.rng.next());
     this.hubGround = (save.base.ground ?? []).map(g => ({ id: `g${g.item.uid}`, room: 'hub', x: g.x, z: g.z, item: structuredClone(g.item) }));
@@ -86,13 +96,13 @@ export class World {
       m: { room: 'hub', x: -0.8 + this.players.size * 0.5, z: hubMid(this.save.base.tier) + 0.6, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, sprinting: false }, ack: 0, queue: [], budget: 0.3,
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, zoom: 1, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
       carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
-      events: [], sent: new Map(), sentInv: -1, sentBase: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
-      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null, bar: [], leaving: 0,
+      events: [], sent: new Map(), sentInv: -1, sentBase: -1, sentCat: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
+      phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null, bar: [], leaving: 0, aim: false, god: false, unseen: false, boost: 1,
     };
     Gear.issue(this, p, !!this.save.players[key]);
     if (g.health <= 0) g.health = 40;
     for (const c of this.packs(p)) for (const it of c.items) setSpoilMult(it, this.carriedRate(), this.time);
-    this.players.set(id, p); this.dirty = true;
+    this.players.set(id, p); this.dirty = true; this.reserve(p);
     this.all({ e: 'toast', text: `${name} is at the base.`, tone: 'info' });
     this.hint(p, 'start', 'The big lever by the sealed door opens it, onto anywhere. Your stash is on the other side of it.');
     return { ok: true };
@@ -147,7 +157,22 @@ export class World {
   }
   remove(c: Container, it: ItemStack) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); }
   consume(c: Container, it: ItemStack, n = 1) { it.count -= n; if (it.count <= 0) this.remove(c, it); }
-  touchInv(p: Player) { p.invRev++; this.dirty = true; this.relink(p); }
+  touchInv(p: Player) { p.invRev++; this.dirty = true; this.reserve(p); this.relink(p); }
+  /** What you hold keeps its squares in your bag, and gets some as soon as there is room. */
+  private reserve(p: Player) {
+    const h = p.g.hands, bags = this.packs(p); let has = false;
+    for (const c of bags) if (c.held) { if (c.held.uid !== h?.uid || has) delete c.held; else has = true; }
+    if (h && !has) for (const c of bags) { const at = findSpot(c, defs, h.itemId); if (at) { c.held = { uid: h.uid, itemId: h.itemId, ...at }; return; } }
+  }
+  /** Put what is held back where it came from, or anywhere it fits. False if there is nowhere, and then it stays in hand. */
+  private putAway(p: Player): boolean {
+    const h = p.g.hands; if (!h) return true; const c = this.packs(p).find(c => c.held?.uid === h.uid), at = c?.held;
+    if (c && at && canPlace(c, defs, h.itemId, at.x, at.y, at.rot, h.uid)) { delete c.held; Object.assign(h, { x: at.x, y: at.y, rot: at.rot }); c.items.push(h); p.g.hands = null; return true; }
+    for (const q of this.packs(p)) if (insert(q, defs, h, this.time, () => this.uid())) { p.g.hands = null; return true; }
+    if (p.m.room === 'hub') { p.g.hands = null; this.give(p, h); return true; }
+    return false;
+  }
+  private noRoom(p: Player) { this.toast(p, `No room to put the ${(defs(p.g.hands?.itemId ?? '')?.name ?? 'thing').toLowerCase()} away. Drop it or make space first.`, 'warn'); this.emit(p, { e: 'sound', key: 'reject' }); this.touchInv(p); }
   /** A hotbar slot follows the kind of thing in it: when its stack is merged into another or used up, it moves on to the next stack of the same. */
   private relink(p: Player) {
     const g = p.g; for (let i = 0; i < g.hotbar.length; i++) {
@@ -190,19 +215,20 @@ export class World {
     return w;
   }
   /** Two people on one load go at the pace of the slower, so neither end is dragged. */
-  speed(p: Player): number { const o = this.players.get(p.helper ?? p.helping ?? ''); return o ? Math.min(this.pace(p), this.pace(o)) * TEAM_HAUL : this.pace(p); }
+  speed(p: Player): number { return this.gait(p) * p.boost; }
+  private gait(p: Player): number { const o = this.players.get(p.helper ?? p.helping ?? ''); return o ? Math.min(this.pace(p), this.pace(o)) * TEAM_HAUL : this.pace(p); }
   private pace(p: Player): number {
     if (p.state !== 'alive') return p.state === 'downed' ? 0.12 : 0;
     if (p.hiding) return 0;
     const w = this.weight(p); let s = w > WEIGHT_CAP ? 0.1 : 1 - 0.4 * Math.pow(clamp((w - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), 1.3);
     if (p.carrying && !p.helper) { const d = defs(p.carrying.itemId); s *= d?.furniture?.twoPlayer ? 0.3 : clamp(1 - (d?.weight ?? 10) / 45, 0.45, 0.9); }
     s *= Gear.stats(p).speed;
-    if (p.camera) s *= 0.5;
+    if (p.camera) s *= 0.5; else if (p.aim) s *= 0.6;
     if (p.g.food < 25) s *= 0.95; if (p.stamina < 8) s *= 0.75;
     if (p.recording) s *= 0.85;
     return s;
   }
-  canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.action?.walk && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
+  canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.aim && !p.action?.walk && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
   canJump(p: Player) { return p.state === 'alive' && p.stamina > 12 && !p.carrying && !p.helping && !p.hiding && !p.action && this.weight(p) <= WEIGHT_CAP; }
   env(p: Player): MoveEnv {
     return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canJump: this.canJump(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []) };
@@ -237,6 +263,7 @@ export class World {
     const alive = p.state === 'alive', inHub = p.m.room === 'hub';
     switch (c.t) {
       case 'input': for (const i of c.i.slice(0, 30)) if (i.seq > p.ack && p.queue.length < 60 && [i.mx, i.mz, i.yaw, i.pitch, i.dt].every(Number.isFinite)) p.queue.push({ ...i, mx: clamp(i.mx, -1, 1), mz: clamp(i.mz, -1, 1), dt: clamp(i.dt, 0, 0.1) }); return;
+      case 'console': Console.run(this, p, c.text); return;
       case 'chat': { const text = String(c.text).slice(0, 240).trim(); if (!text) return; const radio = this.hasRadio(p); for (const q of this.players.values()) { const d = q === p ? 0 : this.gap(p, q); const via = radio && this.hasRadio(q) && this.run?.floor.radio !== 'blocked'; if (d < 26 || via || (!this.run)) this.emit(q, { e: 'chat', from: p.id, name: p.name, text, ...(d >= 26 ? { radio: true } : {}) }); } return; }
       case 'voice': { const q = this.players.get(c.to); if (q) this.emit(q, { e: 'voice', from: p.id, data: c.data }); return; }
       case 'talking': p.talking = clamp(Number(c.level) || 0); return;
@@ -244,6 +271,7 @@ export class World {
       case 'cancel': p.hiding = null; this.endAction(p); p.station = null; this.closeBox(p); return;
       case 'respawn': if (p.state === 'dead' && this.time - p.deadAt > 2) this.respawn(p); return;
       case 'hotbar': if (c.slot >= 0 && c.slot < 6) { p.g.hotbar = p.g.hotbar.map(u => (u === c.uid ? null : u)); p.g.hotbar[c.slot] = c.uid; this.touchInv(p); } return;
+      case 'giveup': if (p.state === 'downed') { p.god = false; this.die(p, 'You let go.'); } return;
       case 'use': if (alive || p.state === 'downed') this.use(p, c.uid); return;
     }
     if (!alive) return;
@@ -259,6 +287,7 @@ export class World {
       case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device || d?.cable || c.hold) this.equip(p, u, c.hold === true); else this.use(p, u); return; }
       case 'attack': this.attack(p); return;
       case 'reload': this.reload(p); return;
+      case 'aim': p.aim = c.on && p.state === 'alive' && defs(p.g.hands?.itemId ?? '')?.weapon?.kind === 'gun'; return;
       case 'light': this.toggleLight(p, c.on); return;
       case 'camera': p.zoom = 1; p.camera = c.raised && !!p.g.hands && ['camera', 'video', 'scanner'].includes(defs(p.g.hands.itemId)?.device?.kind ?? ''); if (!p.camera) this.stopRecording(p); return;
       case 'capture': this.capture(p, c.on); return;
@@ -307,7 +336,7 @@ export class World {
       if (target && target !== it && canStack(target, it, d)) {
         const k = Math.min(n, d!.maxStack - target.count); mergeSpoil(target, it, k, this.time); target.count += k; it.count -= k; if (it.count <= 0) detach(); ok = k > 0;
       } else if (n === it.count) {
-        if (canPlace(to, defs, it.itemId, c.x, c.y, rot, from === to ? it.uid : undefined)) { detach(); it.x = c.x; it.y = c.y; it.rot = rot; to.items.push(it); settle(it); ok = true; }
+        if (canPlace(to, defs, it.itemId, c.x, c.y, rot, from === to || !from ? it.uid : undefined)) { detach(); if (to.held?.uid === it.uid) delete to.held; it.x = c.x; it.y = c.y; it.rot = rot; to.items.push(it); settle(it); ok = true; }
       } else if (canPlace(to, defs, it.itemId, c.x, c.y, rot)) { it.count -= n; const s = { ...structuredClone(it), uid: this.uid(), count: n, x: c.x, y: c.y, rot }; settle(s); to.items.push(s); ok = true; }
     } else {
       const part = n < it.count ? { ...structuredClone(it), uid: this.uid(), count: n } : structuredClone(it);
@@ -327,7 +356,8 @@ export class World {
     const cells = (i: ItemStack) => { const g = defs(i.itemId)?.gridSize; return (g?.w ?? 1) * (g?.h ?? 1); }, cat = (i: ItemStack) => defs(i.itemId)?.category ?? '', long = (i: ItemStack) => { const g = defs(i.itemId)?.gridSize; return Math.max(g?.w ?? 1, g?.h ?? 1); };
     const orders: ((a: ItemStack, b: ItemStack) => number)[] = [(a, b) => cells(b) - cells(a) || cat(a).localeCompare(cat(b)) || a.itemId.localeCompare(b.itemId), (a, b) => long(b) - long(a) || cells(b) - cells(a) || a.itemId.localeCompare(b.itemId)];
     for (const by of orders) {
-      const next: Container = { ...c, items: [] }; if (!structuredClone(c.items).sort(by).every(it => insert(next, defs, it, this.time, () => this.uid()))) continue;
+      const H = c.held, keep = H ? [{ uid: H.uid, itemId: H.itemId, count: 1, x: H.x, y: H.y, rot: H.rot, dur: 0 } as ItemStack] : [], next: Container = { ...c, items: [] }; delete next.held; if (![...structuredClone(c.items), ...keep].sort(by).every(it => insert(next, defs, it, this.time, () => this.uid()))) continue;
+      if (H) { const n = next.items.findIndex(i => i.uid === H.uid), [q] = next.items.splice(n, 1); c.held = { ...H, x: q!.x, y: q!.y, rot: q!.rot }; }
       const was = new Map(c.items.map(i => [i.uid, i])); c.items.splice(0, c.items.length, ...next.items.map(n => { const o = was.get(n.uid); return o ? Object.assign(o, n) : n; })); return true;
     }
     return false;
@@ -362,13 +392,15 @@ export class World {
     if (d?.pack) { if (!this.shoulder(p, f)) return;
     } else if (d?.weapon || d?.device || d?.cable || d?.use?.special === 'repair' || hold) {
       if (p.carrying) { this.toast(p, 'Your hands are full of furniture.', 'warn'); return; }
-      const prev = p.g.hands; this.remove(f.c, f.it); p.g.hands = f.it; p.camera = false; this.stopRecording(p);
-      if (prev) { const at = { x: f.it.x, y: f.it.y }; if (canPlace(f.c, defs, prev.itemId, at.x, at.y, prev.rot)) { Object.assign(prev, at); f.c.items.push(prev); } else this.give(p, prev); }
+      p.camera = false; this.stopRecording(p); this.remove(f.c, f.it); const bag = this.packs(p).includes(f.c);
+      if (!this.putAway(p)) { f.c.items.push(f.it); this.noRoom(p); return; }
+      p.g.hands = f.it; if (bag && canPlace(f.c, defs, f.it.itemId, f.it.x, f.it.y, f.it.rot)) f.c.held = { uid: f.it.uid, itemId: f.it.itemId, x: f.it.x, y: f.it.y, rot: f.it.rot };
       if (!p.g.hotbar.includes(uid)) { const i = p.g.hotbar.indexOf(null); if (i >= 0) p.g.hotbar[i] = uid; }
     } else { this.use(p, uid); return; }
     this.touchInv(p); this.touchBase(); this.emit(p, { e: 'sound', key: 'pickup', vol: 0.6 });
   }
-  unequip(p: Player) { const h = p.g.hands; if (!h) return; p.g.hands = null; p.camera = false; this.stopRecording(p); this.give(p, h); }
+  /** `must`: the hands are needed, so if it will not go in a bag it goes on the floor. */
+  unequip(p: Player, must = false) { const h = p.g.hands; if (!h) return; p.camera = false; this.stopRecording(p); if (this.putAway(p)) this.touchInv(p); else if (must) { p.g.hands = null; this.give(p, h); } else this.noRoom(p); }
   drop(p: Player, uid: string, count?: number) {
     let it: ItemStack | null = null;
     if (p.g.hands?.uid === uid) { it = p.g.hands; p.g.hands = null; p.camera = false; }
@@ -457,6 +489,7 @@ export class World {
         const out = defs(raw.i.itemId)!.cooked!; this.consume(raw.q, raw.i); this.give(p, this.make(out)); this.noise(p, 6); return true;
       }
       case 'relay': return this.relay(p);
+      case 'cutkey': { const got = new Set([...this.players.values()].flatMap(q => this.packs(q)).concat(this.save.stash, ...Object.values(this.save.containers)).flatMap(c => c.items.map(i => i.itemId))), fresh = [...ITEMS.values()].filter(i => i.key && FLOORS.has(i.key.floorId) && !this.save.research.unlocked.includes(i.key.floorId) && !got.has(i.id)); if (!fresh.length) { this.toast(p, 'It warms up, thinks, and stays blank. You have every key there is.', 'info'); return false; } const k = this.rng.pick(fresh); this.give(p, this.make(k.id)); this.toast(p, `Teeth. It is the ${k.name}.`, 'eerie'); return true; }
     }
     return false;
   }
@@ -493,8 +526,8 @@ export class World {
     this.endAction(p); p.cooldown = kind.cooldown; p.swing = this.time;
     const run = this.run;
     if (kind.kind === 'gun') {
-      if ((h!.ammo ?? 0) <= 0) { this.emit(p, { e: 'sound', key: 'dry' }); this.toast(p, 'Empty.', 'warn'); return; }
-      h!.ammo!--; this.sound('gun', p.m.room, p.m.x, p.m.z, 1); this.noise(p, kind.noise);
+      if ((h!.ammo ?? 0) <= 0) { p.cooldown = 0.35; this.emit(p, { e: 'sound', key: 'dry' }); return; } // a click is all it tells you
+      h!.ammo!--; this.sound(w!.pellets ? 'shotgun' : /rifle|carbine/.test(h!.itemId) ? 'rifle' : 'gun', p.m.room, p.m.x, p.m.z, 1); this.noise(p, kind.noise);
     } else {
       if (p.stamina < kind.stamina * 0.5) return;
       p.stamina = Math.max(0, p.stamina - kind.stamina); this.sound('swing', p.m.room, p.m.x, p.m.z, 0.6);
@@ -502,17 +535,27 @@ export class World {
     /** Only a blow that lands wears a weapon out. A gun wears by being fired. */
     const wear = () => { if (h?.dur === undefined || !w || p.g.hands !== h) return; h.dur -= w.unstable ? this.rng.int(1, 4) : 1; if (h.dur <= 0) { p.g.hands = null; this.toast(p, `Your ${defs(h.itemId)?.name.toLowerCase()} breaks.`, 'bad'); this.emit(p, { e: 'sound', key: 'break' }); } this.touchInv(p); };
     if (kind.kind === 'gun') { wear(); this.touchInv(p); }
-    if (!run || p.m.room === 'hub') { if (this.breachHit(p, kind.damage, kind.reach)) { if (kind.kind === 'melee') wear(); } else if (kind.kind === 'melee') this.clank(p, kind.reach); return; }
-    let best: { e: Entity; d: number } | null = null;
+    if (!run || p.m.room === 'hub') { if (this.breachHit(p, kind.damage * (w?.pellets ? w.pellets * 0.6 : 1), kind.reach)) { if (kind.kind === 'melee') wear(); } else if (kind.kind === 'melee') this.clank(p, kind.reach); return; }
+    if (kind.kind === 'gun') { this.fire(run, p, w!); return; }
+    type Mark = { e: Entity; d: number }; let best = null as Mark | null, second = null as Mark | null; const arc = w?.arc ?? 0.75;
     for (const e of run.entities) {
       if (e.state === 'dead') continue;
       const v = sees(run.rooms, p.m.room, p.m.x, p.m.z, e.room, e.x, e.z, 0.9);
-      if (v && v.d - e.def.radius < kind.reach && offAxis(p.m.yaw, p.m.x, p.m.z, v.x, v.z) < (kind.kind === 'gun' ? 0.12 + e.def.radius / Math.max(1, v.d) : 0.75) && (!best || v.d < best.d)) best = { e, d: v.d };
+      if (v && v.d - e.def.radius < kind.reach && offAxis(p.m.yaw, p.m.x, p.m.z, v.x, v.z) < arc + (v.d < 1 ? 0.35 : 0)) { if (!best || v.d < best.d) { second = best; best = { e, d: v.d }; } else if (!second || v.d < second.d) second = { e, d: v.d }; }
     }
     let dmg = kind.damage;
     if (w?.unstable) { const roll = this.rng.next(); if (roll < 0.12) { this.hurt(p, 8, 'your own weapon'); dmg = 0; } else if (roll > 0.8) dmg *= 3; }
-    if (best) { damageEntity(this, run, best.e, dmg * (w?.bonus?.[best.e.def.id] ?? 1), p); if (kind.kind === 'melee') { this.noise(p, kind.noise); wear(); } return; }
-    if (kind.kind === 'melee') { const t = this.doorAhead(p, 1.6); if (t && t.d.kind === 'barricade') { this.noise(p, kind.noise * 1.5); const at = doorPos(t.r, t.d); wear(); this.blow(p, null, 'door', at.x, at.z, 0.6); const k = `${t.r.id}:${t.d.i}`; const hp = (run.shifted.get(k) ?? 100) - (w?.breach ? 40 : 12); run.shifted.set(k, hp); if (hp <= 0) this.openDoor(t.r, t.d); } else this.clank(p, kind.reach); }
+    if (best) { damageEntity(this, run, best.e, dmg * (w?.bonus?.[best.e.def.id] ?? 1), p); if (second && arc >= 0.8) damageEntity(this, run, second.e, dmg * 0.6 * (w?.bonus?.[second.e.def.id] ?? 1), p); this.noise(p, kind.noise); wear(); return; }
+    { const t = this.doorAhead(p, 1.6); if (t && t.d.kind === 'barricade') { this.noise(p, kind.noise * 1.5); const at = doorPos(t.r, t.d); wear(); this.blow(p, null, 'door', at.x, at.z, 0.6); const k = `${t.r.id}:${t.d.i}`; const hp = (run.shifted.get(k) ?? 100) - (w?.breach ? 40 : 12); run.shifted.set(k, hp); if (hp <= 0) this.openDoor(t.r, t.d); } else this.clank(p, kind.reach); }
+  }
+  /** Every shot goes somewhere: pointing, moving and distance all count, and what is nearest along the line takes it. */
+  private fire(run: Run, p: Player, w: WeaponDef) {
+    const shots = w.pellets ?? 1, sway = (p.aim ? 0.35 : 1) * (p.m.crouch ? 0.75 : 1) * (p.moving === 2 ? 2.6 : p.moving ? 1.5 : 1), wide = (w.pellets ? w.spread ?? 0.08 : ((w.spread ?? 0.03) + (p.aim ? 0 : 0.012)) * sway);
+    const marks = run.entities.flatMap(e => { if (e.state === 'dead') return []; const v = sees(run.rooms, p.m.room, p.m.x, p.m.z, e.room, e.x, e.z, 0.9); if (!v || v.d > w.reach + e.def.radius) return []; const at = 1.6 + Math.tan(clamp(p.m.pitch, -1.2, 1.2)) * v.d; if (at < -1 - 0.05 * v.d || at > e.def.height + 1.1 + 0.05 * v.d) return []; return [{ e, d: v.d, a: wrapAngle(Math.atan2(-(v.x - p.m.x), -(v.z - p.m.z)) - p.m.yaw), half: Math.atan2(e.def.radius + 0.12, Math.max(0.5, v.d)) }]; }).sort((a, b) => a.d - b.d);
+    const took = new Map<Entity, number>();
+    for (let i = 0; i < shots; i++) { const off = (this.rng.next() + this.rng.next() - 1) * wide, m = marks.find(m => Math.abs(wrapAngle(m.a - off)) < m.half); if (m) took.set(m.e, (took.get(m.e) ?? 0) + w.damage * (1 - 0.5 * clamp((m.d / w.reach - 0.45) / 0.55)) * (w.bonus?.[m.e.def.id] ?? 1)); }
+    for (const [e, n] of took) damageEntity(this, run, e, n, p); if (took.size) return;
+    const t = this.doorAhead(p, w.pellets ? 4 : 0); if (t && t.d.kind === 'locked') this.openDoor(t.r, t.d); else this.clank(p, Math.min(w.reach, 14));
   }
   private breachHit(p: Player, dmg: number, reach: number): boolean {
     let any = false; for (const e of this.breach) if (dist(e.x, e.z, p.m.x, p.m.z) < reach + 0.6) { any = true; e.hp -= dmg; e.heat = 1; this.sound('hit', 'hub', e.x, e.z); const gone = e.hp <= 0 || e.def.hp > 500; this.blow(p, e, gone ? 'kill' : 'hit', e.x, e.z, clamp(dmg / 40, 0.25, 1)); if (gone) e.ttl = 0.1; } return any;
@@ -538,10 +581,14 @@ export class World {
     if (!h || !w?.ammo || !w.mag || (h.ammo ?? 0) >= w.mag) return;
     const have = () => this.packs(p).flatMap(c => c.items.map(i => ({ c, i }))).find(q => q.i.itemId === w.ammo);
     if (!have()) { this.toast(p, `No ${defs(w.ammo)?.name.toLowerCase() ?? 'ammo'}.`, 'warn'); return; }
-    this.emit(p, { e: 'sound', key: 'reload' });
-    this.act(p, 'Reloading', w.reload ?? 2, () => { let q; while ((h.ammo ?? 0) < w.mag! && (q = have())) { this.consume(q.c, q.i); h.ammo = (h.ammo ?? 0) + 1; } this.touchInv(p); });
+    const step = () => {
+      this.emit(p, { e: 'sound', key: 'reload' }); p.aim = false;
+      this.act(p, 'Reloading', w.reload ?? 2, () => { if (p.g.hands !== h) return; let q, n = w.single ? 1 : w.mag!; while (n-- > 0 && (h.ammo ?? 0) < w.mag! && (q = have())) { this.consume(q.c, q.i); h.ammo = (h.ammo ?? 0) + 1; } this.touchInv(p); if (w.single && h.ammo! < w.mag! && have()) step(); }); // one at a time, and firing stops it
+      if (p.action) p.action.walk = true;
+    }; step();
   }
   hurt(p: Player, amount: number, from?: string, quiet = false) {
+    if (p.god && p.state === 'alive') return;
     if (p.state !== 'alive') { if (p.state === 'downed') p.bleedout -= amount * 0.4; return; }
     if (!quiet) amount *= 1 - Gear.stats(p).armor;
     p.g.health -= amount; p.lastHurt = this.time;
@@ -560,7 +607,7 @@ export class World {
     this.toast(p, `It took your ${defs(f.it.itemId)?.name.toLowerCase()}.`, 'bad');
   }
   die(p: Player, text?: string) {
-    if (p.state === 'dead') return;
+    if (p.state === 'dead' || p.god) return;
     p.state = 'dead'; p.deadAt = this.time; p.light = false; this.save.stats.deaths = (this.save.stats.deaths ?? 0) + 1;
     if (this.run?.rooms.has(p.m.room)) { this.run.lost.add(p.name); this.dropCache(p); }
     p.checkpoint = null; this.emit(p, { e: 'died', text: text ?? `Killed by ${p.downCause}.` }); this.sound('die', p.m.room, p.m.x, p.m.z); this.touchInv(p);
@@ -649,7 +696,8 @@ export class World {
     if (t.kind === 'prop') {
       const pr = room.props.find(o => o.id === t.id);
       if (!pr || dist(p.m.x, p.m.z, pr.x, pr.z) > 2.6 + Math.max(propDef(pr.kind).w, propDef(pr.kind).d) / 2) return;
-      if (room.id === 'hub') { Hub.fixture(this, p, pr.kind); return; }
+      if (pr.job && Jobs.work(this, p, room, pr)) return;
+      if (room.id === 'hub') { Hub.fixture(this, p, pr.kind, alt); return; }
       const D = propDef(pr.kind) as { loot?: string; hide?: boolean };
       if (alt && pr.haul) { this.haul(p, pr.haul, pr.condition ?? 0.6, () => { const i = room.props.indexOf(pr); if (i < 0) return false; room.props.splice(i, 1); room.rev++; return true; }); return; }
       if (pr.loot) {
@@ -673,13 +721,13 @@ export class World {
   haul(p: Player, itemId: string, condition: number, take: () => boolean, extra: Partial<NonNullable<Player['carrying']>> = {}) {
     if (p.carrying || !itemDef(itemId)?.furniture) return;
     if (p.m.room !== 'hub') this.noise(p, 9);
-    this.act(p, 'Lifting', 1.5 + (defs(itemId)?.weight ?? 10) / 25, () => { if (p.g.hands) this.unequip(p); if (!take()) return; p.carrying = { itemId, condition, ...extra }; this.hint(p, 'carry', 'Carry it back through the threshold and set it down in the base.'); if (defs(itemId)?.furniture?.twoPlayer && this.players.size > 1) this.toast(p, 'This is a two-person job. Someone can take the other end.', 'info'); this.touchInv(p); });
+    this.act(p, 'Lifting', 1.5 + (defs(itemId)?.weight ?? 10) / 25, () => { if (p.g.hands) this.unequip(p, true); if (!take()) return; p.carrying = { itemId, condition, ...extra }; this.hint(p, 'carry', 'Carry it back through the threshold and set it down in the base.'); if (defs(itemId)?.furniture?.twoPlayer && this.players.size > 1) this.toast(p, 'This is a two-person job. Someone can take the other end.', 'info'); this.touchInv(p); });
   }
   putdown(p: Player, x?: number, z?: number, rot?: number) {
     const c = p.carrying; if (!c) return;
     this.releaseHelpers(p);
     if (p.m.room === 'hub') { const f = forward(p.m.yaw); if (Hub.install(this, p, x ?? p.m.x + f.x * 1.2, z ?? p.m.z + f.z * 1.2, rot ?? wrapAngle(p.m.yaw + Math.PI))) p.carrying = null; return; }
-    const r = this.roomOf(p.m.room), fd = defs(c.itemId)?.furniture; if (!r || !fd) { p.carrying = null; return; }
+    const r = this.roomOf(p.m.room), fd = defs(c.itemId)?.furniture; if (!r || !fd || fixtureOf(c.itemId)) { p.carrying = null; if (r && fd) this.toast(p, `You let go of the ${fd.effect.toLowerCase()}. It is back at the base, where it was.`, 'eerie'); return; }
     const f = forward(p.m.yaw), o = 0.5 + Math.max(fd.footprint.w, fd.footprint.d) / 2;
     const px = clamp(p.m.x + f.x * o, -r.w / 2 + 0.5, r.w / 2 - 0.5), pz = clamp(p.m.z + f.z * o, -r.d / 2 + 0.5, r.d / 2 - 0.5);
     r.props.push({ id: `${r.id}.d${this.uid()}`, kind: fd.prop, x: px, y: 0, z: pz, rot: p.m.yaw, haul: c.itemId, condition: c.condition }); r.rev++; p.carrying = null; this.sound('drop', r.id, px, pz); this.noise(p, 9);
@@ -691,10 +739,10 @@ export class World {
     const run = this.run, pr = room.props.find(o => o.id === pid); if (!run || !pr) return;
     let box = run.boxes.get(pid);
     if (!box) {
-      const c: Container = { w: 5, h: 4, items: [] };
-      if (!pr.looted) for (const [id, n] of this.rollLoot(run, pr.loot as LootContainerKind, room.depth)) insert(c, defs, this.make(id, n), this.time, () => this.uid());
+      const c: Container = { w: 5, h: pr.loot === 'armory' ? 8 : 4, items: [] };
+      const won = Jobs.prizeOf(run, pid); if (!pr.looted) for (const [id, n] of won ? this.winnings(won) : this.rollLoot(run, pr.loot as LootContainerKind, room.depth)) insert(c, defs, this.make(id, n), this.time, () => this.uid());
       for (const it of c.items) this.wear(it, run);
-      box = { id: pid, room: room.id, x: pr.x, z: pr.z, title: pr.kind.replaceAll('_', ' '), c, user: null, userUntil: 0 }; run.boxes.set(pid, box);
+      box = { id: pid, room: room.id, x: pr.x, z: pr.z, title: Jobs.prizeOf(run, pid)?.name ?? pr.kind.replaceAll('_', ' '), c, user: null, userUntil: 0 }; run.boxes.set(pid, box);
       pr.looted = true; room.rev++; this.save.stats.searched = (this.save.stats.searched ?? 0) + 1;
       if (!c.items.length) this.toast(p, this.rng.pick(['Empty.', 'Nothing. Someone was here first.', 'Dust and a paperclip. You leave the paperclip.']), 'info');
     }
@@ -709,6 +757,7 @@ export class World {
     if (p.open?.startsWith('loot:')) { const b = this.run?.boxes.get(p.open.slice(5)); if (b) { b.user = null; if (b.cacheId) { const c = this.save.caches.find(c => c.id === b.cacheId); if (c) { c.items = b.c.items; if (!c.items.length) { this.save.caches.splice(this.save.caches.indexOf(c), 1); this.run!.boxes.delete(b.id); } } this.touchBase(); } } }
     if (p.open) { p.open = null; p.invRev++; }
   }
+  private winnings(z: { loot: LootEntry[]; rolls: [number, number] }): [string, number][] { const out: [string, number][] = [], pool = z.loot.filter(e => ITEMS.has(e.id)); for (let i = this.rng.int(z.rolls[0], z.rolls[1]); i > 0; i--) { const e = this.rng.weighted(pool, e => e.weight); if (!e) break; out.push([e.id, this.rng.int(e.min ?? 1, e.max ?? 1)]); const a = defs(e.id)?.weapon?.ammo; if (a) out.push([a, Math.max(2, Math.round((defs(e.id)!.weapon!.mag ?? 4) * this.rng.range(0.8, 1.8)))]); } return out; }
   rollLoot(run: Run, kind: LootContainerKind, depth: number): [string, number][] {
     const table = (run.floor.loot[kind] ?? run.floor.loot.floor ?? []).filter(e => depth >= (e.minDepth ?? 0) && ITEMS.has(e.id));
     if (!table.length) return [];
@@ -721,7 +770,7 @@ export class World {
   private wear(it: ItemStack, run: Run) {
     if (it.dur !== undefined) it.dur = Math.max(1, Math.round(it.dur * this.rng.range(0.35, 1)));
     if (it.spoil) { const d = defs(it.itemId)!; it.spoil.used = this.rng.range(0.05, 0.45) / d.spoilageRate; }
-    const w = defs(it.itemId)?.weapon; if (w?.mag) it.ammo = this.rng.int(0, Math.min(3, w.mag));
+    const w = defs(it.itemId)?.weapon; if (w?.mag) it.ammo = this.rng.int(0, w.mag);
     void run;
   }
 
@@ -787,8 +836,9 @@ export class World {
     const near = new Set<string>(); for (const p of this.players.values()) if (p.field) for (const [id, e] of p.field.map) if (e.steps <= (unseen ? 1 : 2)) near.add(id);
     const c = [...run.rooms.values()].filter(r => !near.has(r.id) && r.depth > 1); return c.length ? this.rng.pick(c).id : null;
   }
-  openThreshold(p: Player) {
-    if (this.run) return; const aimed = this.selected ? FLOORS.get(this.selected) : undefined, cost = aimed ? aimed.powerCost : Route.BLIND_COST;
+  /** `to`: the host's console says where, and nobody pays. */
+  openThreshold(p: Player, to?: FloorDef | 'random') {
+    if (this.run) return; const aimed = to ? (to === 'random' ? undefined : to) : this.selected ? FLOORS.get(this.selected) : undefined, cost = to ? 0 : aimed ? aimed.powerCost : Route.BLIND_COST;
     if (this.power.stored < cost) { this.toast(p, `The threshold needs ${cost} units. The bank holds ${Math.floor(this.power.stored)}.`, 'warn'); this.emit(p, { e: 'sound', key: 'reject' }); return; }
     const f = aimed ?? Route.blind(this); this.power.stored -= cost; this.selected = null; this.route = Route.newRoute(() => this.rng.next(), f.id); const seen = (this.save.research.recent ??= []); seen.push(f.id); if (seen.length > 40) seen.shift();
     const mem = (this.save.floors[f.id] ??= { seed: 0, visits: 0 });
@@ -798,9 +848,9 @@ export class World {
     const lv = generate(f, mem.seed, `n${++this.runN}`), at = (d: number) => [...lv.rooms.values()].filter(r => r.depth >= d - 1 && r.id !== lv.start);
     const run: Run = {
       floor: f, seed: mem.seed, rooms: lv.rooms, start: lv.start, phase: 'open', blind: !aimed, t: 0, total: this.save.difficulty.sealTimer > 0 ? Math.round(this.rng.range(HOLDS[0], HOLDS[1]) * this.save.difficulty.sealTimer) : FOREVER, blackoutUntil: 0, nextBlackout: this.rng.range(140, 320), nextSpawn: 70,
-      nextShift: 0, cover: null, visits: mem.visits, sealedFor: 0, entities: [], ground: [], boxes: new Map(), patches: [], lastSeen: new Map(), shifted: new Map(), visited: new Set(), extracted: new Set(), lost: new Set(), docs: 0, anyEntered: false, reopened: false,
+      nextShift: 0, cover: null, visits: mem.visits, sealedFor: 0, entities: [], ground: [], boxes: new Map(), patches: [], lastSeen: new Map(), shifted: new Map(), visited: new Set(), extracted: new Set(), lost: new Set(), jobs: [], hazard: null, hazardAt: [], docs: 0, anyEntered: false, reopened: false,
     };
-    this.run = run;
+    this.run = run; Jobs.setup(this, run);
     for (const c of caches) { const near = at(c.depth).filter(r => r.depth <= c.depth + 1), r = this.rng.pick(near.length ? near : at(1)), q = freeSpot(r, () => this.rng.next()); this.placeCache(run, c.id, c.owner, c.items, r.id, q.x, q.z); }
     for (const r of lv.rooms.values()) if (r.id !== lv.start) for (let i = 0; i < 2; i++) if (this.rng.chance(0.3 * (1.2 - f.scarcity))) for (const [id, n] of this.rollLoot(run, 'floor', r.depth).slice(0, 1)) { const s = freeSpot(r, () => this.rng.next()); this.dropNew(run, id, n, r.id, s.x, s.z); this.wear(run.ground.at(-1)!.item, run); }
     const hd = this.hub.doors[0]!, ld = lv.rooms.get(lv.start)!.doors[0]!;
@@ -872,6 +922,7 @@ export class World {
   tick(dt: number) {
     dt = clamp(dt, 0, 0.25); this.time += dt; this.slow += dt;
     for (const p of this.players.values()) { this.tickPlayer(p, dt); if (p.rope) Trail.payOut(this, p); if (p.cord) Hub.tickCord(this, p); }
+    if (Hub.lifted(this) !== this.away) Hub.refit(this);
     if (this.run) this.tickRun(this.run, dt); Route.tick(this, dt);
     if (this.breach.length) { const ghost = { entities: this.breach } as unknown as Run; const b = [...this.breach]; tickEntities(this, { ...(this.run ?? { rooms: new Map(), patches: [], ground: [] }), ...ghost } as Run, dt); for (const e of b) if ((e.ttl ?? 1) <= 0) this.breach = this.breach.filter(q => q !== e); }
     if (this.slow >= 1) { Hub.tickPower(this, this.slow); this.slow = 0; }
@@ -888,7 +939,7 @@ export class World {
       const res = stepMovement(p.m, i, this.env(p)); moved += res.moved;
       if (res.jumped) p.stamina = Math.max(0, p.stamina - 6);
       if (res.landed > 1.5) this.noise(p, (4 + res.landed) * Gear.stats(p).noise + this.weight(p) * 0.1);
-      if (res.crossed) this.crossed(p, res.crossed.from, res.crossed.to, res.crossed.dyaw, p.queue);
+      if (res.crossed) this.crossed(p, res.crossed.from, res.crossed.to);
     }
     p.moving = moved > dt * 0.25 ? (p.m.sprinting ? 2 : 1) : 0;
     if (helped && this.gap(p, helped) > 4.2) { this.releaseHelpers(p); this.toast(helped, 'You lost the other end.', 'warn'); }
@@ -910,6 +961,7 @@ export class World {
     g.food = Math.max(0, g.food - (100 / (FOOD_MIN * 60)) * dt * home * work * (q.includes('cold') ? 1.5 - 0.5 * wear.cold : 1) * D.drain);
     g.water = Math.max(0, g.water - (100 / (WATER_MIN * 60)) * dt * home * (p.moving === 2 ? 1.6 : 1 + load * 0.3) * (q.includes('heat') ? 1.35 : 1) * (run ? wear.thirst : 1) * (g.sick > 0 ? 1.7 : 1) * D.drain);
     if (g.sick > 0) { g.sick -= dt; if (this.rng.chance(dt / 40)) { g.food = Math.max(0, g.food - 6); p.stamina *= 0.5; this.emit(p, { e: 'caption', text: '[you retch]' }); } }
+    if (p.god) { Object.assign(g, { food: 100, water: 100, sanity: 100, health: 100, sick: 0 }); p.stamina = 100; p.breath = 1; }
     if (g.food <= 0) this.hurt(p, 0.55 * dt, 'starvation', true);
     if (g.water <= 0) this.hurt(p, 1.1 * dt, 'dehydration', true);
     if (p.state !== 'alive') return;
@@ -970,8 +1022,7 @@ export class World {
   }
   /** Phenomenon 15: past the first room of Level 0, nobody can find anybody. */
   isolated(p: Player) { return !!this.run?.floor.quirks.includes('isolation') && this.run.rooms.has(p.m.room) && p.m.room !== this.run.start; }
-  private crossed(p: Player, from: string, to: string, dyaw: number, rest: InputCmd[]) {
-    void dyaw; void rest;
+  crossed(p: Player, from: string, to: string) {
     this.emit(p, { e: 'transit' }); const run = this.run; if (!run) return;
     this.closeBox(p); p.station = null; run.visited.add(`${p.id}:${to}`); Trail.throughDoor(this, p, from, to);
     if (from === 'hub') { p.inRun = true; if (p.enteredAt < 0) p.enteredAt = run.t; run.anyEntered = true; run.lost.delete(p.name); p.checkpoint = structuredClone(p.g); this.touchInv(p); this.hint(p, 'inside', 'You leave by this same door, and only this one. The compass points back to it. It stays open until you close it at the console at home, or until its light starts to race and it fails by itself.'); }
@@ -997,9 +1048,9 @@ export class World {
     if (run.floor.quirks.includes('blackouts') && run.t > run.nextBlackout) { run.blackoutUntil = run.t + this.rng.range(35, 80); run.nextBlackout = run.blackoutUntil + this.rng.range(150, 330); for (const p of this.players.values()) if (p.inRun) { this.emit(p, { e: 'sound', key: 'blackout' }); this.toast(p, 'The lights go, all at once, all the way down.', 'eerie'); } }
     run.patches = run.patches.filter(p => p.until > this.time);
     for (const p of run.patches) if (p.kind === 'noise' && this.rng.chance(dt * 2)) hearNoise(this, p.room, p.x, p.z, 26, null);
-    if (run.t > run.nextSpawn && this.save.difficulty.aggression > 0) { run.nextSpawn = run.t + this.rng.range(38, 75) / (0.6 + this.save.difficulty.aggression * 0.4); if (run.entities.length < 9) this.director(run); }
+    if (run.t > run.nextSpawn && !this.peace && this.save.difficulty.aggression > 0) { run.nextSpawn = run.t + this.rng.range(38, 75) / (0.6 + this.save.difficulty.aggression * 0.4); if (run.entities.length < 9) this.director(run); }
     if (run.phase === 'sealed' && run.t > run.nextShift) { run.nextShift = run.t + this.rng.range(3, 6); this.shift(run); run.cover = null; } // rooms hold still while the door is open; once it is gone, nothing holds them
-    tickEntities(this, run, dt);
+    Jobs.tick(this, run, dt); tickEntities(this, run, dt);
     const inside = this.anyInside();
     if (!inside && run.anyEntered) {
       if (run.phase === 'sealed') { this.endRun('The threshold sealed.'); return; }
@@ -1040,7 +1091,7 @@ export class World {
         ...[...this.hubGround, ...(run?.ground ?? [])].filter(o => vis.has(o.room)).map(o => ({ id: o.id, room: o.room, x: o.x, z: o.z, itemId: o.item.itemId, count: o.item.count, ...(o.held && (o.heldUntil ?? 0) > this.time ? { held: o.held } : {}) })),
         ...[...(run?.boxes.values() ?? [])].filter(b => b.cache && vis.has(b.room)).map(b => ({ id: b.id, room: b.room, x: b.x, z: b.z, itemId: 'item.pack.backpack_school', count: 1, cache: b.cache! })), ...p.phantoms.ground],
       patches: (run?.patches ?? []).filter(q => vis.has(q.room)).map(({ owner: _o, ...q }) => ({ ...q, until: Number.isFinite(q.until) ? q.until : 1e12 })),
-      run: run ? { floorId: run.floor.id, blind: run.blind && !run.anyEntered, phase: run.phase, t: run.t, total: run.total, blackout: run.blackoutUntil > run.t, inside: [...this.players.values()].filter(o => run.rooms.has(o.m.room) && o.state !== 'dead').map(o => o.id) } : null,
+      run: run ? { floorId: run.floor.id, blind: run.blind && !run.anyEntered, phase: run.phase, t: run.t, total: run.total, blackout: run.blackoutUntil > run.t || (!!run.hazard?.on && run.hazard.def.look === 'dark'), jobs: run.jobs.filter(j => j.known && !j.done).map(j => ({ id: j.def.id, title: j.def.title, done: j.total - j.left.length, total: j.total })), hazard: run.hazard ? { id: run.hazard.def.id, on: run.hazard.on, look: run.hazard.def.look ?? null } : null, inside: [...this.players.values()].filter(o => run.rooms.has(o.m.room) && o.state !== 'dead').map(o => o.id) } : null,
       events: p.events,
     };
     p.events = [];
@@ -1050,7 +1101,7 @@ export class World {
       p.sentInv = p.invRev * 1e6 + openRev; const oc = p.open ? this.container(p, p.open) : null;
       snap.inv = structuredClone({ rev: p.sentInv, pockets: g.pockets, rig: g.rig, backpack: g.backpack, secure: g.secure, rigItem: g.rigItem, packItem: g.packItem, hotbar: g.hotbar, wear: g.wear, openContainer: oc ? { ref: p.open!, title: p.open!.startsWith('loot:') ? this.run?.boxes.get(p.open!.slice(5))?.title ?? '' : Hub.containerTitle(this, p.open!.slice(2)), c: oc } : null });
     }
-    if (p.sentBase !== this.baseRev && (hubSide || p.sentBase < 0 || this.time % 5 < 0.1)) { p.sentBase = this.baseRev; snap.base = Hub.view(this); }
+    if (p.sentBase !== this.baseRev && (hubSide || p.sentBase < 0 || this.time % 5 < 0.1)) { const first = p.sentBase < 0; p.sentBase = this.baseRev; const b = snap.base = Hub.view(this); if (!first && p.sentCat === this.catRev) delete (b as Partial<typeof b>).catalog; p.sentCat = this.catRev; }
     return snap;
   }
 }

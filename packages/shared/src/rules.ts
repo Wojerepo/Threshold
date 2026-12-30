@@ -44,6 +44,11 @@ export function furnitureObbs(f: Pick<FurnitureSave, 'x' | 'z' | 'rot'>, def: Fu
 }
 export const BUILD_GRID = 0.5;
 /** Structure snaps to a half-metre grid and quarter turns; everything else to 5 cm and 15 degrees. */
+/** The parts of the base that came with it but can be carried somewhere else, and what they are while carried. */
+export const FIXTURES = { fix_stash: 'furniture.fixture.stash', fix_terminal: 'furniture.fixture.terminal', fix_archive: 'furniture.fixture.archive' } as const;
+export type Fixture = keyof typeof FIXTURES;
+export const isFixture = (k: string): k is Fixture => Object.hasOwn(FIXTURES, k);
+export const fixtureOf = (itemId: string | undefined): Fixture | undefined => (Object.keys(FIXTURES) as Fixture[]).find(k => FIXTURES[k] === itemId);
 export function snapPlacement(def: FurnitureDef, x: number, z: number, rot: number) {
   if (!def.structure) return { x: Math.round(x * 20) / 20, z: Math.round(z * 20) / 20, rot: Math.round(rot / (Math.PI / 12)) * (Math.PI / 12) };
   const r = Math.round(rot / (Math.PI / 2)) * (Math.PI / 2);

@@ -8,9 +8,13 @@ import { PROPS_D } from './props_d.ts';
 import { PROPS_E } from './props_e.ts';
 import { PROPS_F } from './props_f.ts';
 import { PROPS_G } from './props_g.ts';
+import { PROPS_H } from './props_h.ts';
+import { PROPS_I } from './props_i.ts';
+import { PROPS_J } from './props_j.ts';
+import { PROPS_K } from './props_k.ts';
 /** Prop catalogue: footprint (metres), collision, default loot container and default haulable item. Front faces +Z at rot 0. */
 export const PROPS = {
-  ...PROPS_A, ...PROPS_B, ...PROPS_C, ...PROPS_D, ...PROPS_E, ...PROPS_F, ...PROPS_G,
+  ...PROPS_A, ...PROPS_B, ...PROPS_C, ...PROPS_D, ...PROPS_E, ...PROPS_F, ...PROPS_G, ...PROPS_H, ...PROPS_I, ...PROPS_J, ...PROPS_K,
   // office
   desk: p(1.5, 0.75, 0.75, true, { loot: 'desk', haul: 'furniture.desk.office' }),
   office_chair: p(0.6, 0.6, 1.0, false, { haul: 'furniture.chair.office' }),
@@ -132,6 +136,8 @@ export const PROPS = {
   anomaly_clock: p(0.6, 0.12, 0.6, false),
   // hub fixtures
   fix_selector: p(1.4, 0.7, 1.4),
+  // things to work and things to win
+  gun_safe: p(0.9, 0.6, 1.6, true, { loot: 'armory' }), weapon_rack: p(1.5, 0.45, 1.5, true, { loot: 'armory' }), breaker_panel: p(0.7, 0.25, 1.7), valve_wheel: p(0.8, 0.5, 1.2), field_radio: p(0.8, 0.6, 1.1), signal_lever: p(0.5, 0.5, 1.2),
   fix_terminal: p(1.1, 0.75, 1.6),
   fix_stash: p(1.6, 0.7, 1.1),
   fix_archive: p(1.3, 0.6, 1.1),

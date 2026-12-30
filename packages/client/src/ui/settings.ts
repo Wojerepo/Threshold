@@ -8,7 +8,7 @@ import { inHub, keyLabel, type Ctx } from './lib.ts';
 const KEY_LABELS: [string, [string, string][]][] = [
   ['Movement', [['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'], ['sprint', 'Sprint'], ['crouch', 'Crouch'], ['jump', 'Jump']]],
   ['Hands', [['interact', 'Interact'], ['alt', 'Haul or pick up'], ['drop', 'Drop or put down'], ['reload', 'Reload'], ['rotate', 'Rotate item or furniture'], ['light', 'Flashlight'], ['camera', 'Raise camera'], ['slot1', 'Hotbar 1 (or scroll)'], ['slot2', 'Hotbar 2'], ['slot3', 'Hotbar 3'], ['slot4', 'Hotbar 4'], ['slot5', 'Hotbar 5'], ['slot6', 'Hotbar 6']]],
-  ['Team and screens', [['inventory', 'Inventory'], ['archive', 'Archive'], ['build', 'Build menu'], ['cord', 'Plug in or unplug a cord'], ['chat', 'Chat'], ['talk', 'Push to talk'], ['ping', 'Ping'], ['showId', 'Show ID']]],
+  ['Team and screens', [['inventory', 'Inventory'], ['archive', 'Archive'], ['build', 'Build menu'], ['cord', 'Plug in or unplug a cord'], ['chat', 'Chat'], ['talk', 'Push to talk'], ['ping', 'Ping'], ['showId', 'Show ID'], ['console', 'Host console']]],
 ];
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
@@ -41,14 +41,14 @@ export class SettingsPanel {
     clear(this.body, this[({ Accessibility: 'access', Controls: 'controls', Audio: 'audio', Video: 'video', Difficulty: 'difficulty' } as const)[this.group]]()); this.body.scrollTop = 0;
   }
   private n(k: NumKey, label: string, min: number, max: number, step: number, fmt = pct, note?: string, live = true) { return slider(label, this.ctx.settings[k], min, max, step, fmt, v => this.ctx.save({ [k]: v }), note, live); }
-  private b(k: BoolKey, label: string, note?: string) { return toggle(label, this.ctx.settings[k], v => this.ctx.save({ [k]: v }), note); }
+  private b(k: BoolKey, label: string, note?: string) { return toggle(label, this.ctx.settings[k], v => this.ctx.save({ [k]: v, ...(k === 'subtitles' ? { captionsAsked: true } : {}) }), note); }
   private access() {
     const s = this.ctx.settings;
     return [h('h3', null, 'Flashing and motion'),
       this.n('glitch', 'Glitch intensity', 0, 1, 0.05, pct, 'Scales every distortion in the picture and the interface'), this.b('flicker', 'Flicker', 'Flashing lights, stuttering digits and strobing'), this.b('warp', 'Warping'), this.b('aberration', 'Colour fringing'), this.b('scanlines', 'Scanlines'), this.b('grain', 'Film grain'),
       this.b('headBob', 'Head bob'), this.b('maskFrame', 'Mask edges in view'), this.n('cameraSway', 'Camera sway', 0, 1, 0.05), this.n('fov', 'Field of view', 60, 110, 1, v => `${v}\u00b0`),
       h('h3', null, 'Reading and hearing'),
-      this.b('subtitles', 'Subtitles', 'Speech and important sounds, with an arrow toward the source'), choice('Subtitle size', s.subtitleSize, [[1, 'Small'], [2, 'Medium'], [3, 'Large']], v => this.ctx.save({ subtitleSize: v })),
+      this.b('subtitles', 'Subtitles', 'Written sounds at the bottom of the screen, with an arrow toward the source. Off unless you turn it on'), choice('Subtitle size', s.subtitleSize, [[1, 'Small'], [2, 'Medium'], [3, 'Large']], v => this.ctx.save({ subtitleSize: v })),
       choice('Colours', s.colorMode, [['default', 'Default'], ['deuteranopia', 'Deuteranopia'], ['protanopia', 'Protanopia'], ['tritanopia', 'Tritanopia'], ['highContrast', 'High contrast']], v => this.ctx.save({ colorMode: v }), 'Status always has an icon or a label as well'),
       this.n('uiScale', 'Interface scale', 0.8, 1.4, 0.05, pct, undefined, false), this.n('brightness', 'Brightness', 0.6, 1.8, 0.05)];
   }

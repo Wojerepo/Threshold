@@ -89,7 +89,7 @@ export function damageEntity(w: World, run: Run, e: Entity, dmg: number, by: Pla
 
 interface Seen { p: Player; d: number; path: number; vis: { x: number; z: number; d: number } | null; looking: boolean }
 export function tickEntities(w: World, run: Run, dt: number) {
-  const alive = [...w.players.values()].filter(p => p.state === 'alive' && p.online && run.rooms.has(p.m.room));
+  const alive = [...w.players.values()].filter(p => p.state === 'alive' && p.online && !p.unseen && run.rooms.has(p.m.room));
   for (const e of [...run.entities]) {
     e.age += dt; e.cd -= dt; e.timer -= dt;
     if (e.ttl !== undefined && (e.ttl -= dt) <= 0) { run.entities.splice(run.entities.indexOf(e), 1); continue; }
@@ -310,7 +310,7 @@ const MIMIC = ['hey. over here', 'I found the way back', 'wait up', 'is that you
 
 /** Something got into the base while the lights were out. */
 function tickBreach(w: World, e: Entity, dt: number) {
-  const ps = [...w.players.values()].filter(p => p.state === 'alive' && p.m.room === 'hub').sort((a, b) => dist(a.m.x, a.m.z, e.x, e.z) - dist(b.m.x, b.m.z, e.x, e.z));
+  const ps = [...w.players.values()].filter(p => p.state === 'alive' && !p.unseen && p.m.room === 'hub').sort((a, b) => dist(a.m.x, a.m.z, e.x, e.z) - dist(b.m.x, b.m.z, e.x, e.z));
   const p = ps[0], rooms = new Map([['hub', w.hub]]);
   if (w.power.state !== 'blackout') e.ttl = Math.min(e.ttl ?? 9, 3);
   if (!p) return;
