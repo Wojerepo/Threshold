@@ -39,14 +39,14 @@ const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; retur
 export type Motion =
   | { how: 'spin'; axis: 'x' | 'y' | 'z'; rate: number }
   /** clock hands: turns a minute; `beat` jumps once a second and quivers */ | { how: 'hand'; rate: number; at: number; beat?: boolean }
-  /** hangs and swings: length in metres sets how slowly, `amp` keeps it going by itself, `near` is how close something must pass to set it off */ | { how: 'hang'; length: number; amp?: number; near?: number; /** only about x, like a flap or a pendulum seen from the front (z) */ only?: 'x' | 'z'; /** the lamp it carries, by place in the list */ light?: number }
+  /** hangs and swings: length in metres sets how slowly, `amp` keeps it going by itself, `near` is how close something must pass to set it off */ | { how: 'hang'; length: number; amp?: number; near?: number; /** how hard a passer-by pushes it */ gain?: number; /** only about x, like a flap or a pendulum seen from the front (z) */ only?: 'x' | 'z'; /** the lamp it carries, by place in the list */ light?: number }
   /** tilts to and fro about the floor when brushed */ | { how: 'rock'; near: number }
   | { how: 'bob'; amp: number } | { how: 'hum'; amp: number }
-  /** runs along z and comes round again every `pitch` metres */ | { how: 'belt'; pitch: number; speed: number }
-  /** a lid, a leaf or a drawer. Drawn shut. */ | { how: 'open'; ry?: number; rx?: number; dz?: number; heavy?: number; /** opened and shut again by name; otherwise it opens once and stays */ id?: string; /** when it began to open, by the room's clock; undefined = long ago */ slam?: boolean }
+  /** runs along z and comes round again every `pitch` metres */ | { how: 'belt'; pitch: number; speed: number; /** 0..1 of the way along */ phase?: number }
+  /** a lid, a leaf or a drawer. Drawn shut. */ | { how: 'open'; ry?: number; rx?: number; dz?: number; heavy?: number; /** opened and shut again by name; otherwise it opens once and stays */ id?: string; /** a loose lid, shoved aside */ slam?: boolean; /** it was already open */ was?: boolean }
   /** boards off a door */ | { how: 'fall'; seed: number }
   /** shakes when someone works at it */ | { how: 'rattle'; id: string };
-export interface Part { m: Motion; at: THREE.Matrix4; geo?: Geo; /** a ready-made model instead */ own?: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; em: number }; key?: string }
+export interface Part { m: Motion; at: THREE.Matrix4; geo?: Geo; /** a ready-made model instead */ own?: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; em: number; /** from the model's own axes to the pivot's */ pre: THREE.Matrix4 }; key?: string }
 export class Geo {
   /** Set by the room builder: pieces that move are kept apart instead of being drawn into the room. Null draws everything where it stands. */
   parts: Part[] | null = null;

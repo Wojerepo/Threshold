@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { topAt,
   DOOR_H, DOOR_W, Rng, doorPos, propDef, clamp, coreRect, DIG, nearestWall, hubOpen, cellRect, zoneOfFinish, type FinishDef, type Rect, type Shape, type Surface, type Zone, doorPassable, hashString, lerp, propObb, rotY, type BaseView, type DoorInst, type FloorDef, type FloorPalette, type ItemDef, type Obb, type RoomInst, type Wall, furnitureTop } from '@threshold/shared';
 import * as Content from '@threshold/content';
-import { Geo } from './geo.ts';
+import { Geo, type Motion } from './geo.ts';
+import { Parts } from './movers.ts';
+import { halves } from './split.ts';
 import { POOL_SURFACE, basin, poolDrop, surfaceY } from './pool.ts';
 import { D, S, T, TILE } from './textures.ts';
 import type { Materials } from './materials.ts';
@@ -71,8 +73,14 @@ export interface RoomBuild {
   thresholds: { i: number; x: number; z: number; yaw: number; live: boolean }[];
   sparks: { x: number; y: number; z: number }[]; fires: { x: number; y: number; z: number }[];
   marks: { name: string; m: THREE.Matrix4[] }[]; used: number; wear: THREE.Vector4; vol: THREE.Data3DTexture[] | null; volN: [number, number, number]; bakeId: number; surfaces: number[]; kinds: Set<string>; insts: THREE.InstancedMesh[]; panels: { x: number; z: number; turn: boolean }[]; dead?: boolean;
+  parts: Parts; /** what was already open and which doors were shut when this was built */ was: Was;
 }
 
+export interface Was { looted: Set<string>; /** opened in front of us */ fresh: Set<string>; shut: Map<number, string>; /** doors forced from the far side: their leaves hang in this room */ swung: Set<number>; /** and from this side: their boards lie here */ boards: Set<number> }
+/** Things that move as a whole. */
+const WHOLE: Record<string, Motion> = { float_ring: { how: 'bob', amp: 0.018 }, buoy: { how: 'bob', amp: 0.05 }, rocking_horse: { how: 'rock', near: 0.8 }, home_rocker: { how: 'rock', near: 0.75 }, balloons: { how: 'hang', length: 9, amp: 0.012, near: 0.7, gain: 0.5 } };
+/** Machines you can feel through the floor while they run. */
+const HUMS = /^(generator|generator_large|air_scrubber|purifier_unit|water_tank|machine_block)$/;
 /** Furniture installed in the base, normalised for drawing. */
 export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; level?: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean; id: string; y: number; /** metres from the socket to the edge of the table it lies on */ edge: number } | null; seed: number; /** height of whatever it stands on */ up: number }
 export function hubItems(base: BaseView | null): HubItem[] {
@@ -99,14 +107,18 @@ const noise3 = (x: number, y: number, z: number, s: number) => {
   return lerp(l(0), l(1), w);
 };
 
-export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null, sig: string, old?: RoomBuild): RoomBuild {
+export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null, sig: string, old?: RoomBuild, /** a door here was just forced from this side */ forced = false): RoomBuild {
   const inst3 = new Map<string, { glb: Glb; m: THREE.Matrix4[]; em: number[] }>(), kinds = new Set<string>();
   /** Draw with a real model when one has been made and has arrived; otherwise the stand-in is built into the room mesh. */
-  const prop = (kind: string, c: PropCtx, seed: number, lit: boolean) => { kinds.add(kind); const files = manifests.props?.[kind]; if (files?.length) { const f = `props/${files[seed % files.length]!}`, q = glb(f, 2); if (q) { const e = inst3.get(f) ?? { glb: q, m: [], em: [] }; inst3.set(f, e); e.m.push(g.matrix()); e.em.push(lit ? 1 : 0); return; } } buildProp(g, kind, c); };
+  const prop = (kind: string, c: PropCtx, seed: number, lit: boolean) => { kinds.add(kind); const files = manifests.props?.[kind]; if (files?.length) { const f = `props/${files[seed % files.length]!}`, q = glb(f, 2); if (q) { const at = g.matrix(), move = (ps: Glb['parts'], m: Motion, o: readonly [number, number, number], key: string) => ps.forEach((p, i) => g.parts!.push({ m, at: at.clone().multiply(new THREE.Matrix4().makeTranslation(...o)), own: { geo: p.geo, mat: p.mat, em: lit ? 1 : 0, pre: new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]).multiply(p.matrix) }, key: `${key}|${i}|${lit}` })), w = whole(kind, c.powered); if (w) { move(q.parts, w, [0, 0, 0], f); return; }
+    const h = c.looted || g.live ? halves(f, q) : null; if (h) move(h.lid, { how: 'open', ...h.open, ...(g.live ? { id: g.live } : g.fresh ? {} : { was: true }) }, h.at, `${f}|lid${g.live ?? ''}`); const u = h ? `${f}|rest` : f, e = inst3.get(u) ?? { glb: h?.rest ?? q, m: [], em: [] }; inst3.set(u, e); e.m.push(g.matrix()); e.em.push(lit ? 1 : 0); return; } } const w = whole(kind, c.powered); if (w) g.part(w, () => buildProp(g, kind, c)); else buildProp(g, kind, c); };
+  const whole = (kind: string, on?: boolean): Motion | undefined => WHOLE[kind] ?? (on && HUMS.test(kind) ? { how: 'hum', amp: /generator/.test(kind) ? 0.0016 : 0.0005 } : undefined);
   const hub = inst.floorId === 'hub', f = inst.features, outdoor = !!f.outdoor, shape: Shape = { tier: base?.tier ?? 0, dug: base?.dug ?? [] }, core = coreRect(shape.tier), fin = (z: Zone, s: Surface) => (hub ? zoneOfFinish(base?.finish, z, s) : undefined);
   let pal = outdoor || hub ? paletteOf(inst.floorId) : indoors(paletteOf(inst.floorId));
   if (hub) { const t = (d: FinishDef | undefined, v: number) => (d ? (d.tint === 0xffffff ? parseInt((manifests.materials?.[d.mat] as { avg?: string } | undefined)?.avg?.slice(1) ?? 'b0a890', 16) : d.tint) : v); pal = { ...pal, wall: t(fin('core', 'wall'), pal.wall), floor: t(fin('core', 'floor'), pal.floor), ceiling: t(fin('core', 'ceiling'), pal.ceiling) }; } // light bounces off what is really there
-  const rng = new Rng((inst.seed ?? 0) ^ hashString(inst.id)), g = new Geo(), W = inst.w, Dp = inst.d;
+  const rng = new Rng((inst.seed ?? 0) ^ hashString(inst.id)), g = new Geo(), W = inst.w, Dp = inst.d; g.parts = [];
+  const o0 = old && old.inst.id === inst.id && old.inst.seed === inst.seed ? old.was : undefined, was: Was = { looted: new Set(inst.props.filter(p => p.looted).map(p => p.id)), fresh: new Set(o0?.fresh), shut: new Map(inst.doors.filter(d => d.kind === 'locked' || d.kind === 'barricade').map(d => [d.i, d.kind])), swung: new Set(o0?.swung), boards: new Set(o0?.boards) };
+  if (o0) { for (const id of was.looted) if (!o0.looted.has(id)) was.fresh.add(id); for (const [i, k] of o0.shut) if (!was.shut.has(i)) { if (!forced) was.swung.add(i); else if (k === 'barricade') was.boards.add(i); } }
   /** Fields have no walls to look at: only doors standing in the crop. */
   const open = outdoor && pal.wallTex === 'field';
   const rocky = pal.wallTex === 'rock', h = outdoor ? (rocky ? clamp(inst.h, 3, 5.5) : pal.wallTex === 'void' || open ? 6 : clamp(inst.h, 2.7, 3.2)) : Math.max(inst.h, 2.35);
@@ -152,7 +164,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
       if (!hub && !open) for (const [a, b] of spans) trim(g, pal, a, b, h, outdoor, hub, rng);
       if (!hub && !open && !pal.pristine) wallDecor(g, pal, spans, h, outdoor, rng);
     }
-    for (const { d, X } of ds) { g.push(X, 0, 0); doorFrame(g, inst, d, pal, wl, wallPaint, hub, outdoor, rng); g.pop(); if (d.kind === 'threshold') { const p = rotY(X, 0, wallYaw[w]), o = wpos(inst, w); thresholds.push({ i: d.i, x: o[0] + p.x, z: o[2] + p.z, yaw: wallYaw[w], live: !!d.to }); } }
+    for (const { d, X } of ds) { g.push(X, 0, 0); doorFrame(g, inst, d, pal, wl, wallPaint, hub, outdoor, rng, was); g.pop(); if (d.kind === 'threshold') { const p = rotY(X, 0, wallYaw[w]), o = wpos(inst, w); thresholds.push({ i: d.i, x: o[0] + p.x, z: o[2] + p.z, yaw: wallYaw[w], live: !!d.to }); } }
     g.pop();
   }
   // ---- partitions
@@ -184,10 +196,11 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     if (kind === 'panel') panels.push({ x: l.x, z: l.z, turn });
     const y = kind === 'pool' && pool && poolDrop(inst, l.x, l.z, true) > 0 ? -Math.min(0.55, pool.depth * 0.5) : clamp(l.y ?? DY, 0.15, outdoor ? 9 : h - 0.05), lv = addLight({ x: l.x, z: l.z, y: kind === 'panel' ? y - 0.12 : y, color: col, intensity: DI * (l.intensity ?? 1) * clamp((Math.max(y, 0.1) / 2.7) ** 1.2, 1, 2.2), range: Math.max(l.range ?? DR, 3) * 1.15, flicker: l.flicker ?? 0, broken: dead, ex: kind === 'panel' ? (turn ? 0.57 : 0.27) : kind === 'sodium' ? 0.12 : kind === 'chandelier' ? 0.4 : 0.05, ez: kind === 'panel' ? (turn ? 0.27 : 0.57) : 0, kind: kind === 'panel' ? 0 : 1, halo: { panel: 0, bulb: 0.9, sodium: 1.2, chandelier: 1.1, street: 2.6, pool: 0.8, glow: 1.3 }[kind] });
     g.bone = 0; const on = (em = 1, c = col) => { g.paint(T.flat, dead ? 0x77756a : c, { em: dead ? 0 : em, grime: 0, gloss: 0.4 }); g.bone = dead ? 0 : lv; };
+    const swung = (draw: () => void) => { if (outdoor || h - y < 0.2) draw(); else g.push(0, h, 0).part({ how: 'hang', length: Math.max(0.25, h - y), near: 0.9, gain: kind === 'chandelier' ? 0.05 : 0.16, light: lights.length - 1 }, () => { g.push(0, -h, 0); draw(); g.pop(); }).pop(); };
     g.push(l.x, 0, l.z);
     if (kind === 'panel') { g.push(0, h, 0, turn ? 0 : Math.PI / 2); g.paint(T.paintmetal, 0xd8d6c8, { gloss: 0.4 }).box(0, -0.035, 0.29, 1.2, 0.04, 0.035).box(0, -0.035, -0.29, 1.2, 0.04, 0.035).box(0.585, -0.035, 0, 0.035, 0.04, 0.56).box(-0.585, -0.035, 0, 0.035, 0.04, 0.56); on(0.95); g.box(0, -0.018, 0, 1.14, 0.02, 0.55, 0); g.bone = 0; g.paint(T.paintmetal, 0xc8c6b8).box(0, -0.028, 0, 1.14, 0.012, 0.015, 0); if (l.broken) { g.push(0.2, -0.02, 0, 0, 0, -0.5); g.paint(T.flat, 0xb8b6a8, { gloss: 0.7 }).cyl(0, -0.5, 0.12, 0.016, 0.016, 0.5, 6).pop(); } g.pop(); }
-    else if (kind === 'bulb' || kind === 'sodium') { if (!outdoor || kind === 'bulb') g.paint(T.flat, 0x1c1a18, { gloss: 0.2 }).tube([[0, Math.max(y + 0.12, h), 0], [0, y + 0.1, 0]], 0.008, 4); if (kind === 'sodium') { g.paint(T.paintmetal, 0x55584f, { gloss: 0.5 }).lathe(0, y - 0.05, 0, [[0.24, 0], [0.2, 0.1], [0.07, 0.2], [0.05, 0.26], [0, 0.26]], 16); on(1); g.ball(0, y, 0, 0.09, 0.07, 0.09, 10, 6); } else { g.paint(T.flat, 0x2a2622).cyl(0, y + 0.05, 0, 0.022, 0.02, 0.07, 8); on(1); g.ball(0, y, 0, 0.045, 0.06, 0.045, 10, 7); } }
-    else if (kind === 'chandelier') { g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).cyl(0, y, 0, 0.012, 0.012, Math.max(0.1, h - y), 6).lathe(0, y - 0.12, 0, [[0, 0], [0.05, 0.03], [0.09, 0.1], [0.04, 0.2], [0.02, 0.3], [0, 0.3]], 12); for (let i = 0; i < 8; i++) { const a = i * 0.785, c = Math.cos(a), s = Math.sin(a); g.bone = 0; g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).tube([[c * 0.05, y, s * 0.05], [c * 0.28, y - 0.1, s * 0.28], [c * 0.46, y + 0.03, s * 0.46]], 0.011, 5); g.paint(T.flat, 0xe8e0c8).cyl(c * 0.46, y + 0.03, s * 0.46, 0.014, 0.014, 0.08, 6); on(1); g.ball(c * 0.46, y + 0.14, s * 0.46, 0.02, 0.035, 0.02, 7, 5); g.bone = 0; g.paint(T.flat, 0xdfe6e8, { gloss: 1 }).ball(c * 0.3, y - 0.17, s * 0.3, 0.018, 0.035, 0.018, 5, 4); } }
+    else if (kind === 'bulb' || kind === 'sodium' || kind === 'chandelier') swung(() => { if (kind !== 'chandelier') { if (!outdoor || kind === 'bulb') g.paint(T.flat, 0x1c1a18, { gloss: 0.2 }).tube([[0, Math.max(y + 0.12, h), 0], [0, y + 0.1, 0]], 0.008, 4); if (kind === 'sodium') { g.paint(T.paintmetal, 0x55584f, { gloss: 0.5 }).lathe(0, y - 0.05, 0, [[0.24, 0], [0.2, 0.1], [0.07, 0.2], [0.05, 0.26], [0, 0.26]], 16); on(1); g.ball(0, y, 0, 0.09, 0.07, 0.09, 10, 6); } else { g.paint(T.flat, 0x2a2622).cyl(0, y + 0.05, 0, 0.022, 0.02, 0.07, 8); on(1); g.ball(0, y, 0, 0.045, 0.06, 0.045, 10, 7); } }
+    else { g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).cyl(0, y, 0, 0.012, 0.012, Math.max(0.1, h - y), 6).lathe(0, y - 0.12, 0, [[0, 0], [0.05, 0.03], [0.09, 0.1], [0.04, 0.2], [0.02, 0.3], [0, 0.3]], 12); for (let i = 0; i < 8; i++) { const a = i * 0.785, c = Math.cos(a), s = Math.sin(a); g.bone = 0; g.paint(T.paintmetal, 0xa98c48, { gloss: 0.95 }).tube([[c * 0.05, y, s * 0.05], [c * 0.28, y - 0.1, s * 0.28], [c * 0.46, y + 0.03, s * 0.46]], 0.011, 5); g.paint(T.flat, 0xe8e0c8).cyl(c * 0.46, y + 0.03, s * 0.46, 0.014, 0.014, 0.08, 6); on(1); g.ball(c * 0.46, y + 0.14, s * 0.46, 0.02, 0.035, 0.02, 7, 5); g.bone = 0; g.paint(T.flat, 0xdfe6e8, { gloss: 1 }).ball(c * 0.3, y - 0.17, s * 0.3, 0.018, 0.035, 0.018, 5, 4); } } });
     else if (kind === 'street' && open && y > 5) { /* daylight, from nowhere in particular */ }
     else if (kind === 'street') { const near = inst.props.some(p => p.kind === 'street_lamp' && Math.hypot(p.x - l.x, p.z - l.z) < 1.6); if (!near) { g.push(0, y - 4.3, 0); buildProp(g, 'street_lamp', { r: rng, accent: 0, wall: 0, roomH: h, powered: !dead }); g.pop(); } }
     else if (kind === 'pool') { g.push(0, y, 0); on(0.9); g.ball(0, 0, 0, 0.13, 0.13, 0.05, 12, 8); g.pop(); }
@@ -201,7 +214,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     const lampy = p.kind === 'floor_lamp' || p.kind === 'desk_lamp'; if (lampy) { c.lit = r.chance(f.dark ? 0 : 0.6); if (c.lit) addLight({ x: p.x, y: y + (p.kind === 'floor_lamp' ? 1.45 : 0.34), z: p.z, color: 0xffca86, intensity: p.kind === 'floor_lamp' ? 0.7 : 0.4, range: 5.5, flicker: 0, broken: false, halo: 0.55 }); }
     const gl = PROP_GLOW[p.kind]; if (gl) { const q = rotY(0, p.kind === 'street_lamp' ? 0.8 : 0.3, p.rot); addLight({ x: p.x + q.x, y: y + gl[0], z: p.z + q.z, color: gl[1], intensity: gl[2] * 1.3 * (gl[0] > 3 ? 1.9 : 1), range: gl[3], flicker: p.kind === 'campfire' ? 0.3 : 0, broken: false, halo: 0.8 }); }
     if (p.kind === 'campfire') fires.push({ x: p.x, y, z: p.z });
-    g.push(p.x, y, p.z, p.rot); prop(p.kind, c, hashString(p.id), c.lit ?? !f.dark); g.pop();
+    g.push(p.x, y, p.z, p.rot); g.fresh = was.fresh.has(p.id); prop(p.kind, c, hashString(p.id), c.lit ?? !f.dark); g.fresh = false; g.pop();
   }
   // ---- features
   for (const v of f.vents ?? []) { g.push(v.x, outdoor ? 0.02 : h - 0.02, v.z, 0, outdoor ? -Math.PI / 2 : Math.PI / 2, 0, 1.1); g.push(0, -0.3, 0); buildProp(g, 'vent', { r: rng, accent: 0, wall: 0, roomH: h }); g.pop(); g.pop(); }
@@ -213,7 +226,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   const items = hub ? hubItems(base) : [];
   for (const it of items) {
     const r = new Rng(it.seed), live = it.powered && it.on, fd = it.def?.furniture;
-    const iy = hangY(it.kind, h) || it.up; g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.pop();
+    const iy = hangY(it.kind, h) || it.up; g.push(it.x, iy, it.z, it.rot); const tall = fd?.structure && fd.structure !== 'floor' && h > 2.95 ? h / 2.9 : 1; if (tall > 1) g.stretch(tall); g.live = fd?.storage ? it.uid : null; prop(it.kind, { r, accent: pal.accent, wall: pal.wall, roomH: h - iy, powered: live, condition: it.condition, anomalous: fd?.anomalous ?? /anomalous/.test(it.def?.id ?? '') }, it.seed, live); g.live = null; g.pop();
     const L = fd?.light ?? (/lamp/.test(it.kind) ? { color: 0xffc27a, intensity: 1, range: 6.5 } : it.kind === 'tv' ? { color: 0x9ab8e0, intensity: 0.45, range: 4 } : it.kind === 'hydroponics' ? { color: 0xff9ae0, intensity: 0.45, range: 3.5 } : it.kind === 'fridge' ? { color: 0xbfe4ff, intensity: 0.12, range: 2.2 } : null);
     if (live && L) { const y = it.kind in SHINE_X ? it.up + SHINE_X[it.kind]! : it.kind === 'floor_lamp' ? 1.5 : it.kind === 'desk_lamp' ? it.up + 0.4 : it.kind === 'hydroponics' ? 1.05 : it.kind === 'tv' ? it.up + 0.45 : /ceiling_lamp|wall_lamp|string/.test(it.kind) ? iy + 0.05 : it.kind === 'wood_stove' ? 0.5 : 1.3, q = rotY(0, it.kind === 'tv' ? 0.6 : it.kind === 'home_pinball' || it.kind === 'home_heater' || it.kind === 'home_fish_tank' ? 0.35 : it.kind === 'fridge' || it.kind === 'wood_stove' ? 0.55 : it.kind === 'wall_lamp' ? 0.12 : 0, it.rot); addLight({ x: it.x + q.x, y, z: it.z + q.z, color: L.color, intensity: clamp(L.intensity, 0.1, 1.6), range: L.range, flicker: it.kind === 'tv' ? 0.35 : 0, broken: false, shade: it.kind in SHINE_X || /lamp|tv|stove|hydro/.test(it.kind), halo: it.kind in SHINE_X ? (/lamp/.test(it.kind) ? 0.22 : 0) : /lamp/.test(it.kind) ? 0.8 : 0 }); }
     if (it.cable) { cable(g, it, r); if (it.cable.damaged) { const t = 0.5; sparks.push({ x: lerp(it.x, it.cable.x, t), y: 0.05, z: lerp(it.z, it.cable.z, t) }); } }
@@ -234,8 +247,9 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
   const k = n ? 1.9 / Math.max(6, (W * Dp) / 7) : 0; glows[0] *= k; glows[1] *= k; glows[2] *= k; if (sun) { const c = lampLin(sun.color); for (const i of [0, 1, 2] as const) glows[i] += c[i] * sun.k * 0.5; }
   for (const { glb: q, m, em } of inst3.values()) for (const p of q.parts) { const geo = new THREE.InstancedBufferGeometry(); geo.index = p.geo.index; for (const k of ['position', 'normal', 'uv']) if (p.geo.attributes[k]) geo.setAttribute(k, p.geo.attributes[k]!); const par = new Float32Array(m.length * 4); m.forEach((_, i) => par.set([0, 0, 0, em[i]!], i * 4)); geo.setAttribute('iPar', new THREE.InstancedBufferAttribute(par, 4)); const me = new THREE.InstancedMesh(geo, mats.textured(p.mat), m.length); m.forEach((x, i) => me.setMatrixAt(i, x.clone().multiply(p.matrix))); me.computeBoundingSphere(); me.matrixAutoUpdate = false; opaque.add(me); insts.push(me); }
   const one = (d: Uint8Array | Uint16Array, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as unknown as Uint8Array<ArrayBuffer>, 1, 1, f, t); x.needsUpdate = true; return x; }, hf = THREE.DataUtils.toHalfFloat, ng = pal.pristine ? [-0.3, -0.3, -0.2] as [number, number, number] : NEGLECT[pal.wallTex] ?? [0.3, 0.4, 0.4], sd = new Rng((inst.seed ?? 0) + 91), vary = (v: number, a: number) => clamp(v + sd.range(-a, a));
-  const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, marks: scatter(inst, pal, h, outdoor, hub, (x, y, z) => { if (!hub) return true; const s: Surface = y < 0.1 ? 'floor' : y > h - 0.1 ? 'ceiling' : 'wall', k = s === 'wall' ? 0.3 : 0, ix = x - Math.sign(x) * k, iz = z - Math.sign(z) * k; return !fin(ix > core.x0 && ix < core.x1 && iz > core.z0 && iz < core.z1 ? 'core' : 'dug', s); }), used: 0,
+  const b: RoomBuild = { id: inst.id, rev: inst.rev, sig, inst, pal, outdoor, hub, h, opaque, trans, geos, water, sky: outdoor, lights, atlas: one(new Uint8Array([225, 225]), THREE.RGFormat, THREE.UnsignedByteType), bounce: one(new Uint16Array([hf(glows[0] * 0.5), hf(glows[1] * 0.5), hf(glows[2] * 0.5), hf(1)]), THREE.RGBAFormat, THREE.HalfFloatType), rows: 1, gh: 1, glow: glows, steam, thresholds, sparks, fires, marks: scatter(inst, pal, h, outdoor, hub, (x, y, z) => { if (!hub) return true; const s: Surface = y < 0.1 ? 'floor' : y > h - 0.1 ? 'ceiling' : 'wall', k = s === 'wall' ? 0.3 : 0, ix = x - Math.sign(x) * k, iz = z - Math.sign(z) * k; return !fin(ix > core.x0 && ix < core.x1 && iz > core.z0 && iz < core.z1 ? 'core' : 'dug', s); }), used: 0, was, parts: new Parts(g.parts, mats, opaque, lights),
     wear: new THREE.Vector4(clamp(vary(ng[0], 0.2) + (f.water && !pal.pristine ? 0.25 : 0) + (f.steam ? 0.2 : 0)), vary(ng[2], 0.12) * (pal.ceilTex === 'droptile' ? -1 : 1), vary(ng[1], 0.22), sd.next() * 5), vol: null, volN: [1, 1, 1], bakeId: 0, kinds, insts, surfaces: [...new Set(g.solid.mat.filter((v, i) => i % 4 === 0 && v >= MAT0))], panels };
+  if (o0) b.parts.resume(old!.parts);
   if (old && old.vol && old.inst.rev === inst.rev && old.sig === sig && old.inst.seed === inst.seed && old.inst.moduleId === inst.moduleId && old.inst.floorId === inst.floorId) { b.atlas.dispose(); b.atlas = old.atlas; b.rows = old.rows; b.gh = old.gh; b.vol = old.vol; b.volN = old.volN; old.vol = null; old.atlas = new THREE.DataTexture(new Uint8Array(4), 1, 1); return b; }
   const bk = bakeRoom(bakeInput(inst, lights, items, h, pal, outdoor)); b.bakeId = bk.id;
   void bk.then(o => { if (b.dead) return; b.atlas.dispose(); const a = new THREE.DataTexture(o.px as Uint8Array<ArrayBuffer>, o.gw, o.gh * o.rows, THREE.RGFormat, THREE.UnsignedByteType); a.minFilter = a.magFilter = THREE.LinearFilter; a.needsUpdate = true; b.atlas = a; b.rows = o.rows; b.gh = o.gh; b.volN = o.n; b.vol = o.vol.map(v => { const t = new THREE.Data3DTexture(v as Uint16Array<ArrayBuffer>, ...o.n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }); });
@@ -284,7 +298,7 @@ function scatter(inst: RoomInst, pal: FloorPalette, h: number, outdoor: boolean,
   const cl = of('ceiling', /crack/); if (cl.length && !outdoor && pal.ceilTex !== 'rock' && pal.ceilTex !== 'droptile') for (let i = 0; i < (inst.w * inst.d) / 30; i++) at(r.pick(cl), new THREE.Vector3(r.range(-inst.w / 2 + 0.7, inst.w / 2 - 0.7), h - 0.005, r.range(-inst.d / 2 + 0.7, inst.d / 2 - 0.7)), new THREE.Euler(Math.PI / 2, 0, r.next() * 6.3), r.range(0.9, 1.6));
   return [...out].map(([name, m]) => ({ name, m }));
 }
-export function disposeRoom(b: RoomBuild) { b.dead = true; cancelBake(b.bakeId); for (const m of b.insts) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose(); } for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
+export function disposeRoom(b: RoomBuild) { b.dead = true; b.parts.dispose(); cancelBake(b.bakeId); for (const m of b.insts) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose(); } for (const v of b.vol ?? []) v.dispose(); for (const g of b.geos) g.dispose(); b.atlas.dispose(); b.bounce.dispose(); b.opaque.clear(); b.trans.clear(); }
 
 const wpos = (r: { w: number; d: number }, w: Wall): [number, number, number] => (w === 'n' ? [0, 0, -r.d / 2] : w === 's' ? [0, 0, r.d / 2] : w === 'e' ? [r.w / 2, 0, 0] : [-r.w / 2, 0, 0]);
 const uvs = (l: number) => (l >= MAT0 || STUFF_OF[l] !== undefined ? 1 : 1 / (TILE[l] ?? 1));
@@ -358,7 +372,7 @@ function edgeRubble(g: Geo, inst: RoomInst, pal: FloorPalette, r: Rng) {
   }
 }
 
-function doorFrame(g: Geo, inst: RoomInst, d: DoorInst, pal: FloorPalette, wl: number, wallPaint: (alt?: boolean) => Geo, hub: boolean, outdoor: boolean, r: Rng) {
+function doorFrame(g: Geo, inst: RoomInst, d: DoorInst, pal: FloorPalette, wl: number, wallPaint: (alt?: boolean) => Geo, hub: boolean, outdoor: boolean, r: Rng, was: Was) {
   const w = DOOR_W / 2, H = DOOR_H, t = pal.wallTex, th = d.kind === 'threshold', wood = t === 'wallpaper' || t === 'panel' || t === 'hotel' || t === 'siding' || hub;
   if (th) {
     const live = !!d.to; g.paint(T.paintmetal, 0x4a4d4c, { gloss: 0.5, grime: 0.6 }); for (const s of [-1, 1]) g.box(s * (w + 0.12), 0, 0.09, 0.24, H + 0.26, 0.2, 0.02).box(s * (w + 0.12), 0, 0.12, 0.34, 0.14, 0.3, 0.02).box(s * (w + 0.12), 1.05, 0.12, 0.29, 0.12, 0.26, 0.02); g.box(0, H, 0.09, DOOR_W + 0.02, 0.26, 0.2, 0.02);
@@ -371,13 +385,18 @@ function doorFrame(g: Geo, inst: RoomInst, d: DoorInst, pal: FloorPalette, wl: n
   const cw = t === 'hotel' ? 0.13 : 0.1, cd = 0.075; if (t === 'rock') { g.paint(T.wood, 0x6a5034, { gloss: 0.02 }); for (const s of [-1, 1]) g.box(s * (w + 0.07), 0, 0.09, 0.15, H + 0.04, 0.18, 0.02); g.push(0, H + 0.1, 0.09, 0, 0, 0.012).cbox(DOOR_W + 0.55, 0.17, 0.2, 0.025).pop(); }
   else { g.paint(wood ? T.wood : t === 'tile' ? T.tile : T.paintmetal, pal.trim, { gloss: 0.35 }); for (const s of [-1, 1]) g.box(s * (w + cw / 2), 0, cd / 2, cw, H + cw, cd, 0.012); g.box(0, H, cd / 2, DOOR_W, cw, cd, 0.012); if (t === 'hotel') g.box(0, H + cw, cd / 2 + 0.01, DOOR_W + 0.34, 0.06, cd + 0.04, 0.015); }
   if (outdoor && t === 'siding') { g.box(-w - 0.1, 0, 0.02, 0.16, H + 0.4, 0.16, 0.02).box(w + 0.1, 0, 0.02, 0.16, H + 0.4, 0.16, 0.02); }
-  if (doorPassable(d)) return;
+  const dc = t === 'hotel' ? 0x5a3420 : t === 'metal' || t === 'concrete' || t === 'tile' ? 0x6a7672 : outdoor ? 0x6d5a40 : new Rng(hashString(inst.id) + d.i).pick([0x8a6a44, 0x7a5a3c]), steel = t === 'metal' || t === 'concrete' || t === 'tile', id = `${inst.id}:${d.i}`;
+  const board = (i: number, draw: (f: () => void) => void) => { const q = new Rng(hashString(id) + i * 7), col = q.pick([0x9a7a4e, 0x8a6a40, 0xa88a5c]); g.push(q.range(-0.06, 0.06), 0.28 + i * 0.36, 0.095 + (i & 1) * 0.02, 0, 0, q.range(-0.17, 0.17)); draw(() => { g.paint(T.wood, col, { gloss: 0.03, grime: 0.7 }).cbox(DOOR_W + 0.42, 0.17, 0.03, 0.005); g.paint(T.flat, 0x3a3632, { gloss: 0.6 }); for (const s of [-1, 1]) g.cyl(s * 0.8, 0.02, 0.013, 0.01, 0.01, 0.008, 5); }); g.pop(); };
+  if (doorPassable(d)) { // what is left of a door that was shut until we came
+    if (was.swung.has(d.i)) for (const s of [-1, 1]) g.push(s * (w - 0.01), 0.008, 0.08, s > 0 ? Math.PI : 0).part({ how: 'open', ry: s * 2.05, heavy: 1.2 }, () => doorLeaf(g, w - 0.02, H - 0.012, dc, steel ? 'steel' : 'panel')).pop();
+    if (was.boards.has(d.i)) for (let i = 0; i < 6; i++) board(i, f => g.part({ how: 'fall', seed: new Rng(i * 31 + d.i).next() }, f)); return;
+  }
   // closed openings are shallow recesses; there is nothing behind them
-  const rz = -0.09, dc = t === 'hotel' ? 0x5a3420 : t === 'metal' || t === 'concrete' || t === 'tile' ? 0x6a7672 : outdoor ? 0x6d5a40 : r.pick([0x8a6a44, 0x7a5a3c]), steel = t === 'metal' || t === 'concrete' || t === 'tile';
+  const rz = -0.09; r.next();
   wallPaint(true); g.quad([-w, 0, 0], [-w, 0, rz], [-w, H, rz], [-w, H, 0], [0, 0, 0.05, 1]).quad([w, 0, rz], [w, 0, 0], [w, H, 0], [w, H, rz], [0, 0, 0.05, 1]).quad([-w, H, rz], [w, H, rz], [w, H, 0], [-w, H, 0], [0, 0, 1, 0.05]); g.paint(T.concrete, 0x6a665c).quad([-w, 0.001, 0], [w, 0.001, 0], [w, 0.001, rz], [-w, 0.001, rz], [0, 0, 0.5, 0.05]);
-  const leaves = (z: number) => { for (const s of [-1, 1]) { g.push(s * w, 0.008, z, s > 0 ? Math.PI : 0); doorLeaf(g, w - 0.004, H - 0.012, dc, steel ? 'steel' : 'panel'); g.pop(); } };
+  const leaves = (z: number) => { g.push(0, 0, z).part({ how: 'rattle', id }, () => { for (const s of [-1, 1]) { g.push(s * w, 0.008, 0, s > 0 ? Math.PI : 0); doorLeaf(g, w - 0.004, H - 0.012, dc, steel ? 'steel' : 'panel'); g.pop(); } }).pop(); };
   if (d.kind === 'locked') { leaves(-0.05); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.8 }).box(0, 1.02, -0.012, 0.3, 0.05, 0.02).box(-0.11, 0.99, 0, 0.05, 0.11, 0.03); g.paint(T.paintmetal, 0xb59a48, { gloss: 0.9 }).box(0.0, 0.9, 0.012, 0.09, 0.09, 0.035, 0.01); g.paint(T.paintmetal, 0xb8b8b2, { gloss: 0.95 }).tube([[-0.03, 0.98, 0.012], [-0.03, 1.04, 0.012], [0.03, 1.04, 0.012], [0.03, 0.98, 0.012]], 0.008, 6); }
-  else if (d.kind === 'barricade') { leaves(-0.06); for (let i = 0; i < 6; i++) { g.paint(T.wood, r.pick([0x9a7a4e, 0x8a6a40, 0xa88a5c]), { gloss: 0.03, grime: 0.7 }); g.push(r.range(-0.06, 0.06), 0.28 + i * 0.36, 0.095 + (i & 1) * 0.02, 0, 0, r.range(-0.17, 0.17)).cbox(DOOR_W + 0.42, 0.17, 0.03, 0.005); g.paint(T.flat, 0x3a3632, { gloss: 0.6 }); for (const s of [-1, 1]) g.cyl(s * 0.8, 0.02, 0.013, 0.01, 0.01, 0.008, 5); g.pop(); } }
+  else if (d.kind === 'barricade') { leaves(-0.06); for (let i = 0; i < 6; i++) board(i, f => g.part({ how: 'rattle', id }, f)); }
   else { wallPaint(); const k = uvs(wl); g.quad([-w, 0, rz], [w, 0, rz], [w, H, rz], [-w, H, rz], [0, 0, DOOR_W * k, H * k]); }
 }
 
