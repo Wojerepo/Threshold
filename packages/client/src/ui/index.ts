@@ -15,6 +15,7 @@ import { SettingsPanel } from './settings.ts';
 import { HostConsole } from './hostcon.ts';
 import { SelectorPanel } from './console.ts';
 import { BreakerPanel } from './breakers.ts';
+import { BenchPanel } from './bench.ts';
 import { CraftPanel, TerminalPanel, type Panel } from './stations.ts';
 import { canFull, isFull, setFull } from '../game/fullscreen.ts';
 import { archiveTitle, dur, floorName, floorOf, floorTitle, inHub, type Ctx } from './lib.ts';
@@ -45,7 +46,7 @@ export function createUI(deps: UIDeps): IUI {
   hud.onCommand = t => { if (!view?.self.isHost) { hud.toast('Only the host can use commands', 'warn'); return; } con.add([`> ${t}`], 'me'); con.show(); freeMouse(); deps.send({ t: 'console', text: t }); };
   const inv = new InventoryPanel(ctx), base = new BasePanel(ctx), build = new BuildPanel(ctx), hand = new CraftPanel(ctx), bench = new CraftPanel(ctx), arch = new ArchivePanel(ctx), sel = new SelectorPanel(ctx), term = new TerminalPanel(ctx), pauseSet = new SettingsPanel(ctx);
   hand.station = 'hand';
-  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench, stove: bench, breakers: new BreakerPanel(ctx) };
+  const panelOf: Record<Screen, Panel> = { inventory: inv, craft: hand, build, base, archive: arch, desk: arch, selector: sel, terminal: term, bench: new BenchPanel(ctx, bench), stove: bench, breakers: new BreakerPanel(ctx) };
 
   // --- layers
   const tabs = h('div', { class: 'shell-tabs', role: 'tablist' }), title = h('h2'), body = h('div', { class: 'shell-body' });

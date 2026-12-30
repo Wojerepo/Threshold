@@ -41,6 +41,7 @@ export const BASE_RECIPES: RecipeDef[] = [
   cook('chowder', 'Drowned Man\'s Chowder', { 'item.food.raw_fish': 1, 'item.food.potato': 1, 'item.food.milk': 1 }, 'chowder', 20),
   cook('cooked_spider', 'Steam a Troglosidae Leg', { 'item.food.spider_leg': 1 }, 'cooked_spider', 14),
   cook('thing_steak', 'Cook Leviathan (Inadvisable)', { 'item.food.thing_flesh': 1 }, 'thing_steak', 14),
+  r('blank_key', 'Hungry Blank', 'bench', { 'item.component.brass': 6, [ELEC]: 1 }, 'item.tool.blank_key', 12),
   // blueprint-gated
   r('spray', 'Anti-Entity Spray', 'bench', { 'item.water.almond': 1, [SALT]: 1, [GLASS]: 1, 'item.research.entity_sample': 1 }, 'item.tech.spray', 14, { bp: 'spray', docs: ['archive.entity.smiler'], count: 2 }),
   r('fire_salt', 'Fire Salt', 'bench', { [SALT]: 2, 'item.power.fuel_bottle': 1, 'item.research.entity_sample': 1 }, 'item.tech.fire_salt', 14, { bp: 'fire_salt', docs: ['archive.entity.hound'], count: 2 }),

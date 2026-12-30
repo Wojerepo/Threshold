@@ -1,5 +1,7 @@
 /** The anchor base: power, cables, furniture, the terminal, crafting and the Archive. All functions act on a World. */
 import type { Fixture } from '@threshold/shared';
+import { takeApart } from '@threshold/shared';
+import type { ItemDef } from '@threshold/shared';
 import { FIXTURES, fixtureOf, isFixture } from '@threshold/shared';
 import {
   BASE_CAPACITY, crowded, furnitureTop, HUB_H, finishComfort, finishDef, raiseCost, DIG_COST, DIG_TIME, cellKey, cellRect, coreRect, digRefusal, hubFits, hubMid, hubPlan, nearestWall, HUB_TIERS, WEAR_SLOTS, furnitureObbs, snapPlacement, OUTLET_PLUGS, plugsIn, rootOf, runTo, topAt, REROLL_COST, RESOLVE_COST, SCHEMA_VERSION, SPOIL, appraise, clamp, countOf, defaultDifficulty, dist, furnitureObb, furnitureSolid, insert, propDef, pushOut, setSpoilMult, takeCount, unlockCost, voltage,
@@ -333,9 +335,19 @@ export function spend(w: World, p: Player, cost: Record<string, number>): boolea
   for (const [id, n] of Object.entries(cost)) { let left = n; for (const c of pools(w, p)) left -= takeCount(c, id, left); }
   w.touchInv(p); w.touchBase(); return true;
 }
+/** Never for sale: found, earned or made, or not at all. */
+const UNSOLD = /kalthoff|relay|greek_fire|blank_key|component\.brass|marksman|fixture\./, PRICE = { common: 3.5, uncommon: 4, rare: 4.5, epic: 5, anomalous: 0 } as const, OFTEN = { common: 0.95, uncommon: 0.75, rare: 0.42, epic: 0.16, anomalous: 0 } as const;
+const SOLD = new Set(['food', 'water', 'medical', 'power', 'tool', 'weapon', 'ammo', 'pack', 'gear', 'cable', 'tech', 'component', 'junk', 'furniture']);
+/** What the terminal asks for one of these, if it deals in them at all. */
+export const askingPrice = (i: ItemDef): number => i.requisition?.rcCost ?? (i.unique || i.rarity === 'anomalous' || i.key || i.blueprint || i.furniture?.build || !SOLD.has(i.category) || i.value <= 0 || UNSOLD.test(i.id) ? 0 : Math.max(3, Math.round(i.value * PRICE[i.rarity])));
+/** A full catalogue: most ordinary things most of the time, good things now and then, and a few bargains. */
 export function rollCatalog(w: World) {
-  const E = w.save.economy, pool = [...ITEMS.values()].filter(i => i.requisition), n = w.rng.int(4, 8); E.catalog = [];
-  for (let i = 0; i < n && pool.length; i++) { const it = w.rng.weighted(pool, i => i.requisition!.rarityWeight); if (!it) break; pool.splice(pool.indexOf(it), 1); const q = it.requisition!; E.catalog.push({ itemId: it.id, cost: q.rcCost, stock: w.rng.chance(0.15) ? 0 : w.rng.int(1, q.stock), ...(q.blueprint ? { blueprint: q.blueprint } : {}), ...(q.components ? { components: q.components } : {}) }); }
+  const E = w.save.economy; E.catalog = [];
+  for (const i of ITEMS.values()) {
+    const q = i.requisition, cost = askingPrice(i); if (!cost || !w.rng.chance(q ? Math.min(0.95, 0.3 + q.rarityWeight / 50) : OFTEN[i.rarity])) continue;
+    const many = i.category === 'ammo' ? i.maxStack : i.stackable ? 6 : i.rarity === 'common' ? 3 : 1; E.catalog.push({ itemId: i.id, cost, stock: w.rng.int(Math.max(1, Math.ceil(many / 3)), Math.max(many, q?.stock ?? 1)), ...(q?.blueprint ? { blueprint: q.blueprint } : {}), ...(q?.components ? { components: q.components } : {}) });
+  }
+  for (let n = w.rng.int(5, 8); n > 0 && E.catalog.length; n--) { const s = w.rng.pick(E.catalog); if (s.was || s.cost < 8) continue; const c = Math.max(itemDef(s.itemId)!.value + 1, Math.round(s.cost * w.rng.range(0.55, 0.75))); if (c < s.cost) { s.was = s.cost; s.cost = c; } } w.catRev++;
   for (const k of Object.keys(E.submitted)) { E.submitted[k] = Math.floor(E.submitted[k]! / 2); if (!E.submitted[k]) delete E.submitted[k]; }
   E.refreshAt = w.time + 1200; w.touchBase();
 }
@@ -402,8 +414,17 @@ export function command(w: World, p: Player, c: Command) {
       if (c.op === 'refresh') { if (E.rc < REROLL_COST) return bad('Not enough credit.'); E.rc -= REROLL_COST; rollCatalog(w); w.sound('terminal', 'hub', p.m.x, p.m.z); }
       if (c.op === 'submit') { let rc = 0, refused = 0; for (const u of (c.uids ?? []).slice(0, 80)) { const q = w.findAny(p, String(u)); if (!q) continue; const d = itemDef(q.it.itemId), v = appraise(d, q.it.count, E.submitted[q.it.itemId] ?? 0); if (!d || d.unique || (!v && !d.value)) { refused++; continue; } const wear = q.it.dur !== undefined && (d.weapon || d.device) ? 0.4 + 0.6 * clamp(q.it.dur / (d.weapon?.durability ?? d.device!.charge)) : 1; rc += Math.floor(v * wear); E.submitted[q.it.itemId] = (E.submitted[q.it.itemId] ?? 0) + q.it.count; w.remove(q.c, q.it); }
         E.rc += rc; w.touchInv(p); w.touchBase(); w.emit(p, { e: 'sound', key: rc ? 'coin' : 'reject' }); w.toast(p, `${rc ? `+${rc} RC.` : ''}${refused ? ` ${refused} refused. The screen flickers at ${refused > 1 ? 'them' : 'it'}.` : ''}`.trim() || 'Worth nothing.', rc ? 'good' : 'warn'); }
-      if (c.op === 'buy') { const s = E.catalog[c.slot]; if (!s || s.stock <= 0) return bad('Out of stock.'); if (s.blueprint && !R.blueprints.includes(s.blueprint)) return bad('The terminal wants a blueprint for that.'); if (E.rc < s.cost) return bad('Not enough credit.'); if (s.components && !spend(w, p, s.components)) return bad('Missing components.'); E.rc -= s.cost; s.stock--; w.power.stored = Math.max(0, w.power.stored - 1); w.give(p, w.make(s.itemId), { stashFirst: true }); w.touchBase(); w.sound('terminal', 'hub', p.m.x, p.m.z); }
+      if (c.op === 'buy') { const s = E.catalog[c.slot]; if (!s || s.stock <= 0) return bad('Out of stock.'); if (s.blueprint && !R.blueprints.includes(s.blueprint)) return bad('The terminal wants a blueprint for that.'); if (E.rc < s.cost) return bad('Not enough credit.'); if (s.components && !spend(w, p, s.components)) return bad('Missing components.'); E.rc -= s.cost; s.stock--; w.catRev++; w.power.stored = Math.max(0, w.power.stored - 1); w.give(p, w.make(s.itemId), { stashFirst: true }); for (let more = Math.min(98, Math.floor(Number(c.n) || 1) - 1); more > 0 && s.stock > 0 && E.rc >= s.cost && (!s.components || spend(w, p, s.components)); more--) { E.rc -= s.cost; s.stock--; w.give(p, w.make(s.itemId), { stashFirst: true }); } w.touchBase(); w.sound('terminal', 'hub', p.m.x, p.m.z); }
       return;
+    }
+    case 'salvage': {
+      if (!S.base.furniture.some(q => fdef(q)?.station === 'bench') || p.m.room !== 'hub') return bad('You need a workbench or a table.');
+      const things = [...new Set(c.uids)].slice(0, 80).map(u => w.findAny(p, String(u))).filter(q => q && takeApart(itemDef(q.it.itemId), q.it)); if (!things.length) return bad('Nothing there comes apart.');
+      const n = things.reduce((a, q) => a + q!.it.count, 0); w.act(p, 'Taking apart', Math.min(12, 1 + n * 0.35), () => {
+        const out = new Map<string, number>(); for (const q of things) { const now = w.findAny(p, q!.it.uid); if (!now) continue; for (const [id, k] of Object.entries(takeApart(itemDef(now.it.itemId), now.it) ?? {})) out.set(id, (out.get(id) ?? 0) + k); w.remove(now.c, now.it); }
+        for (const [id, k] of out) if (ITEMS.has(id)) for (let left = k; left > 0; left -= itemDef(id)!.maxStack) w.give(p, w.make(id, Math.min(left, itemDef(id)!.maxStack)), { stashFirst: true });
+        S.stats.salvaged = (S.stats.salvaged ?? 0) + n; w.touchInv(p); w.touchBase(); w.sound('break', 'hub', p.m.x, p.m.z, 0.5); if (out.size) w.toast(p, [...out].map(([id, k]) => `${k} ${nameOf(id).toLowerCase()}`).join(', '), 'good');
+      }); return;
     }
     case 'craft': {
       const r = RECIPES.get(c.recipe); if (!r) return;

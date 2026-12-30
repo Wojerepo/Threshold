@@ -35,4 +35,6 @@ import { FLOORS_F } from '../sets/floors_f.ts';
 import { FLOORS_G } from '../sets/floors_g.ts';
 import { FLOORS_H } from '../sets/floors_h.ts';
 import { FLOORS_I } from '../sets/floors_i.ts';
-export const FLOORS: FloorDef[] = [level_0, level_1, level_2, level_3, level_4, level_5, level_6, level_7, level_8, level_9, level_10, level_11, level_16, level_17, level_20, level_31, level_33, level_34, level_36, level_37, level_40, level_46, level_52, level_80, level_128, ...FLOORS_A, ...FLOORS_B, ...FLOORS_C, ...FLOORS_D, ...FLOORS_E, ...FLOORS_F, ...FLOORS_G, ...FLOORS_H, ...FLOORS_I];
+import { FLOORS_J } from '../sets/floors_j.ts';
+import { FLOORS_K } from '../sets/floors_k.ts';
+export const FLOORS: FloorDef[] = [level_0, level_1, level_2, level_3, level_4, level_5, level_6, level_7, level_8, level_9, level_10, level_11, level_16, level_17, level_20, level_31, level_33, level_34, level_36, level_37, level_40, level_46, level_52, level_80, level_128, ...FLOORS_A, ...FLOORS_B, ...FLOORS_C, ...FLOORS_D, ...FLOORS_E, ...FLOORS_F, ...FLOORS_G, ...FLOORS_H, ...FLOORS_I, ...FLOORS_J, ...FLOORS_K];

@@ -235,6 +235,7 @@ export const BASE = {
   kitchen: [['junk.cutlery', 12], ['weapon.kitchen_knife', 6], ['weapon.frying_pan', 5], ['food.canned_soup', 6], ['food.instant_noodles', 6], ['food.rice', 5], ['food.canned_beans', 5], ['junk.mug', 7], ['weapon.cleaver', 2, 2]],
   poolbin: [['component.cloth', 10], ['junk.toy', 7], ['weapon.chlorine', 4], ['water.purification_tabs', 5], ['weapon.pool_hook', 3], ['junk.empty_bottle', 6]],
   mailbox: [['junk.old_newspaper', 14], ['research.document_page', 7], ['junk.keycard', 2], ['junk.toy', 2]],
+  armory: [['ammo.pistol', 9, 0, 4, 12], ['ammo.rimfire', 7, 0, 8, 24], ['ammo.shells', 6, 0, 3, 8], ['ammo.revolver', 6, 0, 4, 10], ['weapon.pocket_pistol', 2], ['weapon.compact_pistol', 1.5], ['weapon.single_shotgun', 1.5], ['weapon.trench_knife', 2], ['weapon.riot_baton', 2], ['medical.bandage', 4, 0, 1, 2]],
   floor: [['junk.paperclips', 9], ['junk.empty_bottle', 9], ['junk.old_newspaper', 8], ['food.spoiled_mush', 4], ['component.scrap', 5]],
 } satisfies Record<LootContainerKind, Loot[]>;
 export const wiki = (n: number) => `https://backrooms.fandom.com/wiki/Level_${n}`;

@@ -15,6 +15,7 @@ export interface GameView {
   rooms: Map<string, RoomInst>;
   run: RunView | null;
   inv: InvView | null; base: BaseView | null;
+  /** how long the let-go key has been held, 0 to 1, and whether a gun is up to the eye */ giving?: number; aim?: boolean;
   uiOpen: boolean;                     // a panel has the mouse
 }
 export interface Pick { target: Target; dist: number }
