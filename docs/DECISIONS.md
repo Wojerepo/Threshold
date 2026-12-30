@@ -45,3 +45,17 @@
 43. **Weapons wear only when they land.** Swinging at the air costs breath, not the weapon.
 44. **The hotbar follows kinds, not stacks.** When a stack is merged or used up its slot moves to the next of the same thing. What is left on the base floor is saved.
 45. **The console signal holds still.** It used to wander, which three sliders and one mouse could never keep up with. Now each slider is set once and the relay catches by itself. Depth asks for a closer match, not a faster hand.
+46. **Bones start each frame from what the clip says.** The mixer only writes values that changed, so tilts added on top used to pile up on anyone standing still. The untilted pose is put back first.
+47. **There are three ways out of a hiding place**: the key, walking, and cancelling, and all three are tested through the network's own message check.
+48. **You can eat, drink and read on your feet**, a little slower and without sprinting. Bandaging still means standing still.
+49. **The lever deals from a deck.** Somewhere random is somewhere you have not been for a long while, preferably unlike the last place, and may be up to 14 archive entries beyond you.
+50. **What you hold keeps its place in the bag.** It is drawn there, faded, and always goes back there. If it truly has nowhere to go the switch is refused; nothing is ever put on the floor by changing hands.
+51. **The host has a console.** It runs in the simulation, checks who is asking, and what it changes is saved like anything else.
+52. **The stash, the terminal and the archive are carried like furniture.** If whoever had one is gone, it is still in the base.
+53. **Captions are off until somebody asks for them.** They were on for everyone and got in the way. The switch is under accessibility.
+54. **No gun says how many rounds are left.** Not on screen, not in the bag, not in how worn it looks. An empty one clicks. Counting is part of the weapon.
+55. **A shot is a line, not a cone.** Pointing, moving, crouching, aiming and distance decide where it goes, and shot spreads. Loading by the round can be stopped by firing.
+56. **Almost anything comes apart at a bench.** Keys give brass, brass makes a blank, and a blank becomes a key nobody has yet, so the hundredth copy is worth carrying home.
+57. **The shop is a catalogue, not a raffle.** Ordinary things are nearly always there, good ones now and then, and a few are cheap today. It never sells at a price you could resell above.
+58. **Levels ask for things and do things.** Jobs and hazards are plain data on a floor, placed and run by one small engine, and a test plays every one of them.
+59. **Letting go is a choice.** Holding the key while bleeding out ends the wait.
