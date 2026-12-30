@@ -72,6 +72,16 @@ W.shot = (name: string, o: Record<string, any> = {}) => {
   if (o.settings) { set = { ...defaultSettings(), ...o.settings }; R.applySettings(set); } if (curName !== name) { cur = name.startsWith('mod:') ? modScene(name.slice(4)) : scenes[name]!(); curName = name; } if (o.mut) (0, eval)(o.mut)(cur); if (name.startsWith('hub') && o.base === undefined) o.base = hubBase;
   const t0 = performance.now(); const n = o.frames ?? 4; let v = mkView(cur, o); for (let i = 0; i < n; i++) { v = mkView(cur, { ...o, t: (o.t ?? 100) + i * (o.step ?? 0.1) }); v.dt = o.step ?? 0.1; if (o.ev && i === n - 1) for (const e of o.ev) R.onEvent(e, v); R.render(v); } W.view = v; return { ms: performance.now() - t0, pick: R.pick(v, 3.2), floor: R.floorPoint(v) };
 };
+/**
+ * Motion strips: plays `at(t)` (a view override per moment, given as source text) through the renderer at a steady rate and keeps every nth frame.
+ * `events(t0, t1)` may return events that fall between two frames.
+ */
+W.strip = (name: string, o: { at: string; events?: string; from?: number; fps?: number; frames?: number; every?: number; warm?: number; settings?: any; mut?: string }): string[] => {
+  if (o.settings) { set = { ...defaultSettings(), ...o.settings }; R.applySettings(set); } if (curName !== name) { cur = name.startsWith('mod:') ? modScene(name.slice(4)) : scenes[name]!(); curName = name; } if (o.mut) (0, eval)(o.mut)(cur);
+  const at = (0, eval)(`(${o.at})`) as (t: number, rooms: RoomInst[]) => Record<string, any>, evs = o.events ? (0, eval)(`(${o.events})`) as (a: number, b: number) => any[] : null, fps = o.fps ?? 60, dt = 1 / fps, T0 = 100 + (o.from ?? 0), out: string[] = [], every = o.every ?? 6;
+  for (let i = -(o.warm ?? 20); i < (o.frames ?? 60); i++) { const t = i * dt, x = at(t, cur); if (name.startsWith('hub') && x.base === undefined) x.base = hubBase; const v = mkView(cur, { ...x, t: T0 + t }); v.dt = dt; for (const e of evs?.(t - dt, t) ?? []) R.onEvent(e, v); R.render(v); W.view = v; if (i >= 0 && i % every === 0) out.push(canvas.toDataURL('image/jpeg', 0.86)); }
+  return out;
+};
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
 W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
