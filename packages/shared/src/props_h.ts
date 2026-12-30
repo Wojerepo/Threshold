@@ -33,6 +33,7 @@ export const PROPS_H = {
   algae_float_ring: p(2.8, 2.8, 0.06, false),
   pit_shaft: p(3.2, 3.2, 0.1, false),
   pit_drape: p(2.2, 0.9, 3.4),
+  pit_edge: p(1.7, 0.8, 0.3, false),
   pit_marks: p(1.6, 0.05, 1.1, false),
   // Level 88: the lake
   lake_trunk: p(0.7, 0.7, 13),
