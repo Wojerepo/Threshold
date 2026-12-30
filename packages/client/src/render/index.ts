@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { OUTLET_PLUGS, plugsIn,
-  BUILD_GRID, DIG, DOOR_H, DOOR_W, clamp, clearLine, defaultSettings, doorPassable, doorPos, hashString, lerp, portalTransform, propDef, rotY, waterDepthAt,
+  BUILD_GRID, DIG, DOOR_H, DOOR_W, clamp, clearLine, emoteDef, wrapAngle, type EmoteView, defaultSettings, doorPassable, doorPos, hashString, lerp, portalTransform, propDef, rotY, waterDepthAt,
   type DoorInst, type GameEvent, type Obb, type RoomInst, type Settings, topAt } from '@threshold/shared';
 import { standing } from './shared.ts';
 import type { GameView, IRenderer } from '../contracts.ts';
@@ -16,6 +16,7 @@ import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, pos
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
 import { Creature, Person, bodyFile, creatureEntry, creatureGlb, wearModels } from './people.ts';
+import { Outside } from './outside.ts';
 import { Post } from './post.ts';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { Shadows } from './shadows.ts';
@@ -32,7 +33,7 @@ interface DLight { room: string; x: number; y: number; z: number; r: number; g: 
 interface Flash extends DLight { life: number; max: number; kind: 'muzzle' | 'burst' | 'smoke' | 'spark' }
 
 /** A dressed person plus what is needed to measure how they really move. */
-interface Walker { p: Person; x: number; z: number; room: string; vf: number; vs: number }
+interface Walker { p: Person; x: number; z: number; room: string; vf: number; vs: number; /** which way a whole-body emote faces, and how much of that applies */ face: number; faceK: number }
 /** Instanced billboards for one room pass. */
 class Sprites {
   geo = new THREE.InstancedBufferGeometry(); mesh: THREE.Mesh; pos: Float32Array; col: Float32Array; mis: Float32Array; n = 0; private items: { d: number; v: number[] }[] = [];
@@ -127,7 +128,7 @@ class Renderer implements IRenderer {
 
   /** what the level is doing to itself just now, and how far in */
   private haz = 0; private hazLook = '';
-  private fell = 0; private thud = 0;
+  private fell = 0; private thud = 0; private out = new Outside(); private bodied = false; private nothing = new THREE.Scene();
   private camera(view: GameView, dt: number): { q: THREE.Quaternion; pos: V3 } {
     const s = this.set, p = view.pose, self = view.self, sw = s.cameraSway, load = clamp((self.weight / Math.max(1, self.cap) - 0.55) / 0.6), tired = clamp(1 - self.stamina / 35), t = this.time;
     if (p.air) this.fell += dt; else { if (this.fell > 0.15) this.thud = Math.min(1, this.fell * 1.4); this.fell = 0; } this.thud *= Math.exp(-dt * 9); // knees take the landing
@@ -135,7 +136,7 @@ class Renderer implements IRenderer {
     const b = s.headBob ? this.bobK * (1 + load * 0.6) * (1 - this.camK * 0.5) : 0, foot = Math.abs(Math.sin(this.walk)), y = b * (0.034 * (foot - 0.6)) - b * load * 0.018 * Math.max(0, 1 - foot * 4), lx = b * 0.016 * Math.cos(this.walk);
     const br = Math.sin(t * lerp(1.25, 3.3, tired)), pitch = p.pitch + sw * (br * (0.0016 + tired * 0.011) + load * 0.004 * Math.sin(t * 0.9)) + b * 0.0035 * Math.sin(this.walk * 2) * sw - this.punch * this.punch * 0.022 * (s.headBob ? 1 : 0.3), yaw = p.yaw + this.punch * this.punch * 0.009 * (s.headBob ? 1 : 0) + sw * (0.0014 * Math.sin(t * 0.61) + tired * 0.006 * Math.sin(t * 1.7) + load * 0.006 * Math.sin(this.walk));
     const qk = this.hazLook === 'quake' ? this.haz * sw * 0.012 * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.7))) : 0; const roll = qk * Math.sin(t * 31) + b * sw * (0.0035 + load * 0.014) * Math.cos(this.walk) + this.downK * 0.42 + sw * view.self.corruption.sanity * s.glitch * 0.02 * Math.sin(t * 0.43); const off = rotY(lx, 0, p.yaw), e = new THREE.Euler(pitch, yaw, roll, 'YXZ');
-    this.eye = { x: p.x + off.x, y: p.eye + y - (s.headBob ? this.thud * 0.11 : 0) + sw * br * tired * 0.008 - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), z: p.z + off.z }; return { q: new THREE.Quaternion().setFromEuler(e), pos: [this.eye.x, this.eye.y, this.eye.z] };
+    this.eye = { x: p.x + off.x, y: p.eye + y - (s.headBob ? this.thud * 0.11 : 0) + sw * br * tired * 0.008 - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), z: p.z + off.z }; const q = new THREE.Quaternion().setFromEuler(e); if (this.frame % 90 === 5 || self.emote) this.bodied = Person.ready(self.look, wearModels(self.wear)); /* fetched ahead of the first emote */ this.out.update(view, sw, dt, this.bodied); return { q, pos: this.out.place(view, q, [this.eye.x, this.eye.y, this.eye.z], (p.y ?? 0) - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), dt) };
   }
   private room(view: GameView, r: RoomInst): RoomBuild {
     const sig = r.floorId === 'hub' ? hubSig(view.base) : ''; let b = this.builds.get(r.id); if (b && b.rev === r.rev && b.sig === sig && b.inst.seed === r.seed && b.inst.floorId === r.floorId && b.inst.moduleId === r.moduleId && !(this.stale.has(r.id) && this.rebuilt !== this.frame && (this.rebuilt = this.frame, true))) { b.inst = r; b.used = this.frame; return b; }
@@ -206,7 +207,7 @@ class Renderer implements IRenderer {
       if (sp.n || n.b.trans.children.length > 1) { this.bind(L ? n.rect : null); this.gl.render(n.b.trans, n.cam); } sp.mesh.removeFromParent(); for (const f of this.fillPool) f.removeFromParent(); this.ghostObj?.removeFromParent();
     }
     // first-person hands, then the single MSAA resolve
-    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); const raw = this.gl.getContext() as WebGL2RenderingContext; raw.depthRange(0, 0.02); this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK }); raw.depthRange(0.02, 1);
+    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); const raw = this.gl.getContext() as WebGL2RenderingContext; raw.depthRange(0, 0.02); if (this.out.k < 0.08) this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK }); else this.gl.render(this.nothing, root.cam); /* the resolve hangs on this last draw, hands or no hands */ raw.depthRange(0.02, 1);
     this.uniforms(view, root, dl); const pf = b0.pal.fogDensity; this.hazeRoom = start.id; this.hazeIn += (1 - this.hazeIn) * (1 - Math.exp(-dt * 1.6)); /* the air ahead changes with the room: ease it in */ this.post.atmosphere(root.cam, this.hazeIn * (0.006 + Math.min(pf, 0.12) * 0.075 + (start.features.steam ? 0.02 : 0)) * (b0.outdoor ? 0.6 : 1));
   }
   private ready: string | null = null;
@@ -215,7 +216,7 @@ class Renderer implements IRenderer {
     const f = floorId ? floorOf(floorId) : undefined; if (!f || !manifests.ready) { if (!manifests.ready) this.ready = null; return; } for (const k of new Set(f.modules.flatMap(m => m.props.map(p => p.kind as string)))) for (const x of manifests.props?.[k] ?? []) glb(`props/${x}`, -2);
   }
   private hazeRoom = ''; private hazeIn = 1; private fogK = 0;
-  private maskOf(view: GameView): number { const id = view.self.wear?.find(w => itemDef(w)?.wear?.slot === 'head'), v = id ? itemDef(id)?.wear?.visor : undefined; return this.camK > 0.5 || !v || this.set.maskFrame === false ? 0 : { none: 0, half: 1, full: 2, round: 3, panoramic: 4 }[v]; }
+  private maskOf(view: GameView): number { const id = view.self.wear?.find(w => itemDef(w)?.wear?.slot === 'head'), v = id ? itemDef(id)?.wear?.visor : undefined; return this.camK > 0.5 || this.out.k > 0.05 || !v || this.set.maskFrame === false ? 0 : { none: 0, half: 1, full: 2, round: 3, panoramic: 4 }[v]; }
   /** Condensation: builds with exertion and a failing filter, clears between breaths. */
   private breathOf(view: GameView, dt: number): number { const s = view.self, work = clamp(1 - s.stamina / 60) * 0.7 + (view.pose.sprinting ? 0.25 : 0) + (1 - (s.filter ?? 1)) * 0.35 + (s.badAir ? 0.12 : 0); this.fogK += (clamp(work) - this.fogK) * (1 - Math.exp(-dt * 0.5)); return clamp(this.fogK * (0.75 + 0.25 * Math.sin(this.time * (1.6 + this.fogK * 2)))); }
   /** Eyes settle when a home fills up with lamps, so a cosy base does not wash out. */
@@ -324,14 +325,22 @@ class Renderer implements IRenderer {
   private near(view: GameView, shown: Set<RoomBuild>, room: string, x: number, z: number, reach: number): { b: RoomBuild; x: number; z: number; dyaw: number } | null {
     const b = this.builds.get(room); if (!b) return null; for (const d of b.inst.doors) { if (!doorPassable(d)) continue; const o = doorPos(b.inst, d); if (Math.hypot(x - o.x, z - o.z) > reach) continue; const dest = view.rooms.get(d.to!.room), db = dest && this.builds.get(dest.id); if (!db || !shown.has(db) || !dest.doors[d.to!.door]) continue; const t = portalTransform(b.inst, d.i, dest, d.to!.door), p = t.apply(x, z); return { b: db, x: p.x, z: p.z, dyaw: t.dyaw }; } return null;
   }
+  /** Two people on one load face each other across it, as long as neither has turned right away. */
+  private mate(view: GameView, p: GameView['players'][number]): { yaw: number; gap: number; size: { w: number; h: number; d: number } } | null {
+    if (!p.carrying && !p.carryHelper) return null; let best: { x: number; z: number; item: string } | null = null, bd = 4.3; const see = (room: string, x: number, z: number, item: string | null, helper: boolean) => { const it = p.carrying ?? item, d = Math.hypot(x - p.x, z - p.z); if (room === p.room && it && (p.carrying ? helper : !!item) && d < bd && d > 0.2) { bd = d; best = { x, z, item: it }; } };
+    for (const q of view.players) if (q.id !== p.id && q.state === 'alive') see(q.room, q.x, q.z, q.carrying, q.carryHelper); see(view.pose.room, view.pose.x, view.pose.z, view.self.carrying?.itemId ?? null, false);
+    const b = best as { x: number; z: number; item: string } | null; if (!b) return null; const yaw = Math.atan2(-(b.x - p.x), -(b.z - p.z)); if (Math.abs(wrapAngle(yaw - p.yaw)) > 1.4) return null; return { yaw, gap: bd, size: propDef(furnitureProp(b.item)) };
+  }
   /** Draw a clothed, animated body. False while the art for it is not in memory. */
-  private dressed(view: GameView, shown: Set<RoomBuild>, id: string, o: { room: string; x: number; z: number; yaw: number; pitch: number; wear: string[] | undefined; look: GameView['self']['look'] | undefined; t: number; dt: number; crouch: boolean; state: string; act: string | null; swing: number; camera: boolean; id: boolean; carrying: string | null; hands: string | null; light: boolean; hiding: boolean; talking: number; wrong?: boolean; up?: number; /** on the other end of someone's load */ lift?: boolean }): boolean {
-    const models = wearModels(o.wear); if (!Person.ready(o.look, models)) return false; let w = this.folk.get(id); if (!w) { w = { p: new Person(glb(bodyFile(o.look))!, glb('characters/anims.glb')!, this.mats), x: o.x, z: o.z, room: o.room, vf: 0, vs: 0 }; this.folk.set(id, w); }
+  private dressed(view: GameView, shown: Set<RoomBuild>, id: string, o: { room: string; x: number; z: number; yaw: number; pitch: number; wear: string[] | undefined; look: GameView['self']['look'] | undefined; t: number; dt: number; crouch: boolean; state: string; act: string | null; swing: number; camera: boolean; id: boolean; carrying: string | null; hands: string | null; light: boolean; hiding: boolean; talking: number; wrong?: boolean; up?: number; using?: string | undefined; emote?: EmoteView | undefined; /** whoever has the other end of the same load: which way they are, how far, how big it is */ mate?: { yaw: number; gap: number; size: { w: number; h: number; d: number } } | null; /** on the other end of someone's load */ lift?: boolean }): boolean {
+    const models = wearModels(o.wear); if (!Person.ready(o.look, models)) return false; let w = this.folk.get(id); if (!w) { w = { p: new Person(glb(bodyFile(o.look))!, glb('characters/anims.glb')!, this.mats), x: o.x, z: o.z, room: o.room, vf: 0, vs: 0, face: 0, faceK: 0 }; this.folk.set(id, w); }
     const p = w.p; p.dress(o.look, models); if (w.room === o.room && o.dt > 0) { const v = rotY((o.x - w.x) / o.dt, (o.z - w.z) / o.dt, -o.yaw); if (Math.hypot(v.x, v.z) < 9) { w.vf = -v.z; w.vs = -v.x; } } w.x = o.x; w.z = o.z; w.room = o.room;
-    const it = o.carrying ? null : o.hands ?? (o.light ? 'item.tool.flashlight' : null), hk = (o.carrying ?? (o.camera && !it ? 'item.tool.camera' : it) ?? '') + this.itemRev; if (p.holdId !== hk) { p.hold?.removeFromParent(); p.holdId = hk; const n = o.carrying ?? it; p.hold = n ? itemMesh(n, this.mats) : null; if (p.hold && !o.carrying) { const at = p.bone('attach_hand_r'); at?.add(p.hold); } }
-    const mo = o.hands ? itemModel(o.hands).hold : null; const b = this.builds.get(o.room), y = (b ? -poolDrop(b.inst, o.x, o.z, false, o.up ?? 0) : 0) + (o.up ?? 0); p.root.removeFromParent(); p.twin.removeFromParent(); const vis = !!b && shown.has(b); p.root.position.set(o.x, y, o.z); p.root.rotation.y = o.yaw;
-    const up = o.up ?? 0, was = (w as { up?: number }).up ?? up, off = o.dt > 0 && Math.abs(up - was) / o.dt > 0.7; (w as { up?: number }).up = up; /* knees come up in the air */ p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch || off, state: o.state, pitch: o.pitch, act: o.act, swing: o.swing, camera: o.camera, film: o.hands === 'item.tool.video_camera' && o.camera, id: o.id, carrying: !!o.carrying || !!o.lift, hands: /spear|pole|hook|opener/.test(o.hands ?? '') ? 'thrust' : mo === 'gun' ? 'gun' : mo === 'long' ? 'long' : mo === 'melee' ? 'melee' : mo ? 'other' : null, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong });
-    if (!vis) return true; b.opaque.add(p.root); if (o.carrying && p.hold) { const d = propDef(furnitureProp(o.carrying)); p.hold.position.set(0, 0.62, -(0.35 + d.d / 2)); if (p.hold.parent !== p.root) p.root.add(p.hold); } const nb = this.near(view, shown, o.room, o.x, o.z, 1.1); if (nb) { p.placeTwin(nb.x, y, nb.z, o.yaw + nb.dyaw); nb.b.opaque.add(p.twin); } return true;
+    const used = o.using && /^(drink|eat|read|bandage)$/.test(o.act ?? '') ? o.using : null; p.grip(o.carrying ? null : used ?? o.hands ?? (o.camera ? 'item.tool.camera' : o.light ? 'item.tool.flashlight' : null), o.carrying, n => itemMesh(n, this.mats), this.itemRev);
+    const whole = (!!o.emote && !emoteDef(o.emote.id)?.walk) || !!o.mate; if (whole) w.face = o.emote?.yaw ?? o.mate!.yaw; w.faceK += ((whole ? 1 : 0) - w.faceK) * (1 - Math.exp(-o.dt * 7)); const yaw = o.yaw + wrapAngle(w.face - o.yaw) * w.faceK;
+    const b = this.builds.get(o.room), y = (b ? -poolDrop(b.inst, o.x, o.z, false, o.up ?? 0) : 0) + (o.up ?? 0); p.root.removeFromParent(); p.twin.removeFromParent(); const vis = !!b && shown.has(b); p.root.position.set(o.x, y, o.z); p.root.rotation.y = yaw;
+    const D = o.carrying ? propDef(furnitureProp(o.carrying)) : null, E = D ?? o.mate?.size ?? null, end = !!o.mate && !!E && E.w > E.d, len = E ? (end ? E.w : E.d) : 0, haul = E ? { w: end ? E.d : E.w, d: len, h: E.h, turn: end, mate: !!o.mate, z: o.mate ? clamp(o.mate.gap / 2 - len / 2, 0.3, 0.52) : 0.35 } : o.lift ? { w: 0.8, d: 0.5, h: 0.5, z: 0.35, turn: false, mate: true } : null;
+    p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch, state: o.state, pitch: o.pitch, act: o.act, using: o.using ?? null, swing: o.swing, camera: o.camera, id: o.id, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong, yaw, item: used ?? o.hands, haul, up: o.up ?? 0, emote: o.emote });
+    if (!vis) return true; b.opaque.add(p.root); const nb = this.near(view, shown, o.room, o.x, o.z, 1.1); if (nb) { p.placeTwin(nb.x, y, nb.z, yaw + nb.dyaw); nb.b.opaque.add(p.twin); } return true;
   }
   /** A creature with a real model. The footage effects ride on top and back off when you film it. */
   private beast(view: GameView, shown: Set<RoomBuild>, e: GameView['entities'][number], look: ReturnType<typeof lookOf>, t: number, dt: number, clear: boolean, st: boolean, seed: number, out: DLight[]): boolean {
@@ -349,12 +358,13 @@ class Renderer implements IRenderer {
     for (const p of view.players) {
       if (p.id === view.self.id) continue; alive.add(p.id);
       if (p.hiding && p.state === 'alive') { const w = this.folk.get(p.id), f = this.people.get(p.id); if (w) { w.p.root.removeFromParent(); w.p.twin.removeFromParent(); w.x = p.x; w.z = p.z; w.vf = w.vs = 0; } if (f) { f.dispose(); this.people.delete(p.id); } continue; } // inside it, out of sight
-      if (this.dressed(view, shown, p.id, { room: p.room, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, wear: p.wear, look: p.look, t, dt, crouch: p.crouch, state: p.state, act: p.act, swing: p.swing, camera: p.camera, id: p.idShown > t, carrying: p.carrying, lift: p.carryHelper, hands: p.carryHelper ? null : p.hands, light: p.light && !p.carryHelper, hiding: p.hiding, talking: p.talking, up: p.y ?? 0 })) { const old = this.people.get(p.id); if (old) { old.dispose(); this.people.delete(p.id); } continue; }
+      if (this.dressed(view, shown, p.id, { room: p.room, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, wear: p.wear, look: p.look, t, dt, crouch: p.crouch, state: p.state, act: p.act, swing: p.swing, camera: p.camera, id: p.idShown > t, carrying: p.carrying, lift: p.carryHelper, hands: p.carryHelper ? null : p.hands, light: p.light && !p.carryHelper, hiding: p.hiding, talking: p.talking, up: p.y ?? 0, using: p.using, emote: p.emote, mate: this.mate(view, p) })) { const old = this.people.get(p.id); if (old) { old.dispose(); this.people.delete(p.id); } continue; }
       const f = person(p.id, this.people, p.hue), hold = p.carrying ?? (p.camera ? null : p.hands) ?? (p.light ? 'item.tool.flashlight' : null); this.setHold(f, hold); const mo = hold ? itemModel(hold) : null, carry = !!p.carrying;
       posePerson(f, { t, dt, moving: p.moving, crouch: p.crouch, state: p.state, pitch: p.pitch, carrying: carry, camera: p.camera, light: p.light, held: !!p.hands, long: mo?.hold === 'long' && !carry, swing: p.swing, id: p.idShown > t }); f.solve();
       if (!this.attach(f, view, shown, p.room, p.x, p.z, p.y ?? 0, p.yaw, 1)) continue; f.u.uGl.value.set(0, 0, seed, 1); f.u.uRim.value.set(1, 1, 1, 0.12);
       if (f.hold) { const m = f.hold.matrix; if (carry) { const d = propDef(furnitureProp(p.carrying!)); m.makeTranslation(0, 0.62, -(0.35 + d.d / 2)); m.premultiply(f.mesh.matrixWorld); } else { const L = new THREE.Matrix4(), gun = mo!.hold === 'gun', up = mo!.lay && !gun; L.makeRotationX(gun ? Math.PI / 2 * 0.9 : up ? -0.35 : 0.8); L.setPosition(0.23, up || gun ? 0.86 : 0.8, -0.03); if (p.light && !p.hands) { L.makeRotationX(-Math.PI * 0.95); L.setPosition(0.23, 0.86, -0.02); } m.multiplyMatrices(f.world[HAND_R]!, L); m.premultiply(f.mesh.matrixWorld); } f.hold.matrixWorldNeedsUpdate = true; }
     }
+    if (this.out.k > 0) { const P = view.pose, S = view.self; alive.add(S.id); this.dressed(view, shown, S.id, { room: P.room, x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, wear: S.wear, look: S.look, t, dt, crouch: P.crouch, state: S.state, act: null, swing: -9, camera: false, id: false, carrying: null, hands: S.hands?.itemId ?? null, light: S.light, hiding: false, talking: 0, up: P.y, emote: S.emote }); const me = this.folk.get(S.id); if (me && !this.out.shows) { me.p.root.removeFromParent(); me.p.twin.removeFromParent(); } }
     for (const [id, w] of this.folk) if (!alive.has(id) && !id.startsWith('e:')) { w.p.dispose(); this.folk.delete(id); }
     for (const [id, f] of this.people) if (!alive.has(id)) { f.dispose(); this.people.delete(id); }
     // entities
@@ -411,6 +421,7 @@ class Renderer implements IRenderer {
     for (const e of view.entities) if (e.room === id && e.state !== 'dead' && !e.disguise && !this.beasts.has(e.id)) { const L = lookOf(e.def), s = L.scale || 1, f = rotY(0, -1, e.yaw); if (L.shape === 'grin') { for (let i = 0; i < 6; i++) sp.add(6, e.x + Math.sin(i * 2.1 + t * 0.6) * 0.18, 0.5 + i * 0.22, e.z + Math.cos(i * 2.1 + t * 0.5) * 0.18, 0.85, 0.95, [0.004, 0.004, 0.005], 0.62, 0, i * 3 + Math.floor(t * 8) * 0.13); sp.add(0, e.x + f.x * 0.16, 1.52 * s, e.z + f.z * 0.16, 0.95, 0.62, [0.85, 0.92, 1], 0.05 + 0.07 * e.heat); } else if (L.shape === 'leviathan') { const q = rotY(0, -1.67 * s, e.yaw); sp.add(0, e.x + q.x, 1.94 * s, e.z + q.z, 1.7 * s, 1.7 * s, [0.55, 1, 0.8], 0.6 + 0.15 * Math.sin(t * 1.4)); } else if (L.shape === 'wraith') for (let i = 0; i < 4; i++) sp.add(6, e.x + Math.sin(i * 2 + t) * 0.2, 0.3 + i * 0.3, e.z + Math.cos(i * 2 + t) * 0.2, 1, 0.9, [0.012, 0.014, 0.016], 0.35, 0, i * 4); else if (L.shape === 'window') sp.add(0, e.x + f.x * 0.1, 1.5, e.z + f.z * 0.1, 2.2, 2.4, [0.9, 0.68, 0.32], 0.12); }
     // soft contact shadows for everything that is not baked into the room
     for (const p of view.players) if (p.room === id && p.id !== view.self.id) { const s = p.state === 'alive' ? 0.95 : 1.7; sp.add(7, p.x, 0.012, p.z, s, s, [0, 0, 0], 0.6); }
+    if (this.out.shows && view.pose.room === id) sp.add(7, view.pose.x, 0.012, view.pose.z, 0.95, 0.95, [0, 0, 0], 0.6 * this.out.k);
     for (const e of view.entities) if (e.room === id) { const L = lookOf(e.def); if (L.shape === 'puddle' || L.shape === 'window' || L.shape === 'grin') continue; const s = (L.shape === 'spider' || L.shape === 'limbs' ? 1.9 : L.shape === 'leviathan' ? 3.4 : L.shape === 'quadruped' ? 1.5 : 0.95) * (L.scale || 1); sp.add(7, e.x, 0.012, e.z, s, s, [0, 0, 0], L.shape === 'moth' || L.shape === 'swarm' ? 0.3 : 0.65); }
     for (const g of view.ground) if (g.room === id) { const s = g.itemId.startsWith('furniture.') || g.cache ? 1.2 : 0.42; sp.add(7, g.x, 0.011, g.z, s, s, [0, 0, 0], 0.5); }
     for (const q of this.blows) if (q.room === id && t >= q.at) { const a = t - q.at, u = Math.min(1, a / (q.kind === 'kill' ? 0.75 : 0.5)), soft = q.kind === 'hit' || q.kind === 'kill', n = Math.round((soft ? 8 : 7) * (0.6 + q.power) * (q.kind === 'kill' ? 1.8 : 1));

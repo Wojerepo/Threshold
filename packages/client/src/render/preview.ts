@@ -28,14 +28,14 @@ export function createPreview(canvas: HTMLCanvasElement): Preview {
   const update = () => {
     if (!want || !Person.ready(want.look, wearModels(want.wear))) return; if (!person || body !== want.look.body) { person?.dispose(); person = new Person(glb(bodyFile(want.look))!, glb('characters/anims.glb')!, mats as unknown as Materials); body = want.look.body; stand.add(person.root); held = ''; item = null; }
     person.dress(want.look, wearModels(want.wear)); person.root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-    if (held !== (want.hands ?? '')) { const f = want.hands ? itemFile(want.hands) : null, g = f ? glb(f, 3) : null; if (want.hands && f && !g) return; item?.removeFromParent(); held = want.hands ?? ''; item = null; if (g && !want.hands!.startsWith('furniture.')) { item = new THREE.Group(); for (const p of g.parts) { const m = new THREE.Mesh(p.geo, mats.make(p.mat)); m.applyMatrix4(p.matrix); m.castShadow = true; item.add(m); } person.bone('attach_hand_r')?.add(item); } }
+    if (held !== (want.hands ?? '')) { const f = want.hands ? itemFile(want.hands) : null, g = f ? glb(f, 3) : null; if (want.hands && f && !g) return; item?.removeFromParent(); held = want.hands ?? ''; item = null; if (g && !want.hands!.startsWith('furniture.')) { item = new THREE.Group(); for (const p of g.parts) { const m = new THREE.Mesh(p.geo, mats.make(p.mat)); m.applyMatrix4(p.matrix); m.castShadow = true; item.add(m); } person.bone('attach_hand_r')?.add(item); person.hold = item; } }
   };
   return {
     set(wear, look, hands) { want = { wear, look, hands }; }, rotate(d) { yaw += d; },
     frame(dt) {
       if (dead) return; t += dt; surfaces(); update(); const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height, r = Math.min(globalThis.devicePixelRatio || 1, 2); if (!w || !h) return; if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { gl.setPixelRatio(r); gl.setSize(w, h, false); }
       cam.aspect = w / h; const fit = Math.max(1, 0.46 / cam.aspect); cam.position.set(0, 1.12, 4.9 * fit); cam.lookAt(0, 0.93, 0); cam.updateProjectionMatrix(); (scene.fog as THREE.Fog).near = 5.4 * fit; (scene.fog as THREE.Fog).far = 9 * fit;
-      if (person) { person.root.rotation.y = Math.PI + yaw; person.pose({ t, dt, vf: 0, vs: 0, crouch: false, state: 'alive', pitch: 0.04, act: null, swing: -9, camera: false, film: false, id: false, carrying: false, hands: null, light: false, hiding: false, talking: 0 }); } gl.render(scene, cam);
+      if (person) { person.root.rotation.y = Math.PI + yaw; person.pose({ t, dt, vf: 0, vs: 0, crouch: false, state: 'alive', pitch: 0.04, act: null, swing: -9, camera: false, id: false, item: item ? held : null, light: false, hiding: false, talking: 0 }); } gl.render(scene, cam);
     },
     dispose() { dead = true; person?.dispose(); mats.dispose(); gl.dispose(); },
   };
