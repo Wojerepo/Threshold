@@ -424,6 +424,19 @@
     "shins",
     "forearms"
    ]
+  },
+  "suit_riot": {
+   "file": "characters/suit_riot.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms",
+    "neck"
+   ]
   }
  },
  "bodies": {

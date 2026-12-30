@@ -12,6 +12,11 @@ def _shell_done(g, *a):
     """trims take their weights from whichever layer they sit on, not from the last one made"""
     p = _done(g, *a); L = [(q.V, q.W) for q in g.shells]; g.wkd = cKDTree(np.concatenate([v for v, _ in L])); g.ww = np.concatenate([w for _, w in L]); return p
 Garment._shell_done = _shell_done
+class Multi:
+    """several surfaces read as one"""
+    def __init__(s, *b): s.b = b
+    def ray_cast(s, *a): return min((q.ray_cast(*a) for q in s.b), key=lambda h: 9 if h[0] is None else h[3])
+    def find_nearest(s, *a): return min((q.find_nearest(*a) for q in s.b), key=lambda h: 9 if h[0] is None else h[3])
 handpin = lambda v: np.clip((v[:, 1] - 1.49) / .03, 0, 1) + (np.linalg.norm(np.abs(v) - np.abs(P[JI['hand_l']]), axis=1) < .06) * .8
 def torso_only(lo=.89, hi=1.52, cut=.0): u = P[JI['upperarm_l']] - [.018, 0, 0]; return lambda c: (c[:, 1] > lo) & (c[:, 1] < hi) & ((np.abs(c[:, 0]) - u[0] + cut) * .8 + (c[:, 1] - u[1]) * .6 < 0)
 def sleeves(g, mat, w=.05, r0=.012, r1=.018, d=-.012, t=.004): g.body = bvh(A, BF); wrist_cuff(g, mat, w, r0, r1, d, t=t)
@@ -19,7 +24,7 @@ SHIRT = dict(col=0x6a6f66, scan='terlenka', m=.2, rough=.92, folds=.7, stitch=0x
 NYL = dict(col=0x2c2f31, scan='stretch_poplin', m=.12, rough=.78, folds=.35, stitch=0x55595a, wear=0x6b6f6e, wearing=.5, dirt=.5); PLT = dict(col=0x1d2021, rough=.5, wear=0x83837a, wearing=1.1, dirt=.55, dust=.4, fn=scuff); WB = {**WEBB, 'col': 0x26282a}
 def under(g, shirt='shirt', tr=3000, ez=None):
     """shirt and trousers below"""
-    trousers(g, 'trouser', None, cargo='trouser', tris=tr); tb = g.bv
+    trousers(g, 'trouser', None, cargo='trouser', tris=tr); tb = g.tb = g.bv
     g.shell(top(.90), ez or easef(.014, .021, 0, cuff=.010, waist=.014, shoulder=.012), shirt, grow=.07, bend=.7, tris=4000, over=(tb, .004), pin=handpin, seed=71); g.sb = g.bv; sleeves(g, shirt, .045, .010, .015); return g.sb
 def straps(g, mat, w=.055, x=.10, t=.008, lift=.004, y=1.40):
     """over the shoulder, front to back"""
@@ -69,7 +74,7 @@ def shell_limb(g, s, a, b, f, mat, w, h, t, out, bv=None):
     if k: g.patch(k[0], d, w, h, mat, t=t, bulge=.014, r=.03, up=-ax, nu=6, nv=6)
 def suit_riot():
     g = Garment('suit_riot'); g.mats = {'shirt': {**SHIRT, 'col': 0x23262a, 'stitch': 0x43474b, 'wear': 0x5a5e62}, 'trouser': {**TROU, 'col': 0x212327, 'stitch': 0x43474b, 'wear': 0x565a60}, 'pad': dict(col=0x2a2d31, scan='scuba_suede', m=.1, rough=.95, stitch=0x4d5257, dirt=.6), 'shell': {**PLT, 'col': 0x16181a}, 'web': WB, 'buckle': PLA, 'metal': MET}
-    sb = under(g, ez=easef(.018, .024, 0, cuff=.012, waist=.018, shoulder=.014)); g.shell(torso_only(.95, 1.50, .012), easef(.040, .034, 0, waist=.038, shoulder=.030), 'pad', grow=.02, bend=6, tris=3000, sim=False, over=(sb, .008), smooth=10, hem=.02)
+    sb = under(g, ez=easef(.018, .024, 0, cuff=.012, waist=.018, shoulder=.014)); g.shell(torso_only(.95, 1.50, .012), easef(.040, .034, 0, waist=.038, shoulder=.030), 'pad', grow=.02, bend=6, tris=3000, sim=False, over=(sb, .008), smooth=10, hem=.02); g.bv = Multi(g.bv, g.sb, g.tb)
     for z in (1, -1):
         for y, w, h in ((1.36, .30, .17), (1.215, .285, .12), (1.09, .265, .12)): plate(g, 0, y, w, h, 'shell', z=z, t=.022, bulge=.016, r=.03)
     for y in (1.09, 1.215): side_wrap(g, y, 'web', .036, t=.005)
@@ -105,7 +110,7 @@ def helmet_ballistic():
         p = E(s * 95, 50, 1.004); d = direc(s * 95., 50.); g.box(p, (nz(np.cross([0, 1, 0], d)), nz(np.cross(d, np.cross([0, 1, 0], d))), d), (.075, .045, .004), 'velc', .002, 'head')
     p = E(0, 27, 1.03); d = nz(np.array([0, .36, 1.])); A3 = ((1, 0, 0), nz(np.cross(d, [1, 0, 0])), d); g.box(p, A3, (.052, .056, .008), 'plast', .003, 'head'); g.box(p + d * .006, A3, (.026, .036, .008), 'plast', .003, 'head'); p = E(180, 12, 1.02); g.box(p, ((-1, 0, 0), (0, 1, 0), (0, 0, -1)), (.085, .045, .024), 'velc', .008, 'head'); p = E(0, 78, 1.004); g.box(p, ((1, 0, 0), (0, 0, -1), (0, 1, 0)), (.09, .10, .004), 'velc', .002, 'head'); chin(g, 'web', x=.120, y0=1.70); hdone(g, stitch=False)
 def helmet_riot():
-    g = G('helmet_riot'); g.headlike = True; g.mats = {'shell': dict(col=0x202428, rough=.36, wear=0x7c8084, wearing=.8, dirt=.5, dust=.5, fn=scuff), 'plast': {**PLA, 'col': 0x17191a}, 'visor': dict(col=0xb8c8cc, glass=.16, rough=.06), 'web': WB, 'pad': dict(col=0x24272a, scan='scuba_suede', m=.08, rough=.95, stitch=0x474c50, dirt=.5), 'metal': MET, 'lift': dict(col=0x2a2d2f, rough=.6)}
+    g = G('helmet_riot'); g.headlike = True; g.mats = {'shell': dict(col=0x202428, rough=.36, wear=0x7c8084, wearing=.8, dirt=.5, dust=.5, fn=scuff), 'plast': {**PLA, 'col': 0x17191a}, 'visor': dict(col=0xb8c8cc, glass=.09, rough=.06), 'web': WB, 'pad': dict(col=0x24272a, scan='scuba_suede', m=.08, rough=.95, stitch=0x474c50, dirt=.5), 'metal': MET, 'lift': dict(col=0x2a2d2f, rough=.6)}
     c = (0, 1.69, .030); K = dict(rx=.136, ry=.134, rz=.172); low = lambda a: 22 - 46 * np.clip((np.abs(((np.asarray(a, float) + 180) % 360) - 180) - 62) / 46., 0, 1); dome(g, 'shell', low, thick=.010, n=64, c=c, **K); C0 = np.array(c); E = lambda a, e, k=1.0: C0 + direc(float(a), float(e)) * np.array([K['rx'], K['ry'], K['rz']]) * k; az = np.linspace(-180, 180, 64, endpoint=False); g.tube(np.array([E(a, float(low(a)), .99) for a in az]), .0055, 'plast', 7, 64, closed=True, rigid='head', smooth=False)
     R_ = []
     for e in (30, 24, 14, 4, -6, -16, -26, -34, -38): a = np.linspace(-76, 76, 34); k = 1.20 + .20 * np.clip((20 - e) / 58, 0, 1) * np.cos(np.radians(a)) ** 1.5 - .05 * (e > 26); R_.append(C0 + direc(a, e + 0 * a) * np.array([K['rx'], K['ry'], K['rz']]) * (k - .10 * (np.abs(a) / 76.) ** 4)[:, None])
