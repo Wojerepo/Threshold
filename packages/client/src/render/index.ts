@@ -124,7 +124,7 @@ class Renderer implements IRenderer {
     this.gl.info.reset();
   }
 
-  private fell = 0; private thud = 0; private out = new Outside();
+  private fell = 0; private thud = 0; private out = new Outside(); private bodied = false; private nothing = new THREE.Scene();
   private camera(view: GameView, dt: number): { q: THREE.Quaternion; pos: V3 } {
     const s = this.set, p = view.pose, self = view.self, sw = s.cameraSway, load = clamp((self.weight / Math.max(1, self.cap) - 0.55) / 0.6), tired = clamp(1 - self.stamina / 35), t = this.time;
     if (p.air) this.fell += dt; else { if (this.fell > 0.15) this.thud = Math.min(1, this.fell * 1.4); this.fell = 0; } this.thud *= Math.exp(-dt * 9); // knees take the landing
@@ -132,7 +132,7 @@ class Renderer implements IRenderer {
     const b = s.headBob ? this.bobK * (1 + load * 0.6) * (1 - this.camK * 0.5) : 0, foot = Math.abs(Math.sin(this.walk)), y = b * (0.034 * (foot - 0.6)) - b * load * 0.018 * Math.max(0, 1 - foot * 4), lx = b * 0.016 * Math.cos(this.walk);
     const br = Math.sin(t * lerp(1.25, 3.3, tired)), pitch = p.pitch + sw * (br * (0.0016 + tired * 0.011) + load * 0.004 * Math.sin(t * 0.9)) + b * 0.0035 * Math.sin(this.walk * 2) * sw - this.punch * this.punch * 0.022 * (s.headBob ? 1 : 0.3), yaw = p.yaw + this.punch * this.punch * 0.009 * (s.headBob ? 1 : 0) + sw * (0.0014 * Math.sin(t * 0.61) + tired * 0.006 * Math.sin(t * 1.7) + load * 0.006 * Math.sin(this.walk));
     const roll = b * sw * (0.0035 + load * 0.014) * Math.cos(this.walk) + this.downK * 0.42 + sw * view.self.corruption.sanity * s.glitch * 0.02 * Math.sin(t * 0.43); const off = rotY(lx, 0, p.yaw), e = new THREE.Euler(pitch, yaw, roll, 'YXZ');
-    this.eye = { x: p.x + off.x, y: p.eye + y - (s.headBob ? this.thud * 0.11 : 0) + sw * br * tired * 0.008 - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), z: p.z + off.z }; const q = new THREE.Quaternion().setFromEuler(e); this.out.update(view, sw, dt); return { q, pos: this.out.place(view, q, [this.eye.x, this.eye.y, this.eye.z], (p.y ?? 0) - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), dt) };
+    this.eye = { x: p.x + off.x, y: p.eye + y - (s.headBob ? this.thud * 0.11 : 0) + sw * br * tired * 0.008 - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), z: p.z + off.z }; const q = new THREE.Quaternion().setFromEuler(e); if (this.frame % 90 === 5 || self.emote) this.bodied = Person.ready(self.look, wearModels(self.wear)); /* fetched ahead of the first emote */ this.out.update(view, sw, dt, this.bodied); return { q, pos: this.out.place(view, q, [this.eye.x, this.eye.y, this.eye.z], (p.y ?? 0) - poolDrop(view.rooms.get(p.room), p.x, p.z, false, p.y), dt) };
   }
   private room(view: GameView, r: RoomInst): RoomBuild {
     const sig = r.floorId === 'hub' ? hubSig(view.base) : ''; let b = this.builds.get(r.id); if (b && b.rev === r.rev && b.sig === sig && b.inst.seed === r.seed && b.inst.floorId === r.floorId && b.inst.moduleId === r.moduleId && !(this.stale.has(r.id) && this.rebuilt !== this.frame && (this.rebuilt = this.frame, true))) { b.inst = r; b.used = this.frame; return b; }
@@ -203,7 +203,7 @@ class Renderer implements IRenderer {
       if (sp.n || n.b.trans.children.length > 1) { this.bind(L ? n.rect : null); this.gl.render(n.b.trans, n.cam); } sp.mesh.removeFromParent(); for (const f of this.fillPool) f.removeFromParent(); this.ghostObj?.removeFromParent();
     }
     // first-person hands, then the single MSAA resolve
-    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); const raw = this.gl.getContext() as WebGL2RenderingContext; raw.depthRange(0, 0.02); if (this.out.k < 0.08) this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK }); raw.depthRange(0.02, 1);
+    this.uniforms(view, root, dl, true); this.mats.stencil(0, 0); this.bind(null, true); const raw = this.gl.getContext() as WebGL2RenderingContext; raw.depthRange(0, 0.02); if (this.out.k < 0.08) this.vm.draw(this.gl, view, root.cam, { dt, time: this.time, tick: this.tick, walk: this.walk, bob: this.set.headBob ? this.bobK : 0, sway: this.set.cameraSway, cam: this.camK, down: this.downK }); else this.gl.render(this.nothing, root.cam); /* the resolve hangs on this last draw, hands or no hands */ raw.depthRange(0.02, 1);
     this.uniforms(view, root, dl); const pf = b0.pal.fogDensity; this.hazeRoom = start.id; this.hazeIn += (1 - this.hazeIn) * (1 - Math.exp(-dt * 1.6)); /* the air ahead changes with the room: ease it in */ this.post.atmosphere(root.cam, this.hazeIn * (0.006 + Math.min(pf, 0.12) * 0.075 + (start.features.steam ? 0.02 : 0)) * (b0.outdoor ? 0.6 : 1));
   }
   private ready: string | null = null;

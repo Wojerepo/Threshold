@@ -15,8 +15,8 @@ export function freeReach(r: RoomInst, boxes: Obb[], a: THREE.Vector3, d: THREE.
 }
 export class Outside {
   /** 0 behind the eyes, 1 all the way out */ k = 0; private t = 0; private len = 0; private low = 0;
-  update(view: GameView, sway: number, dt: number) {
-    const e = view.self.emote, d = emoteDef(e?.id), on = !!d && !d.walk && sway > 0 && !still?.matches && view.self.state === 'alive'; this.t = clamp(this.t + (on ? dt / 0.8 : -dt / 0.5)); this.k = ease(this.t); this.low += ((e?.id === 'sit' ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 3)); if (!this.k) this.len = 0;
+  update(view: GameView, sway: number, dt: number, body: boolean) {
+    const e = view.self.emote, d = emoteDef(e?.id), on = !!d && !d.walk && body && sway > 0 && !still?.matches && view.self.state === 'alive'; this.t = clamp(this.t + (on ? dt / 0.8 : -dt / 0.5)); this.k = ease(this.t); this.low += ((e?.id === 'sit' ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 3)); if (!this.k) this.len = 0;
   }
   /** Move the camera from the eye. Returns the new place; `q` is turned to match. */
   place(view: GameView, q: THREE.Quaternion, eye: readonly [number, number, number], floor: number, dt: number): [number, number, number] {
