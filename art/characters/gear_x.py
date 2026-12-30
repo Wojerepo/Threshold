@@ -182,7 +182,7 @@ def boots_wellington():
     for sg in (1, -1): g.ring((sg * .163, .415, .02), (0, 1, 0), .024, 'band', t=.004, seg=28, rmax=.22, lift=.001); g.ring((sg * .172, .285, .02), (0, 1, 0), .010, 'rub', t=.003, seg=28, rmax=.22)
     g.finish(1024, 'feet', ('feet', 'shins'), stitch=False, meta={'over': True})
 def boots_slippers():
-    g = G('boots_slippers'); g.mats = {'felt': dict(col=0x6a2a24, scan='wool_boucle', m=.10, bump=.6, rough=1, dirt=.55, fn=check(0x2f6a4a, 0xe0c878, .026)), 'fur': dict(col=0xb0a488, scan='curly_teddy_natural', m=.10, rough=1, vary=1.2, mottle=.5), 'sole': dict(col=0x4a4034, rough=.95, dirt=.7), 'pom': dict(col=0xb8ac90, scan='curly_teddy_natural', m=.06, rough=1)}
+    g = G('boots_slippers'); g.mats = {'felt': dict(col=0x4a5a3a, scan='wool_boucle', m=.10, bump=.6, rough=1, dirt=.55), 'fur': dict(col=0xb0a488, scan='curly_teddy_natural', m=.10, rough=1, vary=1.2, mottle=.5), 'sole': dict(col=0x4a4034, rough=.95, dirt=.7), 'pom': dict(col=0xb8ac90, scan='curly_teddy_natural', m=.06, rough=1)}
     boot(g, .088, .011, 'felt', sole_h=.022, welt=.004, shaft=.011, toe=.010, heel=False, smooth=14)
     for sg in (1, -1): g.ring((sg * .194, .080, .022), (0, 1, -.18), .024, 'fur', t=.012, seg=26, rmax=.14, lift=.001); c, n = g.at(sg * .20, .30, 1, axis=(0, -1, 0)) if False else (np.array([sg * .200, .088, .135]), nz(np.array([0, .8, .6]))); fur(g, c + np.stack([np.cos(np.arange(8) * .785) * .006, 0 * np.arange(8), np.sin(np.arange(8) * .785) * .006], 1), 'pom', .009, .026, 70, 5, rigid=f"foot_{'l' if sg > 0 else 'r'}")
     g.finish(512, 'feet', ('feet',), stitch=False)

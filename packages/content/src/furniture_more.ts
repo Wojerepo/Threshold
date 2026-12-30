@@ -1,6 +1,7 @@
 /** Furniture for people who mean to stay. Props are in shared/props_x.ts, models in render/places_x.ts. */
 import type { FurnitureDef, ItemDef, PropKind, RequisitionDef, RoomModuleDef } from '@threshold/shared';
 import { propDef } from '@threshold/shared';
+import { PROP_HAULS } from './archive.ts';
 import { furn } from './furniture.ts';
 
 const C = 'item.component.', SCRAP = `${C}scrap`, WIRE = `${C}wiring`, WOOD = `${C}wood`, CLOTH = `${C}cloth`, ELEC = `${C}electronics`, BOLT = `${C}fasteners`, GLASS = `${C}glass`, MOTOR = `${C}motor`, LEATHER = `${C}leather`, VALVE = `${C}valve`, SPRING = `${C}springs`;
@@ -31,7 +32,7 @@ export const FURNITURE_MORE: ItemDef[] = [
   // company
   furn('clock.standing', 'Standing Clock', 'home_clock_tall', 40, 92, 'rare', 'Keeps time, of a kind. Strong passive comfort.', 'It strikes thirteen, quietly, as though hoping to get away with it.', { twoPlayer: true, sanity: 0.7, salvage: { [WOOD]: 4, [SPRING]: 2, [GLASS]: 1 }, floors: '4 5 9', req: req(6, 320, { [SPRING]: 2, [WOOD]: 2 }) }),
   furn('player.record', 'Record Player', 'home_record_player', 9, 62, 'uncommon', 'Slow waltzes while powered. Strong comfort.', 'It came with one record. Both sides are the first side.', { draw: 0.5, sanity: 0.8, light: { color: 0xffb468, intensity: 0.2, range: 2 }, salvage: { [VALVE]: 1, [WOOD]: 1, [MOTOR]: 1 }, floors: '5 9 11', req: req(10, 240, { [VALVE]: 1, [WIRE]: 1 }) }),
-  furn('tank.fish', 'Fish Tank', 'home_fish_tank', 42, 88, 'rare', 'Bubbles and blue light while powered. The best company in the base.', 'Four fish. You bought no fish. They all turn round when the lamp goes on, and seem pleased.', { twoPlayer: true, draw: 0.6, sanity: 1.0, light: { color: 0x7fd0e8, intensity: 0.6, range: 4.5 }, salvage: { [GLASS]: 4, [SCRAP]: 2, [MOTOR]: 1 }, floors: '4 5 9', req: req(6, 340, { [GLASS]: 3, [MOTOR]: 1 }) }),
+  furn('tank.fish', 'Fish Tank', 'home_fish_tank', 42, 88, 'rare', 'Bubbles and blue light while powered. The best company in the base.', 'Four fish. You bought no fish. They all turn round when the lamp goes on, and seem pleased.', { twoPlayer: true, draw: 0.6, sanity: 1.0, light: { color: 0x7fd0e8, intensity: 0.6, range: 4.5 }, salvage: { [GLASS]: 4, [SCRAP]: 2, [MOTOR]: 1 }, floors: '5 9', req: req(6, 340, { [GLASS]: 3, [MOTOR]: 1 }) }),
   furn('table.pinball', 'Pin Table', 'home_pinball', 78, 118, 'rare', 'Lights, bells and an argument about whose turn it is. Strong comfort while powered.', 'MOON HOTEL, three balls a play. The high score is yours, from before you got here.', { twoPlayer: true, draw: 1.5, sanity: 1.1, light: { color: 0xff9a5a, intensity: 0.6, range: 4 }, salvage: { [ELEC]: 2, [WIRE]: 3, [GLASS]: 1, [SCRAP]: 3 }, floors: '', req: req(5, 420, { [ELEC]: 2, [WIRE]: 2 }) }),
   furn('heater.bar', 'Bar Heater', 'home_heater', 7, 30, 'common', 'Two red bars and a lot of comfort for the size of it. Hungry.', 'It ticks as it warms, and ticks as it cools, and ticks.', { draw: 2, sanity: 0.6, light: { color: 0xff5a28, intensity: 0.55, range: 3 }, salvage: { [SCRAP]: 1, [WIRE]: 2 }, floors: '', req: req(18, 120, { [WIRE]: 2 }) }),
   // light, each its own colour
@@ -55,8 +56,8 @@ export function placeFinds(floorId: string, modules: RoomModuleDef[]) {
   for (const it of FURNITURE_MORE) {
     if (!it.sourceFloors.includes(floorId)) continue;
     const kind = it.furniture!.prop, d = propDef(kind), twins = STANDS_FOR[it.id.replace('furniture.', '')] ?? [];
-    const spots = twins.flatMap(k => { const t = propDef(k); return d.w > t.w + 0.41 || d.d > t.d + 0.05 || (d.solid && !t.solid) ? [] : modules.filter(m => m.role !== 'threshold').flatMap(m => m.props.flatMap((p, i) => (p.kind === k && !p.subject && !p.haul && !p.noHaul ? [{ m, i }] : []))); });
+    const spots = twins.flatMap(k => { const t = propDef(k); return d.w > t.w + 0.41 || d.d > t.d + 0.05 || (d.solid && !t.solid) ? [] : modules.filter(m => m.role !== 'threshold').flatMap(m => m.props.flatMap((p, i) => (p.kind === k && !p.subject && (!p.haul || p.haul === PROP_HAULS[k]) && !p.noHaul ? [{ m, i }] : []))); });
     const s = spots.sort((a, b) => (b.m.minDepth ?? 0) - (a.m.minDepth ?? 0))[0];
-    if (s) s.m.props[s.i] = { ...s.m.props[s.i]!, kind };
+    if (s) { const { haul: _, ...was } = s.m.props[s.i]!; s.m.props[s.i] = { ...was, kind }; }
   }
 }

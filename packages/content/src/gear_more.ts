@@ -6,7 +6,15 @@ import { item, req } from './items.ts';
 const pack = (slug: string, name: string, slot: 'rig' | 'backpack', w: number, h: number, kg: number, value: number, rarity: ItemDef['rarity'], description: string, x: Parameters<typeof item>[7] = {}): ItemDef =>
   item(`item.pack.${slug}`, name, 'pack', kg, value, rarity, description, { size: [slot === 'rig' ? 2 : 3, slot === 'rig' ? 2 : 3], pack: { slot, w, h }, ...x });
 
-export const GEAR_MORE: ItemDef[] = [
+const C = 'item.component.', K = { leather: `${C}leather`, scrap: `${C}scrap`, cloth: `${C}cloth`, glass: `${C}glass`, wood: `${C}wood`, filter: `${C}filter`, wiring: `${C}wiring` };
+/** What a piece comes apart into where the usual answer for its slot would be wrong. */
+const PARTS: Record<string, Record<string, number>> = {
+  mask_welder: { [K.scrap]: 2, [K.filter]: 1 }, mask_beak: { [K.leather]: 2, [K.glass]: 1 }, mask_goggles: { [K.cloth]: 1, [K.glass]: 1 },
+  miner_helmet: { [K.leather]: 1, [K.wiring]: 1, [K.scrap]: 1 }, rain_hat: { [K.cloth]: 1 }, ear_defenders: { [K.scrap]: 1 }, watch_cap: { [K.cloth]: 1 }, flat_cap: { [K.cloth]: 1 },
+  coat_oilskin: { [K.cloth]: 4, [K.leather]: 1 }, poncho: { [K.cloth]: 5 }, robe_hotel: { [K.cloth]: 4 }, gloves_welder: { [K.leather]: 2 },
+  boots_wellington: { [K.scrap]: 1 }, boots_clogs: { [K.wood]: 1, [K.leather]: 1 }, satchel: { [K.leather]: 1, [K.cloth]: 1 }, vest_cork: { [K.wood]: 1, [K.cloth]: 2 }, key_ring: { [K.scrap]: 2 }, umbrella: { [K.cloth]: 1, [K.scrap]: 1 },
+};
+const WARDROBE: ItemDef[] = [
   // respirators with a face of their own
   g('mask_goggles', 'Scarf and Goggles', 'head', 0.35, 14, 'common', { gas: 0.35, filter: 420, visor: 'round', sanity: 1.02 }, 'A check scarf, a charcoal pad, and goggles off a motorcycle nobody has found yet. Smells of soup.', { loot: ['car locker suitcase', 0.45], rc: [18, 48] }),
   g('mask_welder', 'Welding Mask', 'head', 1.6, 48, 'uncommon', { gas: 0.6, filter: 900, armor: 0.08, visor: 'half', sanity: 1.06, thirst: 1.05 }, 'A steel plate with a dark window, and a respirator behind it. You see less. You are also seen less, which seems fair.', { loot: ['toolbox locker crate', 0.3, 1], floors: '1 2 3 11 17 34', rc: [8, 180] }),
@@ -32,7 +40,7 @@ export const GEAR_MORE: ItemDef[] = [
   g('gloves_mitts', 'Boiled Wool Mitts', 'hands', 0.15, 10, 'common', { cold: 0.16 }, 'Warm as a loaf. You will be pointing with your whole hand.', { loot: ['dresser car suitcase', 0.35], floors: '5 6 7 9 80', rc: [14, 36] }),
   // feet. The names of the models begin with boots_ so that they are heard as footwear.
   g('boots_wellington', 'Yellow Wellingtons', 'feet', 1.7, 15, 'common', { sealed: 0.16, noise: 1.06 }, 'Bright, tall, slightly too big. There is a name in marker pen inside, and a year that has not been.', { loot: ['locker crate poolbin', 0.4], floors: '1 7 9 10 11 34 37', rc: [16, 52] }),
-  g('boots_slippers', 'Tartan Slippers', 'feet', 0.4, 12, 'common', { noise: 0.68, cold: 0.05, sanity: 0.96, speed: 0.99 }, 'Fleece cuff, bobble on the toe. Nothing has ever heard you coming, and one or two things have been very sorry.', { loot: ['dresser suitcase', 0.4], floors: '5 9 16 40', rc: [14, 46] }),
+  g('boots_slippers', 'Fleece Slippers', 'feet', 0.4, 12, 'common', { noise: 0.68, cold: 0.05, sanity: 0.96, speed: 0.99 }, 'Green felt, warm cuff, a bobble on the toe. Nothing has ever heard you coming, and one or two things have been very sorry.', { loot: ['dresser suitcase', 0.4], floors: '5 9 16 40', rc: [14, 46] }),
   g('boots_clogs', 'Wooden Clogs', 'feet', 1.3, 14, 'uncommon', { armor: 0.04, noise: 1.18 }, 'Carved from one piece each. They announce you. Somewhere further along, they are answered.', { loot: ['crate barrel dresser', 0.28], floors: '9 10 46 52 128', rc: [10, 56] }),
   // accessories
   g('vest_hivis', 'Reflective Vest', 'accessory', 0.25, 9, 'common', { sanity: 0.97 }, 'Orange mesh, two bright bands. Everyone assumes you are fixing it.', { size: [2, 2], loot: ['locker car toolbox', 0.5], rc: [22, 30] }),
@@ -41,6 +49,7 @@ export const GEAR_MORE: ItemDef[] = [
   g('key_ring', 'Caretaker\'s Key Ring', 'accessory', 0.5, 16, 'common', { noise: 1.05, sanity: 0.93 }, 'Thirteen keys on a ring the size of a saucer. None of them open anything. It is very hard to feel lost while carrying it.', { loot: ['desk locker corpse', 0.35], floors: '0 1 4 5 16 20 33', rc: [12, 54] }),
   g('umbrella', 'Furled Umbrella', 'accessory', 0.6, 14, 'common', { sanity: 0.96 }, 'Hung from the belt like a sword. Nobody has opened it indoors, and it is always indoors.', { size: [1, 3], loot: ['car locker suitcase', 0.35], floors: '4 5 9 11 33 36', rc: [14, 48] }),
   // carrying things
-  pack('rig_apron', 'Carpenter\'s Apron', 'rig', 4, 2, 0.9, 38, 'uncommon', 'Thick hide from collar to thigh, with a pocket for every pencil you will ever lose.', { loot: ['toolbox locker crate', 0.25], floors: '1 2 3 9 11 34 52', req: req(12, 135, 1, undefined, { 'item.component.leather': 3 }) }),
-  pack('backpack_basket', 'Wicker Pack Basket', 'backpack', 5, 5, 1.4, 42, 'uncommon', 'Woven willow with leather straps and a cloth over the top. Things settle to the bottom of it, and the bottom is a little further down than it looks.', { loot: ['crate barrel car', 0.22], floors: '8 9 10 46 52 128', req: req(12, 150, 1, undefined, { 'item.component.wood': 3, 'item.component.leather': 1 }) }),
+  pack('rig_apron', 'Carpenter\'s Apron', 'rig', 4, 2, 0.9, 38, 'uncommon', 'Thick hide from collar to thigh, with a pocket for every pencil you will ever lose.', { loot: ['toolbox locker crate', 0.25], floors: '1 2 3 9 11 34 52', req: req(12, 135, 1, undefined, { 'item.component.leather': 3 }), salvage: { [K.leather]: 3 } }),
+  pack('backpack_basket', 'Wicker Pack Basket', 'backpack', 5, 5, 1.4, 42, 'uncommon', 'Woven willow with leather straps and a cloth over the top. Things settle to the bottom of it, and the bottom is a little further down than it looks.', { loot: ['crate barrel car', 0.22], floors: '8 9 10 46 52 128', req: req(12, 150, 1, undefined, { 'item.component.wood': 3, 'item.component.leather': 1 }), salvage: { [K.wood]: 2, [K.leather]: 1 } }),
 ];
+export const GEAR_MORE: ItemDef[] = WARDROBE.map(i => (PARTS[i.id.slice(10)] ? { ...i, salvage: PARTS[i.id.slice(10)]! } : i));
