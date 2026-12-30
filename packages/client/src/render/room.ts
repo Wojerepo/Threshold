@@ -73,12 +73,12 @@ export interface RoomBuild {
 }
 
 /** Furniture installed in the base, normalised for drawing. */
-export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; level?: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean } | null; seed: number; /** height of whatever it stands on */ up: number }
+export interface HubItem { uid: string; kind: string; x: number; z: number; rot: number; powered: boolean; on: boolean; condition: number; level?: number; def: ItemDef | undefined; cable: { x: number; z: number; damaged: boolean; id: string } | null; seed: number; /** height of whatever it stands on */ up: number }
 export function hubItems(base: BaseView | null): HubItem[] {
   if (!base) return [];
   return base.furniture.map(f => {
     const def = itemDef(f.itemId), o = f.cable ? base.outlets.find(q => q.id === f.cable!.outlet) : undefined;
-    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, ...(def?.furniture?.fuelCap ? { level: Math.ceil(((f.fuel ?? 0) / def.furniture.fuelCap) * 10) / 10 } : {}), def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged } : null, seed: hashString(f.uid), up: furnitureTop(base.furniture, id => itemDef(id)?.furniture, def?.furniture, f.x, f.z, f.uid) };
+    return { uid: f.uid, kind: furnitureProp(f.itemId), x: f.x, z: f.z, rot: f.rot, powered: !!f.powered, on: f.on, condition: f.condition ?? 1, ...(def?.furniture?.fuelCap ? { level: Math.ceil(((f.fuel ?? 0) / def.furniture.fuelCap) * 10) / 10 } : {}), def, cable: o ? { x: o.x, z: o.z, damaged: !!f.cable!.damaged, id: f.cable!.itemId } : null, seed: hashString(f.uid), up: furnitureTop(base.furniture, id => itemDef(id)?.furniture, def?.furniture, f.x, f.z, f.uid) };
   });
 }
 const GUESS: [RegExp, string][] = [[/desk/, 'desk'], [/chair\.office/, 'office_chair'], [/armchair/, 'armchair'], [/chair/, 'chair'], [/cabinet/, 'filing_cabinet'], [/cooler/, 'water_cooler'], [/vending/, 'vending_machine'], [/plant/, 'plant'], [/shelf/, 'shelf'], [/locker/, 'locker'], [/generator/, 'generator'], [/workbench/, 'workbench'], [/table/, 'table'], [/bed/, 'bed'], [/mattress/, 'mattress'], [/couch/, 'couch'], [/lamp\.desk/, 'desk_lamp'], [/lamp/, 'floor_lamp'], [/rug/, 'rug'], [/tv/, 'tv'], [/fridge/, 'fridge'], [/freezer/, 'freezer'], [/stove/, 'stove'], [/hydroponics/, 'hydroponics'], [/radio/, 'radio_set'], [/battery/, 'battery_bank'], [/purifier/, 'purifier_unit'], [/compost/, 'compost_bin']];
@@ -396,15 +396,17 @@ function hubDecor(g: Geo, inst0: RoomInst, h: number, r: Rng, shape: Shape, floo
   }
   g.pop();
 }
+/** Each kind of cord has its own colour, in the hand and on the floor: short ones cream, extensions orange. */
+export const cordColor = (id: string) => (/extension/.test(id) ? 0xc4622a : 0xd8cfb0);
 function cable(g: Geo, it: HubItem, r: Rng) {
   const o = it.cable!, q = rotY(0, -0.2, it.rot), ax = it.x + q.x, az = it.z + q.z, L = Math.hypot(o.x - ax, o.z - az), n = Math.max(10, Math.round(L * 9)), nx = -(o.z - az) / (L || 1), nz = (o.x - ax) / (L || 1), p = r.next() * 6, pts: [number, number, number][] = [[ax, it.up + (it.up ? 0.05 : 0.32), az], [ax, it.up ? it.up * 0.5 : 0.12, az]]; if (it.up) pts.push([ax, 0.04, az]);
   for (let i = 1; i < n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * (0.16 * Math.sin(t * 7 + p) + 0.1 * Math.sin(t * 15 + p * 2)); pts.push([lerp(ax, o.x, t) + nx * s, 0.014, lerp(az, o.z, t) + nz * s]); }
-  pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : r.pick([0xc4622a, 0x2a2a2a, 0xd8cfb0]), { gloss: 0.35 }).tube(pts, 0.011, 6);
+  pts.push([o.x, 0.05, o.z], [o.x, 0.28, o.z]); g.paint(T.flat, o.damaged ? 0x3a2a20 : cordColor(o.id), { gloss: 0.35 }).tube(pts, 0.011, 6);
   if (o.damaged) { const m = pts[Math.floor(pts.length / 2)]!; g.paint(T.flat, 0xc87a4a, { gloss: 0.9 }); for (let i = 0; i < 4; i++) g.tube([[m[0], 0.02, m[2]], [m[0] + r.range(-0.06, 0.06), 0.05, m[2] + r.range(-0.06, 0.06)]], 0.003, 3); }
 }
 function outlet(g: Geo, inst: RoomInst, o: { x: number; z: number; kind: string }, base: BaseView) {
   if (o.kind === 'strip') { g.push(o.x, 0, o.z); g.paint(T.flat, 0xd8d2bd, { gloss: 0.4 }).box(0, 0, 0, 0.36, 0.045, 0.08, 0.01); g.paint(T.flat, 0x2a2620); for (let i = 0; i < 4; i++) g.box(-0.12 + i * 0.075, 0.045, 0, 0.03, 0.002, 0.03, 0); g.paint(T.flat, 0xff5030, { em: 0.8, grime: 0 }).box(0.155, 0.045, 0, 0.02, 0.008, 0.03, 0); g.pop(); return; }
-  const q = nearestWall(base, o.x, o.z); g.push(q.x - q.nx * 0.1, 0, q.z - q.nz * 0.1, Math.atan2(q.nx, q.nz)); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.5 }).box(0, 0.24, 0.035, 0.13, 0.19, 0.05, 0.01); g.paint(T.flat, 0xe0dac4, { gloss: 0.4 }).box(0, 0.255, 0.064, 0.1, 0.16, 0.008, 0.003); g.paint(T.flat, 0x1e1a16); for (const y of [0.29, 0.365]) g.box(-0.018, y, 0.069, 0.008, 0.028, 0.002, 0).box(0.018, y, 0.069, 0.008, 0.028, 0.002, 0); g.paint(T.rust, 0x9a9080).cyl(0, 0.43, 0.03, 0.013, 0.013, inst.h - 0.43, 6, false); g.pop();
+  const q = nearestWall(base, o.x, o.z); g.push(q.x - q.nx * 0.1, 0, q.z - q.nz * 0.1, Math.atan2(q.nx, q.nz)); g.paint(T.paintmetal, 0x8a8a80, { gloss: 0.5 }).box(0, 0.24, 0.035, 0.13, 0.19, 0.05, 0.01); g.paint(T.flat, 0xe0dac4, { gloss: 0.4 }).box(0, 0.255, 0.064, 0.1, 0.16, 0.008, 0.003); g.paint(T.flat, 0x1e1a16); for (const y of [0.29, 0.365]) g.box(-0.018, y, 0.069, 0.008, 0.028, 0.002, 0).box(0.018, y, 0.069, 0.008, 0.028, 0.002, 0); g.paint(T.flat, 0x777a76, { gloss: 0.55 }).cyl(0, 0.43, 0.03, 0.016, 0.016, inst.h - 0.43, 8, false); for (const y of [0.8, 1.6]) g.box(0, y, 0.025, 0.07, 0.03, 0.03, 0.004); g.pop();
 }
 
 // ------------------------------------------------------------------------------------------------ baking

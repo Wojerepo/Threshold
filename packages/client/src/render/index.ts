@@ -11,7 +11,7 @@ import type { GameView, IRenderer } from '../contracts.ts';
 import { T, buildTextures } from './textures.ts';
 import { Geo } from './geo.ts';
 import { Materials, MAX_D, MAX_L, U } from './materials.ts';
-import { settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, disposeRoom, furnitureProp, hubSig, itemDef, lampLin, lin, paletteOf, wallYaw, type RoomBuild, sunDir } from './room.ts';
+import { cordColor, settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, disposeRoom, furnitureProp, hubSig, itemDef, lampLin, lin, paletteOf, wallYaw, type RoomBuild, sunDir } from './room.ts';
 import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, poseEntity, posePerson } from './chars.ts';
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
@@ -219,12 +219,12 @@ class Renderer implements IRenderer {
   /** Loose cords: from the machine, along the floor, up into the hand of whoever holds the plug. */
   private cords(view: GameView, shown: Set<RoomBuild>) {
     const b = this.builds.get('hub'), live = new Set<string>(); if (b && shown.has(b) && view.base) {
-      const held = [...(view.self.cord ? [{ id: view.self.id, uid: view.self.cord.uid, len: view.self.cord.length, x: view.pose.x, z: view.pose.z, yaw: view.pose.yaw, own: true }] : []), ...view.players.filter(p => p.cord && p.room === 'hub').map(p => ({ id: p.id, uid: p.cord!, len: 10, x: p.x, z: p.z, yaw: p.yaw, own: false }))];
+      const held = [...(view.self.cord ? [{ id: view.self.id, uid: view.self.cord.uid, len: view.self.cord.length, col: cordColor(view.self.cord.cable), x: view.pose.x, z: view.pose.z, yaw: view.pose.yaw, own: true }] : []), ...view.players.filter(p => p.cord && p.room === 'hub').map(p => ({ id: p.id, uid: p.cord!, len: 10, col: cordColor(p.hands ?? ''), x: p.x, z: p.z, yaw: p.yaw, own: false }))];
       for (const c of held) {
         const f = view.base.furniture.find(q => q.uid === c.uid) ?? view.base.outlets.find(q => q.id === c.uid); if (!f) continue; live.add(c.id); const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fw = c.own ? 0.42 : 0.3, sd = 0.22, hx = c.x - s * fw + k * sd, hz = c.z - k * fw - s * sd, hy = c.own ? view.pose.eye - 0.42 : 1.02;
         const L = Math.hypot(hx - f.x, hz - f.z), taut = clamp((L - c.len + 1) / 1), n = 18, pts: [number, number, number][] = [], nx = -(hz - f.z) / (L || 1), nz = (hx - f.x) / (L || 1);
         for (let i = 0; i <= n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * (1 - taut), lie = 0.014 + (hy - 0.014) * Math.pow(t, lerp(7, 1.2, taut)), wob = sag * (0.14 * Math.sin(t * 9 + 1) + 0.07 * Math.sin(t * 17)); pts.push([lerp(f.x, hx, t) + nx * wob, i === 0 ? 0.25 : lie, lerp(f.z, hz, t) + nz * wob]); }
-        const g = new Geo(); g.paint(T.flat, taut > 0.6 ? 0xd8452a : 0xc4622a, { gloss: 0.35, em: taut > 0.6 ? 0.15 : 0 }).tube(pts, 0.011, 6); g.push(hx, hy, hz, c.yaw); g.paint(T.flat, 0x1e1c1a, { gloss: 0.4 }).box(0, -0.015, -0.02, 0.04, 0.03, 0.055, 0.006); g.paint(T.paintmetal, 0xc0a050, { gloss: 0.9 }).box(-0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0).box(0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0); g.pop();
+        const g = new Geo(); g.paint(T.flat, taut > 0.6 ? 0xd8452a : c.col, { gloss: 0.35, em: taut > 0.6 ? 0.15 : 0 }).tube(pts, 0.011, 6); g.push(hx, hy, hz, c.yaw); g.paint(T.flat, 0x1e1c1a, { gloss: 0.4 }).box(0, -0.015, -0.02, 0.04, 0.03, 0.055, 0.006); g.paint(T.paintmetal, 0xc0a050, { gloss: 0.9 }).box(-0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0).box(0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0); g.pop();
         let m = this.cordMesh.get(c.id); const geo = g.solid.toGeometry(); if (!m) { m = new THREE.Mesh(geo, this.mats.solid); m.frustumCulled = false; this.cordMesh.set(c.id, m); } else { m.geometry.dispose(); m.geometry = geo; } if (m.parent !== b.opaque) b.opaque.add(m);
       }
     }
