@@ -9,8 +9,8 @@ import { clamp } from '@threshold/shared';
 
 export type V3 = readonly [number, number, number];
 export interface Arm {
-  /** what `at` moves with. `item` is the thing in the right hand, in its own axes (y up the handle, -z away) */
-  in?: 'chest' | 'head' | 'root' | 'hips' | 'item';
+  /** what `at` moves with. `item` is the thing in the right hand, in its own axes (y up the handle, -z away); `aim` goes along with the chest but always points where the body faces */
+  in?: 'chest' | 'head' | 'root' | 'hips' | 'item' | 'aim';
   /** centre of the palm */ at: V3; /** where the fingers point */ f: V3;
   /** one of these: which way the thumb side faces, or which way the palm faces */ u?: V3; p?: V3;
   /** which way the elbow hangs */ el?: V3; /** 0 flat hand .. 1 fist */ curl?: number; /** forefinger on its own */ idx?: number; /** 1 = thumb sticks up */ thumb?: number;
@@ -50,7 +50,7 @@ export function aimed(a: Arm, pitch: number): Arm {
   const c = Math.cos(pitch), s = Math.sin(pitch), r = (v: V3): V3 => [v[0], v[1] * c + v[2] * s, v[2] * c - v[1] * s], q = r([a.at[0], a.at[1] - 1.4, a.at[2]]); return { ...a, at: [q[0], q[1] + 1.4, q[2]], f: r(a.f), u: r(thumbOf(a)) };
 }
 
-const EL: V3 = [0.5, -0.8, -0.35], UP = new THREE.Vector3(0, 1, 0), UPPER = ['spine', 'chest', 'neck', 'head'] as const;
+const EL: V3 = [0.5, -0.8, -0.35], UP = new THREE.Vector3(0, 1, 0);
 interface Node { q: THREE.Quaternion; p: THREE.Vector3 }
 interface Limb { a: string; b: string; c: string; la: number; lb: number; da: THREE.Vector3; db: THREE.Vector3; n: THREE.Vector3; Ba: THREE.Quaternion; Bb: THREE.Quaternion }
 const basis = (x: THREE.Vector3, n: THREE.Vector3, out: THREE.Quaternion) => { X.copy(x).normalize(); Z.crossVectors(X, n).normalize(); Y.crossVectors(Z, X); return out.setFromRotationMatrix(M.makeBasis(X, Y, Z)); };
@@ -65,6 +65,7 @@ export class Joints {
     const limb = (k: string, a: string, b: string, c: string, axis?: THREE.Vector3) => { const [pa, pb, pc] = [a, b, c].map(n => this.bind.get(n)!); if (!pa || !pb || !pc) return; const da = pb!.clone().sub(pa), db = pc!.clone().sub(pb!), n = axis ?? new THREE.Vector3().crossVectors(da, db).normalize(); this.limbs.set(k, { a, b, c, la: da.length(), lb: db.length(), da, db, n, Ba: basis(da, n, new THREE.Quaternion()).invert(), Bb: basis(db, n, new THREE.Quaternion()).invert() }); };
     for (const s of ['l', 'r']) { limb(`arm_${s}`, `upperarm_${s}`, `forearm_${s}`, `hand_${s}`); limb(`leg_${s}`, `thigh_${s}`, `shin_${s}`, `foot_${s}`, new THREE.Vector3(1, 0, 0)); const g = bones.get(`attach_hand_${s}`); if (g) this.grip.set(s, { p: g.position.clone(), q: g.quaternion.clone() }); }
   }
+  /** which way the body faces, against the hips */ facing = 0;
   get ok() { return this.limbs.size === 4 && this.grip.size === 2; }
   /** Position and turn of a joint in the figure's own space, from the joints as they stand now. */
   fk(n: string): Node {
@@ -89,8 +90,8 @@ export class Joints {
     } this.world(L.b, qb, w); if (hand) this.world(L.c, hand, w);
   }
   arm(s: 'l' | 'r', a: Arm, w: number) {
-    if (w <= 0.001) return; const sg = s === 'l' ? 1 : -1, g = this.grip.get(s)!, item = a.in === 'item', pin = item ? null : a.in === 'root' ? null : a.in ?? 'chest', m = item ? 1 : sg, u0 = a.u ?? null; let F: Node;
-    if (item) { const h = this.fk('attach_hand_r'); F = { p: h.p.clone(), q: h.q.clone() }; } else if (!pin) F = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; else { const h = this.fk(pin); F = { q: h.q.clone(), p: h.p.clone().sub(this.rest(pin).clone().applyQuaternion(h.q)) }; }
+    if (w <= 0.001) return; const sg = s === 'l' ? 1 : -1, g = this.grip.get(s)!, item = a.in === 'item', pin = item ? null : a.in === 'root' || a.in === 'aim' ? null : a.in ?? 'chest', m = item ? 1 : sg, u0 = a.u ?? null; let F: Node;
+    if (item) { const h = this.fk('attach_hand_r'); F = { p: h.p.clone(), q: h.q.clone() }; } else if (a.in === 'aim') { const q = new THREE.Quaternion().setFromAxisAngle(UP, this.facing); F = { q, p: this.fk('chest').p.clone().sub(this.rest('chest').clone().applyQuaternion(q)) }; } else if (!pin) F = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; else { const h = this.fk(pin); F = { q: h.q.clone(), p: h.p.clone().sub(this.rest(pin).clone().applyQuaternion(h.q)) }; }
     const f = v(a.f, m).normalize(); let u = u0 ? v(u0, m) : v(cross(a.p ?? [-1, 0, 0], a.f), m); u.addScaledVector(f, -u.dot(f)); if (u.lengthSq() < 1e-6) u = new THREE.Vector3(0, 1, 0.01).addScaledVector(f, -f.y); u.normalize(); const back = f.clone().negate();
     const at = new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(new THREE.Vector3().crossVectors(u, back), u, back)).premultiply(F.q), hand = at.multiply(Q2.copy(g.q).invert()), palm = v(a.at, m).applyQuaternion(F.q).add(F.p), wrist = palm.clone().sub(g.p.clone().applyQuaternion(hand));
     const S = this.fk(`upperarm_${s}`).p, up = clamp((wrist.y - S.y) / 0.45, 0, 1) * 0.42 * w; if (up > 0.01) this.turn(`shoulder_${s}`, 0, 0, sg * up); // the collarbone goes with a raised arm
@@ -112,7 +113,8 @@ export class Joints {
     if (keep) (['r', 'l'] as const).forEach((s, i) => { const sg = s === 'l' ? 1 : -1, g = o.feet?.[i]; if (g) { const p = new THREE.Vector3(g.at[0] * sg, this.rest('foot_l').y + g.at[1], g.at[2]), q = new THREE.Quaternion().setFromEuler(E.set(g.pitch ?? 0, (g.yaw ?? 0.12) * sg, 0, 'YXZ')); keep[s].p.lerp(p, wf); keep[s].q.slerp(q, wf); this.leg(s, keep[s].p, keep[s].q, 1, new THREE.Vector3((g.knee ?? 0.15) * sg, 0.6, 1).applyQuaternion(Q3.setFromEuler(E.set(0, (o.turn?.[1] ?? 0) * wf, 0)))); } else this.leg(s, keep[s].p, keep[s].q, 1); });
     if (o.r) this.arm('r', o.r, wr); if (o.l) this.arm('l', o.l, wl);
   }
-  static upper = UPPER;
+  /** Hold a thing in the hand at a given place and turn of the chest's space, whatever the fingers do. */
+  pin(o: THREE.Object3D, at: V3, turn: THREE.Quaternion) { const c = this.fk('chest'), cq = c.q.clone(), p = v(at).sub(this.rest('chest')).applyQuaternion(cq).add(c.p), h = this.fk('attach_hand_r'), i = h.q.clone().invert(); o.position.copy(p.sub(h.p).applyQuaternion(i)); o.quaternion.copy(i.multiply(cq).multiply(turn)); }
 }
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler();
 

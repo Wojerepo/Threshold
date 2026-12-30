@@ -17,7 +17,7 @@ const wave = (t: number, c: EmoteCtx): Pose => {
   return one(c, { at: mix3([0.3, 1.2, 0.2], [0.33 + s * 0.1, 1.71 - Math.abs(s) * 0.015, 0.24], k), f: [0.12 + lag * 0.42, 1, 0.08], p: [0.05, 0, 1], el: [0.75, -1, 0], curl: 0.08 }, { hip: [-0.02 * k, 0, 0], spine: [-0.03 * k, -0.06 * k + s * 0.02, -0.05 * k - s * 0.025], head: [-0.05 * k, 0, 0.1 * k + s * 0.02] });
 };
 const point = (t: number, c: EmoteCtx): Pose => {
-  const P: Arm = { at: [0.13, 1.44, 0.6], f: [-0.04, 0.03, 1], u: [-0.35, 1, 0], el: [0.6, -1, -0.2], curl: 1, idx: 0.02 }, back: Arm = { ...P, at: [0.24, 1.32, 0.2], f: [-0.1, 0.35, 1], curl: 0.9, idx: 0.5 }, jab = (x: number) => { const u = t - x; return u > 0 && u < 0.34 ? sin((u / 0.34) * Math.PI) : 0; }, j = jab(0.82) + jab(1.22) * 0.8;
+  const P: Arm = { in: 'aim', at: [0.13, 1.44, 0.6], f: [-0.04, 0.03, 1], u: [-0.35, 1, 0], el: [0.6, -1, -0.2], curl: 1, idx: 0.02 }, back: Arm = { ...P, at: [0.24, 1.32, 0.2], f: [-0.1, 0.35, 1], curl: 0.9, idx: 0.5 }, jab = (x: number) => { const u = t - x; return u > 0 && u < 0.34 ? sin((u / 0.34) * Math.PI) : 0; }, j = jab(0.82) + jab(1.22) * 0.8;
   const a = armAt(t, [[0, back], [0.16, back], [0.36, { ...P, at: [0.13, 1.45, 0.62] }], [0.5, P]]); const q = aimed({ ...a, at: [a.at[0], a.at[1], a.at[2] - j * 0.07] }, clamp(c.pitch, -0.9, 0.9)), w = ease((t - 0.12) / 0.26);
   return one(c, q, { spine: [0.04 * w + j * 0.02, at1(t, [[0, 0], [0.16, -0.16], [0.4, 0.2], [0.55, 0.15]]), 0], head: [0.02 * w, -0.1 * w, 0], hip: [0, 0, 0.03 * w] });
 };

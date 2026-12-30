@@ -7,7 +7,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, emoteDef, wrapAngle, type EmoteView, type EntityView, type Look } from '@threshold/shared';
 import { Joints, Slot, aimed, ease } from './motion.ts';
-import { SWING, actPose, heldKind, holdPose, isThrown, loadPose, swingPose, type Ctx } from './held.ts';
+import { SWING, actPose, heldKind, holdPose, isThrown, type Held, loadPose, swingPose, type Ctx } from './held.ts';
 import { emotePose } from './emotes.ts';
 import { glb, manifests, type ClipInfo, type Glb } from './art.ts';
 import { itemDef } from './room.ts';
@@ -20,12 +20,17 @@ const skinU = (): SkinUniforms => ({ uEmK: { value: 1 }, uDark: { value: 1 }, uG
 export const wearModels = (wear: string[] | undefined): string[] => (wear ?? []).map(id => itemDef(id)?.wear?.model ?? (id.startsWith('item.pack.') ? id.slice(10) : '')).filter(Boolean);
 export const bodyFile = (l: Look | undefined) => `characters/human_${l?.body === 'b' ? 'b' : 'a'}.glb`;
 
+/** Two travelling clips were recorded a quarter turn off the way they travel. Turn them to face front once, when they are first read. */
+function faceFront(c: THREE.AnimationClip) {
+  if (c.userData?.front) return; const q = c.tracks.find(t => t.name === 'hips.quaternion'), p = c.tracks.find(t => t.name === 'hips.position'); if (!q) return; (c.userData ??= {}).front = true; const a = new THREE.Quaternion(), f = new THREE.Vector3(), m = new THREE.Vector3(); for (let i = 0; i < q.values.length; i += 4) m.add(f.set(0, 0, 1).applyQuaternion(a.fromArray(q.values, i)));
+  const off = -Math.round(Math.atan2(m.x, m.z) / (Math.PI / 2)) * (Math.PI / 2); if (!off) return; const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), off); for (let i = 0; i < q.values.length; i += 4) a.fromArray(q.values, i).premultiply(r).toArray(q.values, i); if (p) for (let i = 0; i < p.values.length; i += 3) f.fromArray(p.values, i).applyQuaternion(r).toArray(p.values, i);
+}
 const UPPER = /^(spine|chest|neck|head|jaw|shoulder|upperarm|forearm|hand|thumb|index|fingers)/;
 interface Halves { up: THREE.AnimationClip; low: THREE.AnimationClip; dur: number; info: ClipInfo }
 const halves = new WeakMap<Glb, Map<string, Halves>>();
 export function clipsOf(g: Glb, info: Record<string, ClipInfo> = {}): Map<string, Halves> {
   let m = halves.get(g); if (m) return m; m = new Map(); halves.set(g, m);
-  for (const c of g.gltf.animations) { const up = c.tracks.filter(t => UPPER.test(t.name)), low = c.tracks.filter(t => !UPPER.test(t.name)); m.set(c.name, { up: new THREE.AnimationClip(`${c.name}^`, c.duration, up), low: new THREE.AnimationClip(`${c.name}_`, c.duration, low), dur: c.duration, info: info[c.name] ?? {} }); }
+  for (const c of g.gltf.animations) { if (/^(crouch_walk|downed_crawl)$/.test(c.name)) faceFront(c); const up = c.tracks.filter(t => UPPER.test(t.name)), low = c.tracks.filter(t => !UPPER.test(t.name)); m.set(c.name, { up: new THREE.AnimationClip(`${c.name}^`, c.duration, up), low: new THREE.AnimationClip(`${c.name}_`, c.duration, low), dur: c.duration, info: info[c.name] ?? {} }); }
   return m;
 }
 
@@ -163,7 +168,7 @@ export class Person {
   private bank = 0; private holding = new Slot(); private doing = new Slot(); private had: string | null = null; private threw = false; private actAt = 0;
   /** Aimed poses laid over the clips: hands and feet go where they are needed. */
   private layers(o: PoseIn, sp: number) {
-    if (!this.j.ok || o.wrong) return; const t = o.t, still = 1 - clamp((sp - 0.15) / 0.5), up = o.state === 'alive' && !o.hiding, e = up ? o.emote : undefined, d = emoteDef(e?.id), item = o.item ?? null;
+    this.j.facing = -this.hip; if (!this.j.ok || o.wrong) return; const t = o.t, still = 1 - clamp((sp - 0.15) / 0.5), up = o.state === 'alive' && !o.hiding, e = up ? o.emote : undefined, d = emoteDef(e?.id), item = o.item ?? null;
     if (o.swing !== this.swingAt) { this.swingAt = o.swing; this.threw = isThrown(this.had) || isThrown(item); } if (o.act !== this.actName) { this.actName = o.act ?? ''; this.actAt = t; } this.had = item;
     const kind = item ? heldKind(item) : o.light ? 'light' : null, sw = t - o.swing, c: Ctx = { t, pitch: this.pitch, walk: clamp(sp / 1.2), run: clamp((sp - 2.9) / 1), phase: this.phase, up: o.camera, talking: o.talking, shot: sw, crouch: this.crouch }, H = o.haul;
     const y0 = H ? clamp(0.92 - H.h * 0.4, 0.34, 0.68) : 0, hold = !up ? null : H ? `load${H.w}${H.turn}` : kind ? `${kind}${o.camera ? '^' : ''}${kind === 'radio' && o.talking > 0.12 ? '~' : ''}` : null; this.holding.want(hold, () => (H ? loadPose(H.w, H.h, H.z, y0, c, H.mate) : kind ? holdPose(kind, c) : {}), t, t, 0.26);
@@ -174,8 +179,11 @@ export class Person {
     // a whole-body emote needs both hands: whatever they held is put away for the length of it
     const g = { pitch: this.pitch, busy: !!kind }; this.gesture.want(e && d ? `${e.id}@${e.at}` : null, e && d ? u => emotePose(e.id, u, g) : null, t, e?.at, d?.walk ? 0.2 : 0.28);
     this.holding.run(this.j, t, o.dt, 1); this.doing.run(this.j, t, o.dt, still); this.gesture.run(this.j, t, o.dt, still); const free = !!act && /^(search|revive|craft|rest)$/.test(act);
+    if (this.hold && !H) { if (A === 'read' && this.doing.w > 0.3 && act) this.j.pin(this.hold, [0, 1.245, 0.37], PAGE); else this.seat(this.hold, kind); }
     if (this.hold && !H) this.hold.visible = !(d && !d.walk && this.gesture.w > 0.4) && !(free && this.doing.w > 0.5) && !(this.threw && sw > 0.15 && sw < 0.55); else if (this.hold && H) { this.hold.visible = true; this.hold.position.set(0, y0 + Math.sin(this.phase * Math.PI * 4) * 0.008 * c.walk, -(H.z + H.d / 2)); this.hold.rotation.set(0, H.turn ? Math.PI / 2 : 0, 0); }
   }
+  /** Where a thing sits against the palm: cans and bars out in the fingers, cans of fuel by the handle. */
+  private seat(o: THREE.Object3D, k: Held | null) { const b = o.userData.box as THREE.Box3 | undefined; o.quaternion.identity(); o.position.set(b && k === 'small' ? -Math.min(0.045, b.max.x * 0.9) : 0, b && k === 'hang' && b.max.y > 0.1 ? 0.02 - b.max.y : b && k === 'small' ? 0.015 : 0, b && k === 'small' ? -0.02 : 0); }
   /** Put something in the hand, or furniture in front. */
   grip(item: string | null, load: string | null, make: (id: string) => THREE.Object3D, rev: string | number = '') {
     const k = `${load ?? item ?? ''}${rev}`; if (this.holdId === k) return; this.hold?.removeFromParent(); this.holdId = k; const n = load ?? item; this.hold = n ? make(n) : null; if (!this.hold) return;
@@ -184,7 +192,7 @@ export class Person {
   dispose() { this.strip(); this.root.removeFromParent(); this.twin.removeFromParent(); this.hold?.removeFromParent(); }
 }
 
-const Q = new THREE.Quaternion(), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0);
+const PAGE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0)), Q = new THREE.Quaternion(), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0);
 
 // ------------------------------------------------------------------------------------------------ creatures
 export interface CreatureEntry { file: string; forward?: string; clips?: Record<string, ClipInfo & { hit?: number }>; height?: number; scale?: number; light?: { joint?: string; at?: number[]; color?: string; intensity?: number; range?: number }; states?: Record<string, string>; centre?: number[]; still?: boolean }
