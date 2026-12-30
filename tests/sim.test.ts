@@ -58,7 +58,7 @@ describe('base', () => {
   it('fridges slow spoilage only while powered; a blackout accelerates it', () => {
     const w = fresh(), b = new Bot(w); b.p.carrying = { itemId: 'furniture.fridge.basic', condition: 1 }; b.p.m.x = -2; b.p.m.z = -6.5; b.cmd({ t: 'putdown', x: -2.6, z: -5.7, rot: 0 }); const f = w.save.base.furniture.find(f => f.itemId === 'furniture.fridge.basic')!; expect(f).toBeTruthy();
     const food = w.make('item.food.apple'); w.save.containers[f.uid]!.items.push(food); run(w, 1.2); expect(food.spoil!.mult).toBe(SPOIL.broken);
-    w.save.stash.items.push(w.make('item.cable.extension')); b.cmd({ t: 'plug', uid: f.uid, outlet: 'outlet-0', cable: 'item.cable.extension' }); expect(f.cable).toBeTruthy(); w.power.stored = 90; run(w, 1.2); expect(food.spoil!.mult).toBeLessThan(0.5);
+    w.give(b.p, w.make('item.cable.extension')); b.cmd({ t: 'plug', uid: f.uid, outlet: 'outlet-0', cable: 'item.cable.extension' }); expect(f.cable).toBeTruthy(); w.power.stored = 90; run(w, 1.2); expect(food.spoil!.mult).toBeLessThan(0.5);
     w.power.stored = 0; w.save.base.furniture.find(f => f.uid === 'f-gen')!.fuel = 0; run(w, 1.2); expect(w.power.state).toBe('blackout'); expect(food.spoil!.mult).toBe(SPOIL.broken); b.cmd({ t: 'terminal', op: 'buy', slot: 0 }); expect(w.save.economy.rc).toBe(25);
   });
   it('generation charges the bank, and running dry browns out first', () => { const w = fresh(); w.power.stored = 20; run(w, 60, 0.2); expect(w.power.stored).toBeGreaterThan(22); w.save.base.furniture[0]!.fuel = 0; run(w, 2); expect(w.power.state).toBe('brownout'); });

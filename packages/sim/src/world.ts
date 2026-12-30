@@ -15,7 +15,7 @@ import * as Gear from './gear.ts';
 import * as Route from './route.ts';
 
 const defs = (id: string) => itemDef(id);
-const FOOD_MIN = 28, WATER_MIN = 18;     // minutes to empty at rest on an expedition
+const FOOD_MIN = 75, WATER_MIN = 55;     // minutes to empty at rest on an expedition
 const SEALING_AT = 90;                   // seconds before the seal when the threshold starts to fail
 /** How long a threshold holds, in seconds. Drawn afresh each time it opens; nobody is told. */
 export const HOLDS = [15 * 60, 30 * 60] as const;
@@ -244,7 +244,7 @@ export class World {
       case 'unequip': this.unequip(p); return;
       case 'takeoff': Gear.takeOff(this, p, c.slot); return;
       case 'drop': this.drop(p, c.uid, c.count); return;
-      case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device || c.hold) this.equip(p, u, c.hold === true); else this.use(p, u); return; }
+      case 'slot': { const u = p.g.hotbar[c.slot]; if (!u) { if (c.slot >= 0) this.unequip(p); return; } if (p.g.hands?.uid === u) { this.unequip(p); return; } const f = this.findCarried(p, u); if (!f) return; const d = defs(f.it.itemId); if (d?.weapon && d.weapon.kind !== 'thrown' || d?.device || d?.cable || c.hold) this.equip(p, u, c.hold === true); else this.use(p, u); return; }
       case 'attack': this.attack(p); return;
       case 'reload': this.reload(p); return;
       case 'light': this.toggleLight(p, c.on); return;
@@ -316,21 +316,35 @@ export class World {
     const before = c.items.map(i => ({ ...i })); c.items = [];
     for (const it of items) if (!insert(c, defs, it, this.time, () => this.uid())) { c.items = before; return; }
   }
+  /** Put a rig or backpack on and move everything across from the old one. */
+  private shoulder(p: Player, f: { c: Container; it: ItemStack }): boolean {
+    const d = defs(f.it.itemId)!;
+      const slot = d.pack!.slot, old = p.g[slot], oldItem = slot === 'rig' ? p.g.rigItem : p.g.packItem;
+      const next: Container = { w: d.pack!.w, h: d.pack!.h, items: [] };
+      if (f.c === old) this.remove(f.c, f.it);
+      for (const it of structuredClone(old?.items ?? []).sort((a, b) => { const s = (i: ItemStack) => { const g = defs(i.itemId)?.gridSize; return (g?.w ?? 1) * (g?.h ?? 1); }; return s(b) - s(a); })) if (!insert(next, defs, it, this.time, () => this.uid())) { if (f.c === old) old!.items.push(f.it); this.toast(p, 'Your things will not fit in that. Empty some first.', 'warn'); return false; }
+      if (f.c !== old) this.consume(f.c, f.it);
+      p.g[slot] = next; if (slot === 'rig') p.g.rigItem = d.id; else p.g.packItem = d.id;
+      if (oldItem) this.give(p, this.make(oldItem));
+    return true;
+  }
+  /** Wear, shoulder or hold something straight off the floor. It stays where it was if it will not go on. */
+  private don(p: Player, g: Ground, only: 'any' | 'empty'): boolean {
+    const d = defs(g.item.itemId), list = this.groundOf(g.room), i = list.indexOf(g); if (!d || i < 0) return false; const box: Container = { w: 99, h: 99, items: [g.item] }, f = { c: box, it: g.item };
+    if (d.pack) { if (only === 'empty' && p.g[d.pack.slot]) return false; list.splice(i, 1); if (!this.shoulder(p, f)) { list.push(g); return false; } }
+    else if (d.wear) { if (only === 'empty' && !Gear.free(p, d.wear.slot)) return false; list.splice(i, 1); if (!Gear.wearNow(this, p, f)) { list.push(g); return false; } }
+    else if ((d.weapon || d.device || d.cable || d.use?.special === 'repair') && !p.g.hands && !p.carrying) { list.splice(i, 1); p.g.hands = g.item; const n = p.g.hotbar.indexOf(null); if (n >= 0) p.g.hotbar[n] = g.item.uid; }
+    else return false;
+    this.sound('pickup', p.m.room, p.m.x, p.m.z, 0.5); this.resource(p, g.item.itemId); this.touchInv(p); this.touchBase(); return true;
+  }
   equip(p: Player, uid: string, hold = false) {
     const f = this.findAny(p, uid);
     if (!f) return;
     const d = defs(f.it.itemId);
     if (hold && (d?.wear || d?.pack)) return;
     if (d?.wear) { Gear.put(this, p, uid); return; }
-    if (d?.pack) {
-      const slot = d.pack.slot, old = p.g[slot], oldItem = slot === 'rig' ? p.g.rigItem : p.g.packItem;
-      const next: Container = { w: d.pack.w, h: d.pack.h, items: [] };
-      if (f.c === old) this.remove(f.c, f.it);
-      for (const it of structuredClone(old?.items ?? []).sort((a, b) => { const s = (i: ItemStack) => { const g = defs(i.itemId)?.gridSize; return (g?.w ?? 1) * (g?.h ?? 1); }; return s(b) - s(a); })) if (!insert(next, defs, it, this.time, () => this.uid())) { if (f.c === old) old!.items.push(f.it); this.toast(p, 'Your things will not fit in that. Empty some first.', 'warn'); return; }
-      if (f.c !== old) this.consume(f.c, f.it);
-      p.g[slot] = next; if (slot === 'rig') p.g.rigItem = d.id; else p.g.packItem = d.id;
-      if (oldItem) this.give(p, this.make(oldItem));
-    } else if (d?.weapon || d?.device || d?.use?.special === 'repair' || hold) {
+    if (d?.pack) { if (!this.shoulder(p, f)) return;
+    } else if (d?.weapon || d?.device || d?.cable || d?.use?.special === 'repair' || hold) {
       if (p.carrying) { this.toast(p, 'Your hands are full of furniture.', 'warn'); return; }
       const prev = p.g.hands; this.remove(f.c, f.it); p.g.hands = f.it; p.camera = false; this.stopRecording(p);
       if (prev) { const at = { x: f.it.x, y: f.it.y }; if (canPlace(f.c, defs, prev.itemId, at.x, at.y, prev.rot)) { Object.assign(prev, at); f.c.items.push(prev); } else this.give(p, prev); }
@@ -504,7 +518,7 @@ export class World {
     p.g.health -= amount; p.lastHurt = this.time;
     if (!quiet) { p.hiding = null; this.endAction(p); this.emit(p, { e: 'hurt', amount, ...(from ? { from } : {}) }); this.sound('hurt', p.m.room, p.m.x, p.m.z, 0.8); p.g.sanity = Math.max(0, p.g.sanity - amount * 0.12); }
     if (p.g.health <= 0) {
-      p.g.health = 0; p.state = 'downed'; p.downCause = from ?? 'exhaustion'; const solo = this.players.size === 1; p.bleedout = solo ? 14 : 60;
+      p.g.health = 0; p.state = 'downed'; p.hiding = null; p.downCause = from ?? 'exhaustion'; const solo = this.players.size === 1; p.bleedout = solo ? 14 : 60;
       this.endAction(p); p.camera = false; this.stopRecording(p); this.releaseHelpers(p); if (p.carrying) this.putdown(p); this.closeBox(p); p.station = null;
       this.sound('down', p.m.room, p.m.x, p.m.z); for (const q of this.players.values()) if (q !== p) this.toast(q, `${p.name} is down.`, 'bad');
     }
@@ -564,13 +578,14 @@ export class World {
       const g = this.groundOf(p.m.room).find(g => g.id === t.id) ?? run?.ground.find(g => g.id === t.id);
       if (!g || !this.reachable(p, g.room, g.x, g.z, 2.8)) return;
       if (g.held && g.held !== p.id && (g.heldUntil ?? 0) > this.time) { this.toast(p, 'Someone else is reaching for that.', 'warn'); return; }
+      const wearable = defs(g.item.itemId); if (alt && (wearable?.wear || wearable?.pack)) { this.act(p, wearable.wear?.slot === 'body' ? 'Changing' : 'Putting it on', wearable.wear?.slot === 'body' ? 3.5 : 1.2, () => { this.don(p, g, 'any'); }, g.id); return; }
       this.act(p, 'Picking up', 0.25, () => {
         const list = this.groundOf(g.room), i = list.indexOf(g); if (i < 0) return;
         const n = g.item.count, copy = structuredClone(g.item); list.splice(i, 1);
         if (defs(copy.itemId)?.carryItem) return;
         const order = [p.g.pockets, p.g.rig, p.g.backpack]; if (defs(copy.itemId)?.category !== 'medical') order.reverse();
         for (const c of order) if (c && insert(c, defs, copy, this.time, () => this.uid())) { copy.count = 0; break; }
-        if (copy.count > 0) { g.item.count = copy.count; list.push(g); this.toast(p, copy.count < n ? 'Took what fits.' : 'No room for that.', 'warn'); }
+        if (copy.count > 0) { g.item.count = copy.count; list.push(g); if (copy.count === n && this.don(p, g, 'empty')) return; this.toast(p, copy.count < n ? 'Took what fits.' : wearable?.wear || wearable?.pack ? 'No room to carry that. You could wear it instead.' : 'No room for that.', 'warn'); }
         if (copy.count < n) { this.sound('pickup', p.m.room, p.m.x, p.m.z, 0.5); this.resource(p, g.item.itemId); if (g.item.spoil) for (const c of this.packs(p)) for (const it of c.items) setSpoilMult(it, this.carriedRate(), this.time); this.autoHotbar(p, copy.uid); }
         this.touchInv(p);
       }, g.id);
@@ -841,7 +856,7 @@ export class World {
       const i: InputCmd = p.queue.shift()!; p.budget -= i.dt; p.ack = i.seq;
       if (p.state === 'downed') { i.sprint = false; i.crouch = true; }
       const res = stepMovement(p.m, i, this.env(p)); moved += res.moved;
-      if (res.jumped) p.stamina = Math.max(0, p.stamina - 9);
+      if (res.jumped) p.stamina = Math.max(0, p.stamina - 6);
       if (res.landed > 1.5) this.noise(p, (4 + res.landed) * Gear.stats(p).noise + this.weight(p) * 0.1);
       if (res.crossed) this.crossed(p, res.crossed.from, res.crossed.to, res.crossed.dyaw, p.queue);
     }
@@ -850,6 +865,7 @@ export class World {
     if (p.state === 'downed') { p.bleedout -= dt; if (p.bleedout <= 0) this.die(p); return; }
     if (p.open?.startsWith('loot:')) { const b = this.run?.boxes.get(p.open.slice(5)); if (!b || b.room !== p.m.room || dist(b.x, b.z, p.m.x, p.m.z) > 3.8) this.closeBox(p); else b.userUntil = this.time + 20; }
     if (p.station && p.moving === 2) p.station = null;
+    if (p.hiding && !this.roomOf(p.m.room)?.props.some(q => q.id === p.hiding)) { p.hiding = null; this.toast(p, 'Your hiding place is gone.', 'warn'); }
     if (p.action) {
       const a = p.action; if (dist(a.x, a.z, p.m.x, p.m.z) > 0.7) this.endAction(p);
       else if (this.time - a.start >= a.dur) { p.action = null; a.done(); }
@@ -860,16 +876,16 @@ export class World {
     if (p.stepAcc > (p.moving === 2 ? 2.1 : 1.5)) { p.stepAcc = 0; if (run) { const wear0 = Gear.stats(p), soft = ['carpet', 'snow'].includes(run.floor.ambience.footstep) ? 0.7 : 1; this.noise(p, (p.m.crouch ? 1.5 : p.moving === 2 ? 11 : 5) * soft * wear0.noise + this.weight(p) * 0.08); } }
     if (p.talking > 0.15 && run && this.rng.chance(dt * 3)) this.noise(p, p.talking * 13);
     // vitals
-    const load = clamp((this.weight(p) - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), wear = Gear.stats(p), work = p.moving === 2 ? 2 : 1 + load * 0.4, home = run ? 1 : 0.3;
+    const load = clamp((this.weight(p) - WEIGHT_COMFORT) / (WEIGHT_CAP - WEIGHT_COMFORT)), wear = Gear.stats(p), work = p.moving === 2 ? 1.4 : 1 + load * 0.3, home = run ? 1 : 0.2;
     g.food = Math.max(0, g.food - (100 / (FOOD_MIN * 60)) * dt * home * work * (q.includes('cold') ? 1.5 - 0.5 * wear.cold : 1) * D.drain);
-    g.water = Math.max(0, g.water - (100 / (WATER_MIN * 60)) * dt * home * (p.moving === 2 ? 2.4 : 1 + load * 0.4) * (q.includes('heat') ? 1.5 : 1) * (run ? wear.thirst : 1) * (g.sick > 0 ? 1.7 : 1) * D.drain);
+    g.water = Math.max(0, g.water - (100 / (WATER_MIN * 60)) * dt * home * (p.moving === 2 ? 1.6 : 1 + load * 0.3) * (q.includes('heat') ? 1.35 : 1) * (run ? wear.thirst : 1) * (g.sick > 0 ? 1.7 : 1) * D.drain);
     if (g.sick > 0) { g.sick -= dt; if (this.rng.chance(dt / 40)) { g.food = Math.max(0, g.food - 6); p.stamina *= 0.5; this.emit(p, { e: 'caption', text: '[you retch]' }); } }
     if (g.food <= 0) this.hurt(p, 0.55 * dt, 'starvation', true);
     if (g.water <= 0) this.hurt(p, 1.1 * dt, 'dehydration', true);
     if (p.state !== 'alive') return;
     if (g.food > 45 && g.water > 45 && this.time - p.lastHurt > 12) g.health = Math.min(100, g.health + (run ? 0.12 : 0.6) * dt);
     const cap = g.food < 25 || g.water < 25 ? 0.5 : 1;
-    if (p.moving === 2) p.stamina = Math.max(0, p.stamina - (7 + load * 7) * dt); else p.stamina = Math.min(100, p.stamina + (p.moving ? 7 : 13) * cap * (1 - load * 0.4) * dt);
+    if (p.moving === 2) p.stamina = Math.max(0, p.stamina - (4 + load * 5) * dt); else p.stamina = Math.min(100, p.stamina + (p.moving ? 9 : 17) * cap * (1 - load * 0.4) * dt);
     if (p.carrying) p.stamina = Math.max(0, p.stamina - (p.moving ? 2.5 : 0) * dt);
     // water
     const depth = waterDepthAt(r, p.m.x, p.m.z, p.m.y), under = depth > 1.3 && (p.m.crouch || depth > 1.75);
@@ -901,10 +917,10 @@ export class World {
     if (!run) { const ok = this.power.state === 'ok'; d += this.power.state === 'blackout' ? -0.05 : ok ? 0.55 : 0.3; d += Hub.comfort(this); p.prox = this.breach.length ? 0.8 : 0; }
     else {
       const lit = this.roomLit(r) || p.light, q = run.floor.quirks;
-      d -= 0.025 + Math.min(0.03, r.depth * 0.003); if (!lit) d -= 0.22; if (q.includes('sanity_drain')) d -= 0.09; if (p.hiding) d -= 0.05;
+      d -= 0.012 + Math.min(0.015, r.depth * 0.0015); if (!lit) d -= 0.08; if (q.includes('sanity_drain')) d -= 0.04; if (p.hiding) d -= 0.02;
       if (g.food < 25) d -= 0.07; if (g.water < 25) d -= 0.1;
       let near = 0; for (const e of run.entities) if (e.state !== 'dead' && p.field) { const s = fieldDist(p.field, e.room, e.x, e.z); if (s < 14) near = Math.max(near, (1 - s / 14) * (0.3 + e.def.threat * 0.14)); }
-      p.prox += (near - p.prox) * Math.min(1, dt * 3); d -= near * 0.7;
+      p.prox += (near - p.prox) * Math.min(1, dt * 3); d -= near * 0.4;
       const mates = [...this.players.values()].filter(o => o !== p && o.state === 'alive' && o.inRun);
       if (this.isolated(p)) d -= 0.025; else if (mates.some(o => this.gap(p, o) < 9)) d += 0.12; else if (mates.length) d -= 0.05;
       if (r.role === 'outpost') d += 0.35;
@@ -987,7 +1003,7 @@ export class World {
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
         id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, ...((o.m.y ?? 0) > 0.01 ? { y: o.m.y! } : {}), state: o.state, hands: o.action?.item ?? o.g.hands?.itemId ?? null, light: o.light,
-        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding,
+        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding, ...(o.hiding ? { spot: o.hiding } : {}),
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],
       ground: [

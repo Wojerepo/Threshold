@@ -19,21 +19,29 @@ const norm = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
 export class BasePanel implements Panel {
   readonly el: HTMLElement;
   private view: GameView | null = null; private sig = ''; private sel: string | null = null; private plugging: string | null = null; private confirm = false; private drag: Drag | null = null;
-  private plan = h('div', { class: 'plan' }); private s: SVGSVGElement | null = null; private side = h('div', { class: 'base-side' }); private over = h('div', { class: 'over' }); private help = h('p', { class: 'mut plan-help' });
+  private plan = h('div', { class: 'plan' }); private s: SVGSVGElement | null = null; private side = h('div', { class: 'base-side' }); private over = h('div', { class: 'over' }); private help = h('p', { class: 'mut plan-help' }); private tray = h('div', { class: 'cord-tray' }); private pick: string | null = null;
   private pw = h('div', { class: 'pw' }); private pBar = h('b'); private pTxt = h('span'); private pState = h('b', { class: 'pw-state' }); private pRate = h('span', { class: 'mut' });
   constructor(private ctx: Ctx) {
     this.pw.append(glyph('bolt'), this.pState, h('div', { class: 'bar' }, this.pBar), this.pTxt, this.pRate);
-    this.el = h('div', { class: 'base' }, h('div', { class: 'base-main' }, this.pw, this.over, this.plan, this.help), this.side);
+    this.el = h('div', { class: 'base' }, h('div', { class: 'base-main' }, this.pw, this.over, this.plan, this.tray, this.help), this.side);
     window.addEventListener('pointermove', e => this.move(e)); window.addEventListener('pointerup', () => this.up());
   }
   get dragging() { return !!this.drag; }
   rotate(): boolean { const g = this.drag; if (!g || g.kind !== 'move') return false; g.rot += Math.PI / 2; g.moved = true; this.place(g); return true; }
-  hide() { this.drag = null; this.sig = ''; this.plugging = null; this.confirm = false; }
+  hide() { this.drag = null; this.pick = null; this.sig = ''; this.plugging = null; this.confirm = false; }
   private cables(v: GameView) {
     const m = new Map<string, number>();
-    for (const s of [...carried(v).map(c => c.s), ...(stashOf(v)?.items ?? [])]) if (defs(s.itemId)?.cable) m.set(s.itemId, defs(s.itemId)!.cable!.length);
+    for (const { s } of carried(v)) if (defs(s.itemId)?.cable) m.set(s.itemId, defs(s.itemId)!.cable!.length);
     return [...m].map(([id, len]) => ({ id, len })).filter(c => c.len > 0).sort((a, b) => a.len - b.len);
   }
+  /** The cords in your pockets, to choose from. What is in the stash has to be taken out first. */
+  private drawTray(v: GameView) {
+    const all = this.cables(v), n = (id: string) => carried(v).reduce((a, c) => a + (c.s.itemId === id ? c.s.count : 0), 0), spare = (stashOf(v)?.items ?? []).filter(i => defs(i.itemId)?.cable).reduce((a, i) => a + i.count, 0);
+    if (this.pick && !all.some(c => c.id === this.pick)) this.pick = null;
+    clear(this.tray, all.length ? ['Cords on you:', ...all.map(c => h('button', { type: 'button', 'aria-pressed': String(this.pick === c.id), onclick: () => { this.pick = this.pick === c.id ? null : c.id; } }, `${itemName(c.id)}, ${c.len} m${n(c.id) > 1 ? ` x${n(c.id)}` : ''}`)), all.length > 1 && !this.pick ? h('span', { class: 'mut' }, 'The shortest that reaches is used unless you choose one.') : null] : h('span', { class: 'mut' }, `You are not carrying a cord, so nothing new can be plugged in.${spare ? ` There ${spare === 1 ? 'is 1' : `are ${spare}`} in the stash: take one out first.` : ' The terminal sells them, and the workbench makes them.'}`));
+  }
+  /** What can be run from a machine: the cord it already has, then the chosen one, or everything carried. */
+  private options(f: Furn) { const own = f.cable && !f.cable.damaged ? [{ id: f.cable.itemId, len: f.cable.length }] : [], all = this.cables(this.view!); return this.pick ? all.filter(c => c.id === this.pick) : [...own, ...all]; }
   update(view: GameView) {
     this.view = view; const b = view.base; if (!b) return; const p = b.power;
     txt(this.pState, p.state === 'ok' ? 'Power on' : p.state === 'brownout' ? 'Brownout' : 'Blackout'); if (this.pw.dataset['st'] !== p.state) this.pw.dataset['st'] = p.state;
@@ -41,10 +49,10 @@ export class BasePanel implements Panel {
     const net = p.generation - p.draw, mins = net < 0 ? p.stored / -net : 0;
     txt(this.pRate, `${p.generation.toFixed(1)} in, ${p.draw.toFixed(1)} out per minute. ${net > 0.05 ? 'Charging' : net >= 0 ? 'Holding' : `Empty in about ${mins < 1.5 ? 'a minute' : `${Math.round(mins)} minutes`}`}`);
     this.overview(view, b);
-    const sig = [b.rev, view.inv?.rev, this.sel, this.plugging, this.confirm, view.rooms.get('hub')?.rev].join('|');
+    const sig = [b.rev, view.inv?.rev, this.sel, this.plugging, this.pick, this.confirm, view.rooms.get('hub')?.rev].join('|');
     if (sig === this.sig || this.drag) return; this.sig = sig;
     if (this.sel && !b.furniture.some(f => f.uid === this.sel)) this.sel = null;
-    this.drawPlan(view, b); this.drawSide(view, b);
+    this.drawTray(view); this.drawPlan(view, b); this.drawSide(view, b);
   }
 
   /** One line of the state of the place: comfort, air, shelter, storage, crew, and what is running low. */
@@ -90,13 +98,14 @@ export class BasePanel implements Panel {
         e.preventDefault();
       });
     }
+    const src = b.furniture.find(f => f.uid === this.plugging), reach = src ? Math.max(0, ...this.options(src).map(c => c.len)) : 0; if (src && reach) s.append(part(`<circle class="pl-reach" cx="${src.x}" cy="${src.z}" r="${reach}"/>`));
     for (const o of b.outlets) {
       const used = b.furniture.filter(f => f.cable?.outlet === o.id).length, max = OUTLET_PLUGS[o.kind] ?? 3;
-      const g = part<SVGGElement>(`<g class="pl-out${used >= max ? ' full' : ''}${this.plugging ? ' pick' : ''}" transform="translate(${o.x} ${o.z})"><circle r=".24"/><path d="M-.08 -.1V.02M.08 -.1V.02M-.06 .11H.06"/><text x=".34" y=".09">${used}/${max}</text><title>Outlet, ${used} of ${max} sockets used</title></g>`);
+      const g = part<SVGGElement>(`<g class="pl-out${used >= max ? ' full' : ''}${src ? (Math.hypot(o.x - src.x, o.z - src.z) <= reach ? ' pick' : ' far') : ''}" transform="translate(${o.x} ${o.z})"><circle r=".24"/><path d="M-.08 -.1V.02M.08 -.1V.02M-.06 .11H.06"/><text x=".34" y=".09">${used}/${max}</text><title>Outlet, ${used} of ${max} sockets used</title></g>`);
       g.addEventListener('click', () => { if (this.plugging) this.plug(this.plugging, o.id); }); s.append(g);
     }
     this.s = s; clear(this.plan, s);
-    txt(this.help, this.plugging ? 'Click an outlet to run the cable to.' : `Drag furniture to move it, ${keyLabel(this.ctx.settings.keys['rotate'])} turns it. Structure snaps to the grid. Drag from a plug to an outlet to run a cable.`);
+    txt(this.help, src ? `Now click an outlet for the ${itemName(src.itemId).toLowerCase()}. The ring is how far your cord goes.` : `Drag furniture to move it, ${keyLabel(this.ctx.settings.keys['rotate'])} turns it. Structure snaps to the grid. To plug something in, drag from its plug to an outlet.`);
   }
   private furn(f: Furn) {
     const def = defs(f.itemId), fu = def?.furniture, w = fu?.footprint.w ?? 0.8, d = fu?.footprint.d ?? 0.8, k = Math.min(w, d, 1) * 0.85;
@@ -128,9 +137,9 @@ export class BasePanel implements Panel {
     const p = this.pt(e);
     if (g.kind === 'plug') {
       g.x = p.x; g.z = p.z; if (Math.hypot(p.x - g.ox - g.f.x, p.z - g.oz - g.f.z) > 0.15) g.moved = true;
-      const d = Math.hypot(p.x - g.f.x, p.z - g.f.z), max = this.cables(this.view!).at(-1)?.len ?? 0;
+      const d = Math.hypot(p.x - g.f.x, p.z - g.f.z), max = Math.max(0, ...this.options(g.f).map(c => c.len));
       g.line!.setAttribute('d', `M${g.f.x} ${g.f.z}L${p.x} ${p.z}`); g.line!.classList.toggle('bad', d > max);
-      txt(this.help, max ? `${d.toFixed(1)} m run, ${Math.round(voltage(d) * 100)}% voltage. Your longest cable is ${max} m.` : 'You have no cables.'); return;
+      txt(this.help, max ? `${d.toFixed(1)} m run, ${Math.round(voltage(d) * 100)}% voltage. ${d > max ? `Too far: the cord is ${max} m.` : `The cord is ${max} m.`}` : 'You are not carrying a cord.'); return;
     }
     const q = defs(g.f.itemId)?.furniture, sn = q ? snapPlacement(q, p.x - g.ox, p.z - g.oz, g.rot) : { x: p.x - g.ox, z: p.z - g.oz }, nx = sn.x, nz = sn.z;
     if (Math.hypot(nx - g.f.x, nz - g.f.z) > 0.12) g.moved = true;
@@ -149,10 +158,10 @@ export class BasePanel implements Panel {
   }
   private plug(uid: string, outlet: string) {
     const v = this.view!, b = v.base!, f = b.furniture.find(x => x.uid === uid), o = b.outlets.find(x => x.id === outlet); this.plugging = null; this.sig = ''; if (!f || !o) return;
-    const d = Math.hypot(f.x - o.x, f.z - o.z), all = this.cables(v), fit = all.find(c => c.len >= d);
+    const d = Math.hypot(f.x - o.x, f.z - o.z), all = this.options(f), fit = all.find(c => c.len >= d);
     if (b.furniture.filter(x => x.uid !== uid && x.cable?.outlet === outlet).length >= (OUTLET_PLUGS[o.kind] ?? 3)) this.ctx.toast('That outlet is full', 'warn');
-    else if (!all.length) this.ctx.toast('You have no cables. Buy one at the terminal or make one at the bench', 'warn');
-    else if (!fit) this.ctx.toast(`That run is ${d.toFixed(1)} m. Your longest cable is ${all.at(-1)!.len} m`, 'warn');
+    else if (!all.length) this.ctx.toast('You are not carrying a cord', 'warn');
+    else if (!fit) this.ctx.toast(`That run is ${d.toFixed(1)} m. The cord is ${Math.max(...all.map(c => c.len))} m`, 'warn');
     else this.ctx.send({ t: 'plug', uid, outlet, cable: fit.id });
   }
 
@@ -162,7 +171,7 @@ export class BasePanel implements Panel {
     if (x.condition <= 0) return 'Broken';
     if (!x.on && !q?.capacity) return 'Off';
     if (!x.cable) return 'Unplugged';
-    if (x.cable.damaged) return 'Cable damaged';
+    if (x.cable.damaged) return 'Cord burnt';
     if (q?.capacity) return `Stores ${q.capacity}`;
     if (q?.generation) return (x.fuel ?? 0) > 0 || !q.fuelPerMin ? `Making ${q.generation} per minute` : 'Out of fuel';
     return x.powered ? `${Math.round(x.volt * 100)}% voltage` : 'No power';
@@ -186,10 +195,10 @@ export class BasePanel implements Panel {
     return h('section', { class: 'sel-f' }, h('div', { class: 'cr-h' }, itemArt(f.itemId, d), h('div', null, h('h2', null, itemName(f.itemId), d ? null : h('span', { class: 'legacy' }, 'LEGACY')), h('p', { class: 'mut' }, q?.effect ?? 'Unknown to this build'))),
       h('dl', { class: 'facts' }, h('dt', null, 'Condition'), h('dd', null, `${Math.round(f.condition * 100)}%`),
         q?.draw ? [h('dt', null, 'Draw'), h('dd', null, `${q.draw} per minute`)] : null, wires(q) ? [h('dt', null, 'Status'), h('dd', null, this.status(f))] : null,
-        f.cable ? [h('dt', null, 'Cable'), h('dd', null, `${itemName(f.cable.itemId)}, ${f.cable.length.toFixed(1)} m`)] : null, q?.fuelCap ? [h('dt', null, 'Fuel'), h('dd', null, `${(f.fuel ?? 0).toFixed(0)} of ${q.fuelCap}`)] : null),
+        f.cable ? [h('dt', null, 'Cord'), h('dd', null, `${itemName(f.cable.itemId)}, ${f.cable.length.toFixed(1)} m`)] : null, q?.fuelCap ? [h('dt', null, 'Fuel'), h('dd', null, `${(f.fuel ?? 0).toFixed(0)} of ${q.fuelCap}`)] : null),
       h('div', { class: 'row' }, q?.draw || q?.generation ? btn(f.on ? 'Switch off' : 'Switch on', op('toggle')) : null,
-        wires(q) ? (f.cable ? btn('Unplug', op('unplug')) : btn(this.plugging ? 'Pick an outlet' : 'Plug in', () => { this.plugging = this.plugging ? null : f.uid; })) : null,
-        btn('Turn', () => this.ctx.send({ t: 'nudge', uid: f.uid, x: f.x, z: f.z, rot: norm(f.rot + Math.PI / 2) })), f.cable?.damaged || f.condition < 0.99 ? btn('Repair', op('repair'), { title: f.cable?.damaged ? 'Splices the cable for 1 wiring' : q?.draw ? 'Costs 2 scrap and 1 wiring' : 'Costs 2 scrap' }) : null,
+        wires(q) ? (f.cable ? btn('Unplug', op('unplug')) : btn(this.plugging ? 'Now pick an outlet' : 'Plug in', () => { this.plugging = this.plugging ? null : f.uid; }, { disabled: !this.cables(this.view!).length, title: 'Needs a cord in your pockets' })) : null,
+        btn('Turn', () => this.ctx.send({ t: 'nudge', uid: f.uid, x: f.x, z: f.z, rot: norm(f.rot + Math.PI / 2) })), f.cable?.damaged || f.condition < 0.99 ? btn('Repair', op('repair'), { title: f.cable?.damaged ? 'Splices the cord for 1 wiring' : q?.draw ? 'Costs 2 scrap and 1 wiring' : 'Costs 2 scrap' }) : null,
         btn('Pick up', () => { this.ctx.close(); op('pickup')(); }),
         this.confirm ? btn('Confirm scrap', () => { this.confirm = false; op('scrap')(); }, { class: 'danger' }) : btn('Scrap', () => { this.confirm = true; })));
   }

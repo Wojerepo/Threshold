@@ -3,7 +3,7 @@
  * next room's space and drawing it inside a stencil mask of the opening. Nothing is ever placed in a shared world frame.
  */
 import * as THREE from 'three';
-import {
+import { OUTLET_PLUGS,
   BUILD_GRID, DIG, DOOR_H, DOOR_W, clamp, clearLine, defaultSettings, doorPassable, doorPos, hashString, lerp, portalTransform, propDef, rotY, waterDepthAt,
   type DoorInst, type GameEvent, type Obb, type RoomInst, type Settings, topAt } from '@threshold/shared';
 import { standing } from './shared.ts';
@@ -221,7 +221,7 @@ class Renderer implements IRenderer {
     const b = this.builds.get('hub'), live = new Set<string>(); if (b && shown.has(b) && view.base) {
       const held = [...(view.self.cord ? [{ id: view.self.id, uid: view.self.cord.uid, len: view.self.cord.length, x: view.pose.x, z: view.pose.z, yaw: view.pose.yaw, own: true }] : []), ...view.players.filter(p => p.cord && p.room === 'hub').map(p => ({ id: p.id, uid: p.cord!, len: 10, x: p.x, z: p.z, yaw: p.yaw, own: false }))];
       for (const c of held) {
-        const f = view.base.furniture.find(q => q.uid === c.uid); if (!f) continue; live.add(c.id); const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fw = c.own ? 0.42 : 0.3, sd = 0.22, hx = c.x - s * fw + k * sd, hz = c.z - k * fw - s * sd, hy = c.own ? view.pose.eye - 0.42 : 1.02;
+        const f = view.base.furniture.find(q => q.uid === c.uid) ?? view.base.outlets.find(q => q.id === c.uid); if (!f) continue; live.add(c.id); const s = Math.sin(c.yaw), k = Math.cos(c.yaw), fw = c.own ? 0.42 : 0.3, sd = 0.22, hx = c.x - s * fw + k * sd, hz = c.z - k * fw - s * sd, hy = c.own ? view.pose.eye - 0.42 : 1.02;
         const L = Math.hypot(hx - f.x, hz - f.z), taut = clamp((L - c.len + 1) / 1), n = 18, pts: [number, number, number][] = [], nx = -(hz - f.z) / (L || 1), nz = (hx - f.x) / (L || 1);
         for (let i = 0; i <= n; i++) { const t = i / n, sag = Math.sin(t * Math.PI) * (1 - taut), lie = 0.014 + (hy - 0.014) * Math.pow(t, lerp(7, 1.2, taut)), wob = sag * (0.14 * Math.sin(t * 9 + 1) + 0.07 * Math.sin(t * 17)); pts.push([lerp(f.x, hx, t) + nx * wob, i === 0 ? 0.25 : lie, lerp(f.z, hz, t) + nz * wob]); }
         const g = new Geo(); g.paint(T.flat, taut > 0.6 ? 0xd8452a : 0xc4622a, { gloss: 0.35, em: taut > 0.6 ? 0.15 : 0 }).tube(pts, 0.011, 6); g.push(hx, hy, hz, c.yaw); g.paint(T.flat, 0x1e1c1a, { gloss: 0.4 }).box(0, -0.015, -0.02, 0.04, 0.03, 0.055, 0.006); g.paint(T.paintmetal, 0xc0a050, { gloss: 0.9 }).box(-0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0).box(0.009, -0.004, -0.055, 0.004, 0.012, 0.02, 0); g.pop();
@@ -334,6 +334,7 @@ class Renderer implements IRenderer {
     const alive = new Set<string>(); const person = (id: string, map: Map<string, Figure>, hue: number) => { let f = map.get(id); if (!f) { f = newPlayerFigure(this.mats); map.set(id, f); } hueColor(hue, f.u.uTint.value); return f; };
     for (const p of view.players) {
       if (p.id === view.self.id) continue; alive.add(p.id);
+      if (p.hiding && p.state === 'alive') { const w = this.folk.get(p.id), f = this.people.get(p.id); if (w) { w.p.root.removeFromParent(); w.p.twin.removeFromParent(); w.x = p.x; w.z = p.z; w.vf = w.vs = 0; } if (f) { f.dispose(); this.people.delete(p.id); } continue; } // inside it, out of sight
       if (this.dressed(view, shown, p.id, { room: p.room, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, wear: p.wear, look: p.look, t, dt, crouch: p.crouch, state: p.state, act: p.act, swing: p.swing, camera: p.camera, id: p.idShown > t, carrying: p.carrying, hands: p.hands, light: p.light, hiding: p.hiding, talking: p.talking, up: p.y ?? 0 })) { const old = this.people.get(p.id); if (old) { old.dispose(); this.people.delete(p.id); } continue; }
       const f = person(p.id, this.people, p.hue), hold = p.carrying ?? (p.camera ? null : p.hands) ?? (p.light ? 'item.tool.flashlight' : null); this.setHold(f, hold); const mo = hold ? itemModel(hold) : null, carry = !!p.carrying;
       posePerson(f, { t, dt, moving: p.moving, crouch: p.crouch, state: p.state, pitch: p.pitch, carrying: carry, camera: p.camera, light: p.light, held: !!p.hands, long: mo?.hold === 'long' && !carry, swing: p.swing, id: p.idShown > t }); f.solve();
@@ -376,7 +377,11 @@ class Renderer implements IRenderer {
     for (const s of b.steam) { const u = (t * 0.06 + s.s) % 1; sp.add(1, s.x + Math.sin(t * 0.1 + s.s * 9) * 0.5, s.y + u * 0.9, s.z, s.s * (1 + u * 0.5), s.s, [0.42, 0.45, 0.45], 0.2 * Math.sin(u * Math.PI) * (0.3 + 0.7 * pw), 0, s.s * 7); }
     for (const th of b.thresholds) if (th.live) { const o = rotY(0, 0.18, th.yaw); sp.add(0, th.x + o.x, DOOR_H + 0.2, th.z + o.z, 2.4, 1.5, this.threshCol, 0.2 * this.pulse); for (let i = 0; i < 5; i++) { const u = (t * 0.22 + i * 0.2) % 1, q = rotY(Math.sin(i * 7.7 + t * 0.4) * 0.72, 0.1 + 0.25 * u, th.yaw); sp.add(0, th.x + q.x, 0.1 + u * 2.1, th.z + q.z, 0.07, 0.07, this.threshCol, 0.7 * Math.sin(u * Math.PI) * this.pulse); } }
     if (st) for (const s of b.sparks) { const k = n1(t * 6 + s.x * 9); if (k > 0.78) for (let i = 0; i < 6; i++) { const u = (t * 4 + i * 0.17) % 1, a = i * 1.9 + Math.floor(t * 4); sp.add(3, s.x + Math.cos(a) * u * 0.3, 0.05 + u * 0.35 - u * u * 0.4 + 0.05, s.z + Math.sin(a) * u * 0.3, 0.035, 0.09, [2.2, 1.9, 1.3], 1 - u, a); } }
-    if (b.hub && view.self.cord && view.base) { const f = view.base.furniture.find(q => q.uid === view.self.cord!.uid); if (f) for (const o of view.base.outlets) if (Math.hypot(o.x - f.x, o.z - f.z) <= view.self.cord.length) sp.add(0, o.x, o.kind === 'strip' ? 0.08 : 0.33, o.z, 0.45, 0.45, [0.5, 1.2, 0.8], 0.45 + 0.2 * Math.sin(t * 4)); } // sockets this cord can reach
+    const lead = b.hub && view.base ? itemDef(view.self.hands?.itemId ?? '')?.cable : undefined; if (lead) { // everything the held cord could go into lights up: sockets green, machines amber
+      const B = view.base!, c = view.self.cord, m = c && B.furniture.find(q => q.uid === c.uid), e = m ?? (c && B.outlets.find(q => q.id === c.uid)), near = (q: { x: number; z: number }) => !e || Math.hypot(q.x - e.x, q.z - e.z) <= lead.length, a = 0.45 + 0.2 * Math.sin(t * 4);
+      if (!c || m) for (const o of B.outlets) if (near(o) && B.furniture.filter(q => q.cable?.outlet === o.id).length < OUTLET_PLUGS[o.kind]) sp.add(0, o.x, o.kind === 'strip' ? 0.08 : 0.33, o.z, 0.45, 0.45, [0.5, 1.2, 0.8], a);
+      if (!m) for (const q of B.furniture) { const d = itemDef(q.itemId)?.furniture; if (!q.cable && (d?.draw || d?.generation || d?.capacity) && near(q)) sp.add(0, q.x, 0.7, q.z, 0.9, 0.9, [1.3, 0.8, 0.3], a * 0.8); }
+    }
     for (const p of view.patches) {
       if (p.room !== id) continue; const r = Math.max(0.3, p.r), end = clamp((p.until - t) / 1.2);
       if (p.kind === 'fire') { const m = Math.min(22, Math.round(8 + r * r * 8)); for (let i = 0; i < m; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / m) * r * 0.85, h = (0.75 + 0.35 * Math.sin(i * 5.1)) * (1.1 - (q / r) * 0.45); sp.add(2, p.x + Math.cos(a) * q, h * 0.47, p.z + Math.sin(a) * q, h * 0.95, h, [1, 0.75, 0.5], 0.42 * end, 0, i * 3.7); } sp.add(1, p.x, 1.5, p.z, r * 1.7, 1.6, [0.05, 0.045, 0.04], 0.35 * end, 0, 3); sp.add(0, p.x, 0.5, p.z, r * 3, r * 2.4, [1, 0.45, 0.12], 0.16 * end); }

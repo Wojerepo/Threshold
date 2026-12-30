@@ -1,5 +1,5 @@
 /** Worn gear: what it protects from, what it costs you, and the filter that everybody forgets about. */
-import { STARTER_WEAR, WEAR_SLOTS, clamp, dist, wearStats, type ItemStack, type RoomInst, type WearDef, type WearSlot } from '@threshold/shared';
+import { STARTER_WEAR, WEAR_SLOTS, clamp, dist, wearStats, type Container, type ItemStack, type RoomInst, type WearDef, type WearSlot } from '@threshold/shared';
 import { itemDef } from '@threshold/content';
 import type { Player, Run } from './state.ts';
 import type { World } from './world.ts';
@@ -21,25 +21,32 @@ export function breathe(w: World, p: Player, bad: number, gas: number, dt: numbe
   const h = p.g.wear.head, d = wearDef(h);
   if (h && d?.filter) {
     h.dur ??= d.filter; const was = h.dur, home = !w.run || !p.inRun; if (home && was < d.filter * 0.5) { h.dur = Math.min(d.filter * 0.5, was + (d.filter * 0.5 * dt) / 90); if (Math.floor(was) !== Math.floor(h.dur)) w.touchInv(p); return; } // clean air at home brings a filter half way back
-    h.dur = Math.max(0, was - dt * (bad > 0 ? 1.5 + bad : w.run && p.inRun ? 0.18 : 0));
+    h.dur = Math.max(0, was - dt * (bad > 0 ? 0.6 + bad * 0.6 : w.run && p.inRun ? 0.06 : 0));
     if (was > 0 && h.dur === 0) { w.toast(p, 'Your filter is spent. You can taste the air.', 'bad'); w.touchInv(p); }
     else if (was > d.filter * 0.15 && h.dur <= d.filter * 0.15) w.toast(p, 'It is getting hard to draw breath through this filter.', 'warn');
   }
   if (bad > 0) { const leak = Math.max(0, bad - gas * 1.05); if (leak > 0.02) { w.hurt(p, leak * 5 * dt, 'the air', true); if (w.rng.chance(dt * leak)) w.emit(p, { e: 'caption', text: '[you cough]' }); } }
 }
 export function lamp(p: Player): ItemStack | undefined { return WEAR_SLOTS.map(s => p.g.wear[s]).find((i): i is ItemStack => !!wearDef(i)?.light); }
+const slotFor = (p: Player, s: string): WearSlot => { const G = p.g.wear; return (s === 'accessory' ? (!G.accessory1 ? 'accessory1' : !G.accessory2 ? 'accessory2' : 'accessory1') : s) as WearSlot; };
+/** Nothing is on there yet. */
+export const free = (p: Player, s: string) => !p.g.wear[slotFor(p, s)];
+function refuses(w: World, p: Player, it: ItemStack): boolean {
+  const G = p.g.wear, d = wearDef(it)!;
+  if (d.slot === 'accessory' && [G.accessory1, G.accessory2].some(a => a?.itemId === it.itemId)) { w.toast(p, 'You already have one of those on.', 'warn'); return true; }
+  if (slotFor(p, d.slot) === 'headwear' && wearDef(G.body)?.blocks?.includes('headwear')) { w.toast(p, 'Nothing fits over that suit.', 'warn'); return true; }
+  return false;
+}
+/** Swap it on at once, out of whatever it was lying in. */
+export function wearNow(w: World, p: Player, f: { c: Container; it: ItemStack }): boolean {
+  const d = wearDef(f.it); if (!d || !f.c.items.includes(f.it) || refuses(w, p, f.it)) return false; const G = p.g.wear, slot = slotFor(p, d.slot), old = G[slot]; w.remove(f.c, f.it); G[slot] = f.it;
+  if (old) w.give(p, old);
+  if (d.blocks?.includes('headwear') && G.headwear) { const h = G.headwear; G.headwear = null; w.give(p, h); }
+  w.emit(p, { e: 'sound', key: 'pickup', vol: 0.7 }); w.touchInv(p); w.touchBase(); return true;
+}
 export function put(w: World, p: Player, uid: string): boolean {
-  const f = w.findAny(p, uid), d = wearDef(f?.it); if (!f || !d) return false;
-  const G = p.g.wear, slot: WearSlot = d.slot === 'accessory' ? (!G.accessory1 ? 'accessory1' : !G.accessory2 ? 'accessory2' : 'accessory1') : d.slot;
-  if (d.slot === 'accessory' && [G.accessory1, G.accessory2].some(a => a?.itemId === f.it.itemId)) { w.toast(p, 'You already have one of those on.', 'warn'); return true; }
-  if (slot === 'headwear' && wearDef(G.body)?.blocks?.includes('headwear')) { w.toast(p, 'Nothing fits over that suit.', 'warn'); return true; }
-  w.act(p, d.slot === 'body' ? 'Changing' : 'Putting it on', d.slot === 'body' ? 3.5 : 1.2, () => {
-    if (!f.c.items.includes(f.it)) return;
-    const old = G[slot]; w.remove(f.c, f.it); G[slot] = f.it;
-    if (old) w.give(p, old);
-    if (d.blocks?.includes('headwear') && G.headwear) { const h = G.headwear; G.headwear = null; w.give(p, h); }
-    w.emit(p, { e: 'sound', key: 'pickup', vol: 0.7 }); w.touchInv(p); w.touchBase();
-  });
+  const f = w.findAny(p, uid), d = wearDef(f?.it); if (!f || !d) return false; if (refuses(w, p, f.it)) return true;
+  w.act(p, d.slot === 'body' ? 'Changing' : 'Putting it on', d.slot === 'body' ? 3.5 : 1.2, () => { wearNow(w, p, f); });
   return true;
 }
 export function takeOff(w: World, p: Player, slot: WearSlot | 'rig' | 'backpack') {

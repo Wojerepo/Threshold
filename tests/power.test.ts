@@ -10,7 +10,7 @@ const base = () => {
 };
 describe('base power', () => {
   it('idles the generator on a full bank, so a tank outlasts a run', () => {
-    const { w, gen, run } = base(); gen.fuel = 20; w.power.stored = 20; run(60); expect(w.power.burn).toBeCloseTo(1, 1); expect(20 - gen.fuel!).toBeCloseTo(1, 1);
+    const { w, gen, run } = base(); gen.fuel = 20; w.power.stored = 20; run(60); expect(w.power.burn).toBeCloseTo(0.35, 1); expect(20 - gen.fuel!).toBeCloseTo(0.35, 1);
     run(900); expect(w.power.stored).toBeGreaterThan(97); const at = gen.fuel!; run(600); expect(at - gen.fuel!).toBeLessThan(3); expect(gen.fuel).toBeGreaterThan(5); expect(w.power.state).toBe('ok');
   });
   it('cuts a circuit at its breaker, and everything at the main', () => {

@@ -21,7 +21,7 @@ describe('jumping', () => {
   it('stops at a low ceiling, and does nothing with full hands', () => { const low = go(room({ h: 2.2 }), [], {}).run(1, 0, true); expect(low.top).toBeLessThan(0.5); expect(low.s.y).toBe(0); expect(go(room(), [], {}, { canJump: false }).run(1, 0, true).top).toBe(0); });
   it('costs breath, makes noise, and is refused when carrying furniture', () => {
     const w = new World(World.newSave('x')); w.join('local', 'key-key-key', 'P', true); const p = w.players.get('local')!, hop = (n: number) => { w.command('local', { t: 'input', i: [{ seq: n, dt: 0.05, mx: 0, mz: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: true }] }); w.tick(0.05); };
-    hop(1); expect(p.m.y).toBeGreaterThan(0.1); expect(p.stamina).toBeLessThan(93); for (let i = 2; i < 40; i++) { w.command('local', { t: 'input', i: [{ seq: i, dt: 0.05, mx: 0, mz: 0, yaw: 0, pitch: 0, sprint: false, crouch: false }] }); w.tick(0.05); } expect(p.m.y).toBe(0);
+    hop(1); expect(p.m.y).toBeGreaterThan(0.1); expect(p.stamina).toBeLessThan(96); for (let i = 2; i < 40; i++) { w.command('local', { t: 'input', i: [{ seq: i, dt: 0.05, mx: 0, mz: 0, yaw: 0, pitch: 0, sprint: false, crouch: false }] }); w.tick(0.05); } expect(p.m.y).toBe(0);
     p.carrying = { itemId: 'furniture.lamp.desk', condition: 1 } as never; hop(41); expect(p.m.y).toBe(0);
   });
 });

@@ -32,7 +32,7 @@ export const useVerb = (d: ItemDef): string => {
   if (u.special) return ({ glow: 'Drop one', chalk: 'Draw arrow', extender: 'Plant here', rope: 'Pay out / tie off', beacon: 'Place beacon', relay: 'Reopen threshold', spray: 'Spray', firesalt: 'Throw', greekfire: 'Throw', chlorine: 'Throw', noise: 'Throw', cake: 'Place', purify: 'Purify water', repair: 'Repair held item', battery: 'Recharge held device', film: 'Load camera', read: 'Read', outlet: 'Install outlet', stove: 'Cook', filter: 'Fit new filter' } as const)[u.special];
   return d.category === 'food' ? 'Eat' : d.category === 'water' ? 'Drink' : 'Use';
 };
-const canEquip = (d: ItemDef | undefined) => !!d && (!!d.weapon || !!d.device || d.use?.special === 'repair');
+const canEquip = (d: ItemDef | undefined) => !!d && (!!d.weapon || !!d.device || !!d.cable || d.use?.special === 'repair');
 
 /** Item facts for the tooltip and, with more detail, the inspect window. */
 export function tooltip(s: { itemId: string; count: number } & Partial<ItemStack>, now: number, worn: Worn = {}, full = false): HTMLElement {
@@ -374,8 +374,8 @@ export class InventoryPanel {
   }
 
   // --- context menu, tooltip, keys
-  /** The host acts on carried items, and on hub storage while in the hub. */
-  private reach(from: From) { return !away(from) || (from.startsWith('c:') && !!this.view && inHub(this.view)); }
+  /** The host acts on carried items, on the container that is open, and on hub storage while in the hub. */
+  private reach(from: From) { return !away(from) || (from.startsWith('loot:') && this.view?.inv?.openContainer?.ref === from) || (from.startsWith('c:') && !!this.view && inHub(this.view)); }
   private openMenu(s: ItemStack, from: From, x: number, y: number) {
     const d = defs(s.itemId), v = this.view!, mine = this.reach(from), items: Node[] = [];
     const add = (label: string, fn: () => void, disabled = false) => items.push(h('button', { type: 'button', role: 'menuitem', disabled, onclick: () => { this.closeMenu(); fn(); } }, label));

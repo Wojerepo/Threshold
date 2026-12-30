@@ -34,7 +34,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       if (g.held && g.held !== view.self.id) return { lines: [{ text: `${itemName(g.itemId)}, someone else is lifting it` }] };
       const d = defs(g.itemId);
       if (d?.carryItem) return { lines: [{ key: E, text: `Haul ${d.name}${d.furniture?.twoPlayer ? ' (two carriers)' : ''}` }] };
-      return { lines: [{ key: E, text: `Pick up ${g.count > 1 ? `${g.count}x ` : ''}${itemName(g.itemId)}` }] };
+      const on = d?.wear || d?.pack ? [{ key: F, text: 'Put it on' }] : [];
+      return { lines: [{ key: E, text: `Pick up ${g.count > 1 ? `${g.count}x ` : ''}${itemName(g.itemId)}` }, ...on] };
     }
     case 'prop': {
       const p = findProp(view, t.id);
@@ -46,6 +47,7 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (p.loot && !(p.looted && d.hide)) lines.push({ key: E, text: p.looted ? `Look in ${name} again` : `Search ${name}` });
       else if (d.hide) lines.push({ key: E, text: view.self.hiding ? 'Come out' : `Hide in ${name}` });
       if (p.haul) lines.push({ key: F, text: `Haul ${name}${defs(p.haul)?.furniture?.twoPlayer ? ' (two carriers)' : ''}` });
+      const inside = view.players.filter(q => q.hiding && q.spot === p.id).map(q => q.name); if (inside.length) return { title: `${inside.join(' and ')} ${inside.length > 1 ? 'are' : 'is'} hiding in here`, lines };
       return lines.length ? { lines } : null;
     }
     case 'furniture': {
@@ -67,8 +69,10 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       else if (st === 'map') lines.push({ key: E, text: 'Study the map' });
       else if (st === 'purifier') lines.push({ key: E, text: 'Filter dirty water' });
       else if (d?.draw || d?.light) lines.push({ key: E, text: f.on ? 'Switch off' : 'Switch on' });
-      if (view.self.cord) return { title: itemName(f.itemId), lines: [{ key: X, text: view.self.cord.uid === f.uid ? 'Let go of the plug' : 'Drop the plug' }] };
-      if (d?.draw || d?.generation || d?.capacity) lines.push({ key: X, text: f.cable?.damaged ? 'Splice the burnt cord (1 wiring)' : f.cable ? 'Pull out the plug' : 'Take the plug' });
+      const electric = !!(d?.draw || d?.generation || d?.capacity), laying = view.self.cord, held = !!defs(view.self.hands?.itemId ?? '')?.cable;
+      if (laying) { const mine = laying.uid === f.uid, fromOutlet = view.base?.outlets.some(o => o.id === laying.uid); return { title: itemName(f.itemId), lines: [mine ? { key: E, text: 'Take the cord back off' } : !electric ? { text: 'Does not use power' } : !fromOutlet ? { text: 'The other end goes in an outlet' } : f.cable ? { text: 'Already has a cord' } : { key: E, text: 'Plug the cord in here' }] }; }
+      if (electric && !f.cable && held) { lines.length = 0; lines.push({ key: E, text: 'Plug one end of the cord in here' }); }
+      else if (electric) lines.push(f.cable?.damaged ? { key: X, text: 'Splice the burnt cord (1 wiring)' } : f.cable ? { key: X, text: 'Unplug' } : all.some(c => defs(c.s.itemId)?.cable) ? { key: X, text: 'Run a cord from here' } : { text: 'Needs a cord. You are not carrying one' });
       lines.push({ key: F, text: `Pick up${d?.twoPlayer ? ' (two carriers)' : ''}` });
       const fuel = d?.fuelCap && view.base ? (view.base.power.held && f.on ? 'resting, ' : '') + `fuel ${Math.round(f.fuel ?? 0)} of ${d.fuelCap}` : '';
       const state = fuel ? fuel : d?.draw ? (!f.on ? 'off' : !f.cable ? 'not plugged in' : f.powered ? '' : 'no power') : '';
@@ -77,8 +81,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
     case 'outlet': {
       const o = view.base?.outlets.find(x => x.id === t.id);
       if (!o || !view.base) return null;
-      const n = view.base.furniture.filter(f => f.cable?.outlet === o.id).length, max = OUTLET_PLUGS[o.kind], c = view.self.cord, m = c && view.base.furniture.find(f => f.uid === c.uid), far = !!m && Math.hypot(m.x - o.x, m.z - o.z) > c!.length;
-      return { title: `Outlet, ${n} of ${max} sockets used`, lines: c ? [{ key: X, text: n >= max ? 'No free socket' : far ? 'The cord will not reach' : 'Plug it in' }] : [] };
+      const on = view.base.furniture.filter(f => f.cable?.outlet === o.id), max = OUTLET_PLUGS[o.kind], full = on.length >= max, c = view.self.cord, m = c && view.base.furniture.find(f => f.uid === c.uid), far = !!m && Math.hypot(m.x - o.x, m.z - o.z) > c!.length, some = all.some(q => defs(q.s.itemId)?.cable);
+      return { title: `Outlet, ${on.length} of ${max} in use${on.length ? `: ${on.map(f => itemName(f.itemId)).join(', ')}` : ''}`, lines: [c?.uid === o.id ? { key: E, text: 'Take the cord back off' } : c && !m ? { text: 'The other end goes in a machine' } : full ? { text: 'No free socket' } : far ? { text: 'This cord will not reach' } : c ? { key: E, text: 'Plug the cord in here' } : some ? { key: E, text: 'Run a cord from here' } : { text: 'You are not carrying a cord' }] };
     }
     case 'player': {
       const p = view.players.find(x => x.id === t.id);
@@ -294,10 +298,19 @@ export class Hud {
     this.heldItem(self.hands, items.map(i => i.s), self.light);
 
     // --- carrying furniture
-    show(this.carry, !!self.carrying || !!self.cord);
-    if (self.cord && !self.carrying) {
-      const f = view.base?.furniture.find(q => q.uid === self.cord!.uid), run = f ? Math.hypot(f.x - self.x, f.z - self.z) : 0, sig = `cord${self.cord.uid}${self.cord.cable}${run.toFixed(1)}`;
-      if (this.carry.dataset['sig'] !== sig) { this.carry.dataset['sig'] = sig; clear(this.carry, h('b', null, `Holding the plug of the ${itemName(f?.itemId ?? '').toLowerCase()}`), h('span', { class: run > self.cord.length - 0.5 ? 't-bad' : 'osd-dim' }, `${Math.min(run, self.cord.length).toFixed(1)} of ${self.cord.length} m`), h('span', null, h('kbd', null, keyLabel(s.keys['cord'] ?? 'KeyX')), ' at an outlet to plug in ', h('kbd', null, keyLabel(s.keys['reload'])), ' other cable')); }
+    const lead = hub && !self.carrying ? defs(self.hands?.itemId ?? '')?.cable : undefined;
+    show(this.carry, !!self.carrying || !!lead); this.carry.classList.toggle('cords', !!lead);
+    if (lead) {
+      const c = self.cord, m = c && view.base?.furniture.find(q => q.uid === c.uid), e = m ?? (c && view.base?.outlets.find(q => q.id === c.uid)), run = e ? Math.min(lead.length, Math.hypot(e.x - self.x, e.z - self.z)) : 0;
+      const kinds = new Map<string, number>(); for (const q of carried(view)) if (defs(q.s.itemId)?.cable) kinds.set(q.s.itemId, (kinds.get(q.s.itemId) ?? 0) + q.s.count);
+      const sig = `cord${c?.uid}${self.hands!.itemId}${run.toFixed(1)}${[...kinds].join()}`;
+      if (this.carry.dataset['sig'] !== sig) {
+        this.carry.dataset['sig'] = sig; const key = (k: string) => h('kbd', null, k), many = kinds.size > 1;
+        clear(this.carry, h('div', { class: 'cd-steps' }, h('span', { class: c ? 'done' : 'now' }, c ? `1. In the ${m ? itemName(m.itemId).toLowerCase() : 'outlet'}` : '1. Click a machine or an outlet'), h('span', { class: c ? 'now' : '' }, c ? `2. Now click ${m ? 'an outlet' : 'a machine'}` : '2. Then click the other end')),
+          c ? h('div', { class: `cd-run${run > lead.length - 0.7 ? ' tight' : ''}` }, h('i', { style: `width:${Math.round((run / lead.length) * 100)}%` }), h('span', null, `${run.toFixed(1)} of ${lead.length} m`)) : null,
+          h('div', { class: 'cd-list' }, [...kinds].sort((x, y) => defs(x[0])!.cable!.length - defs(y[0])!.cable!.length).map(([id, n]) => h('span', { class: id === self.hands!.itemId ? 'on' : '' }, `${itemName(id)}, ${defs(id)!.cable!.length} m${n > 1 ? ` x${n}` : ''}`))),
+          h('div', { class: 'cd-keys' }, many ? [c ? [key('Wheel'), ' or '] : null, key(keyLabel(s.keys['reload'])), ' other cord  '] : null, c ? [key('Right click'), ' cancel'] : null));
+      }
     }
     if (self.carrying) {
       const d2 = defs(self.carrying.itemId)?.furniture, sig = `${self.carrying.itemId}|${hub}`;

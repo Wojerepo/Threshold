@@ -29,9 +29,9 @@ export type Command =
   | { t: 'putdown'; x?: number; z?: number; rot?: number }   // release carried furniture; position used in the hub
   | { t: 'furniture'; uid: string; op: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug' | 'upgrade' }
   | { t: 'build'; itemId: string; x: number; z: number; rot: number }   // put up a buildable piece in place
-  | { t: 'cord'; target: Target | null; next?: boolean }            // take a machine's plug in hand, push it into an outlet, pull it out, or (next) swap to another length
+  | { t: 'cord'; target: Target | null; next?: number }             // click an end of the held cord into a machine or an outlet, pull one out, or (next: 1 or -1) change to another carried cord
   | { t: 'nudge'; uid: string; x: number; z: number; rot: number } // re-place installed furniture
-  | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cable in stash/inventory
+  | { t: 'plug'; uid: string; outlet: string; cable: string }      // cable = itemId of a cord they carry, or the one already on that machine
   | { t: 'terminal'; op: 'submit'; uids: string[] } | { t: 'terminal'; op: 'buy'; slot: number } | { t: 'terminal'; op: 'refresh' }
   | { t: 'craft'; recipe: string }
   | { t: 'finish'; zone: 'core' | 'dug'; surface: 'wall' | 'ceiling' | 'floor'; id: string | null } // null strips it back to bare
@@ -57,13 +57,13 @@ export interface PlayerView {
   state: 'alive' | 'downed' | 'dead';
   hands: string | null; light: boolean; radio: boolean; camera: boolean;
   carrying: string | null;             // furniture item id
-  cord?: string;                       // uid of the machine whose plug they are holding
+  cord?: string;                       // the machine or outlet the far end of their cord is in
   carryHelper: boolean;
   wear: string[];                      // worn item ids, respirator always present
   look: Look;
   /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
   act: string | null;
-  hiding: boolean;
+  hiding: boolean; /** what they are hiding in */ spot?: string;
   moving: 0 | 1 | 2;                   // still / walk / sprint
   swing: number;                       // world time of last attack, for animation
   idShown: number;                     // world time until which "show ID" is up
@@ -102,7 +102,7 @@ export interface SelfView {
   /** compass: bearing (yaw in room space) of the next door toward the threshold; strength 0..1; jitter 0..1. null in the hub. */
   signal: { yaw: number; strength: number; jitter: number; rope?: boolean } | null;
   action: { label: string; start: number; dur: number; /** what is being eaten, drunk, applied or worked with */ item?: string } | null;
-  /** holding the plug of a machine: which one, on which cable, and how long that is */
+  /** laying a cord: the machine or outlet its first end is in, which cord, and how long that is */
   cord: { uid: string; cable: string; length: number } | null;
   hands: ItemStack | null; carrying: { itemId: string; condition: number } | null;
   light: boolean; camera: boolean; recording: number; // seconds of current take

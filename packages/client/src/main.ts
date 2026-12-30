@@ -142,11 +142,11 @@ input.onAction = (a, down) => {
   switch (a) {
     case 'interact': if (S.hiding) send({ t: 'interact', target: { kind: 'prop', id: '' } }); else if (S.carrying && !lastPick) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target }); break;
     case 'alt': if (S.carrying) place(); else if (lastPick) send({ t: 'interact', target: lastPick.target, alt: true }); break;
-    case 'primary': if (S.cord) { send({ t: 'cord', target: lastPick?.target ?? null }); break; } if (S.carrying) { place(); break; } if (S.camera) { recording = recorder() === 'video'; send({ t: 'capture', on: true }); } else if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: true }); else send({ t: 'attack' }); break;
-    case 'secondary': case 'camera': if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: !S.camera }); else if (a === 'camera') { const all = [v.inv?.pockets, v.inv?.rig, v.inv?.backpack].flatMap(c => c?.items ?? []), cam = all.find(i => itemDef(i.itemId)?.device?.kind === 'video') ?? all.find(i => itemDef(i.itemId)?.device?.kind === 'camera'); if (cam) { send({ t: 'equip', uid: cam.uid }); send({ t: 'camera', raised: true }); } } break;
+    case 'primary': if (S.cord || (v.pose.room === 'hub' && itemDef(S.hands?.itemId ?? '')?.cable)) { if (lastPick) send({ t: 'interact', target: lastPick.target }); break; } if (S.carrying) { place(); break; } if (S.camera) { recording = recorder() === 'video'; send({ t: 'capture', on: true }); } else if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: true }); else send({ t: 'attack' }); break;
+    case 'secondary': case 'camera': if (S.cord && a === 'secondary') send({ t: 'cord', target: { kind: 'furniture', id: S.cord.uid } }); else if (['camera', 'video', 'scanner'].includes(recorder() ?? '')) send({ t: 'camera', raised: !S.camera }); else if (a === 'camera') { const all = [v.inv?.pockets, v.inv?.rig, v.inv?.backpack].flatMap(c => c?.items ?? []), cam = all.find(i => itemDef(i.itemId)?.device?.kind === 'video') ?? all.find(i => itemDef(i.itemId)?.device?.kind === 'camera'); if (cam) { send({ t: 'equip', uid: cam.uid }); send({ t: 'camera', raised: true }); } } break;
     case 'light': send({ t: 'light', on: !S.light }); break;
     case 'cord': if (v.pose.room === 'hub') send({ t: 'cord', target: lastPick?.target ?? null }); break;
-    case 'reload': if (S.cord) send({ t: 'cord', target: null, next: true }); else if (S.carrying) ghostRot += Math.PI / 12; else send({ t: 'reload' }); break;
+    case 'reload': if (cordInHand(v)) send({ t: 'cord', target: null, next: 1 }); else if (S.carrying) ghostRot += Math.PI / 12; else send({ t: 'reload' }); break;
     case 'drop': if (S.carrying) place(); else if (S.hands) send({ t: 'drop', uid: S.hands.uid }); break;
     case 'showId': send({ t: 'showid' }); break;
     case 'ping': send({ t: 'ping' }); break;
@@ -158,9 +158,11 @@ addEventListener('keydown', e => { if ((e.altKey && e.code === 'Enter') || (e.co
 input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 let wheelAt = 0;
+const cordInHand = (v: GameView) => v.pose.room === 'hub' && (!!v.self.cord || !!itemDef(v.self.hands?.itemId ?? '')?.cable);
 /** Without furniture in hand the wheel walks through the hotbar, skipping empty slots. */
 function cycle(dir: number) {
   const v = state.view, inv = v?.inv; if (!v || !inv || ui.open || v.self.state !== 'alive' || performance.now() - wheelAt < 90) return; wheelAt = performance.now();
+  if (v.self.cord) { send({ t: 'cord', target: null, next: dir }); return; } // with one end in, the wheel changes cords
   const bar = inv.hotbar, now = bar.findIndex(u => !!u && u === v.self.hands?.uid), n = bar.length; for (let i = 1; i <= n; i++) { const k = (((now < 0 ? (dir > 0 ? -1 : 0) : now) + dir * i) % n + n) % n; if (bar[k] && k !== now) { send({ t: 'slot', slot: k, hold: true }); return; } }
 }
 /** With the camera up, the wheel is the lens. */
