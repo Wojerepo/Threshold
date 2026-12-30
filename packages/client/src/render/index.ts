@@ -15,8 +15,6 @@ import { cordColor, settle, floorOf, hangY, LV_STEADY, LV_THRESH, buildRoom, dis
 import { Figure, HAND_R, hueColor, lookOf, newEntityFigure, newPlayerFigure, poseEntity, posePerson } from './chars.ts';
 import { cacheModel, itemMesh, itemModel } from './items.ts';
 import { ViewModel } from './viewmodel.ts';
-import { letGo, takeHold } from './grab.ts';
-import { specOf } from './holds.ts';
 import { Creature, Person, bodyFile, creatureEntry, creatureGlb, wearModels } from './people.ts';
 import { Outside } from './outside.ts';
 import { Post } from './post.ts';
@@ -341,8 +339,7 @@ class Renderer implements IRenderer {
     const whole = (!!o.emote && !emoteDef(o.emote.id)?.walk) || !!o.mate; if (whole) w.face = o.emote?.yaw ?? o.mate!.yaw; w.faceK += ((whole ? 1 : 0) - w.faceK) * (1 - Math.exp(-o.dt * 7)); const yaw = o.yaw + wrapAngle(w.face - o.yaw) * w.faceK;
     const b = this.builds.get(o.room), y = (b ? -poolDrop(b.inst, o.x, o.z, false, o.up ?? 0) : 0) + (o.up ?? 0); p.root.removeFromParent(); p.twin.removeFromParent(); const vis = !!b && shown.has(b); p.root.position.set(o.x, y, o.z); p.root.rotation.y = yaw;
     const D = o.carrying ? propDef(furnitureProp(o.carrying)) : null, E = D ?? o.mate?.size ?? null, end = !!o.mate && !!E && E.w > E.d, len = E ? (end ? E.w : E.d) : 0, haul = E ? { w: end ? E.d : E.w, d: len, h: E.h, turn: end, mate: !!o.mate, z: o.mate ? clamp(o.mate.gap / 2 - len / 2, 0.3, 0.52) : 0.35 } : o.lift ? { w: 0.8, d: 0.5, h: 0.5, z: 0.35, turn: false, mate: true } : null;
-    letGo(p); p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch, state: o.state, pitch: o.pitch, act: o.act, using: o.using ?? null, swing: o.swing, camera: o.camera, id: o.id, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong, yaw, item: used ?? o.hands, haul, up: o.up ?? 0, emote: o.emote });
-    const long = vis && mo === 'gun' && o.state === 'alive' && !o.act && !o.camera && !o.id && !o.carrying ? specOf(o.hands!) : null; if (long?.long) takeHold(p, long.left);
+    p.pose({ t: o.t, dt: o.dt, vf: w.vf, vs: w.vs, crouch: o.crouch, state: o.state, pitch: o.pitch, act: o.act, using: o.using ?? null, swing: o.swing, camera: o.camera, id: o.id, light: o.light, hiding: o.hiding, talking: o.talking, wrong: o.wrong, yaw, item: used ?? o.hands, haul, up: o.up ?? 0, emote: o.emote });
     if (!vis) return true; b.opaque.add(p.root); const nb = this.near(view, shown, o.room, o.x, o.z, 1.1); if (nb) { p.placeTwin(nb.x, y, nb.z, yaw + nb.dyaw); nb.b.opaque.add(p.twin); } return true;
   }
   /** A creature with a real model. The footage effects ride on top and back off when you film it. */
