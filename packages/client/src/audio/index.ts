@@ -9,14 +9,14 @@
  */
 import * as content from '@threshold/content';
 import {
-  clamp, defaultSettings, forward, furnitureObbs, rayObb, lerp, rotY, waterDepthAt, wrapAngle, yawTo,
+  cachedPads, clamp, defaultSettings, forward, furnitureObbs, rayObb, lerp, rotY, waterDepthAt, wrapAngle, yawTo,
   type AmbienceDef, type EntityDef, type EntityView, type FloorDef, type GameEvent, type ItemDef, type Obb, type PlayerView, type RoomInst, type Settings, type SoundKey,
 } from '@threshold/shared';
 import type { GameView, IAudio } from '../contracts.ts';
 import { boot, breath, buildWork, cough, ember, jingle, kitOf, maskTone, packCreak, rustle, suitVoice, tankDrip, type Kit } from './gear.ts';
 import { RadioTune } from './radio.ts';
 import { Space, roomVolume, type Heard } from './space.ts';
-import { Bank, Brush, ONESHOTS, RECIPES, step, type Surface, type VoiceKind } from './synth.ts';
+import { Bank, Brush, ONESHOTS, RECIPES, spring, step, strike, type Surface, type VoiceKind } from './synth.ts';
 
 const lib = content as unknown as { FLOORS?: Map<string, FloorDef>; ENTITIES?: Map<string, EntityDef>; ITEMS?: Map<string, ItemDef> };
 const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
@@ -218,6 +218,11 @@ export class AudioEngine implements IAudio {
     if (r?.floorId === 'hub') for (const d of this.decks) { const l = rotY(at.x - d.o.x, at.z - d.o.z, -d.o.rot); if (Math.abs(l.x) <= d.o.hw && Math.abs(l.z) <= d.o.hd) return d.s; }
     return !r ? 'concrete' : waterDepthAt(r, at.x, at.z, (at as { y?: number }).y ?? 0) > 0.04 ? 'water' : this.ambienceOf(r).footstep;
   }
+  /** The sounding key under somebody's feet, if they are standing on one. */
+  private keyAt(v: GameView, at: Spot & { y?: number }): { n: number; k: string } | null {
+    const r = v.rooms.get(at.room); if (!r || (at.y ?? 0) > 0.3) return null;
+    for (const o of cachedPads(r)) if (o.foot?.note !== undefined) { const l = rotY(at.x - o.x, at.z - o.z, -o.rot); if (Math.abs(l.x) <= o.hw && Math.abs(l.z) <= o.hd) return { n: o.foot.note, k: `${o.x},${o.z}` }; } return null;
+  }
   private ambienceOf(r: RoomInst | undefined): AmbienceDef { return !r || r.floorId === 'hub' ? HUB : lib.FLOORS?.get(r.floorId)?.ambience ?? UNKNOWN; }
 
   // ---- IAudio ---------------------------------------------------------------------------------------------------
@@ -313,9 +318,11 @@ export class AudioEngine implements IAudio {
       if (o) { const h = this.shot(b => o.play(b, a.footstep), at, 0.75 * hush, { to: this.bus.amb, cut: 1700 }); if (h !== false) this.caption(o.caption, h, 10); }
     }
   }
-  private aloft = 0;
+  private aloft = 0; private key = ''; private fall = 0; private lastY = 0;
   private selfSteps(view: GameView, room: RoomInst | undefined, dt: number) {
     const p = view.pose;
+    const under = p.air ? null : this.keyAt(view, p); if (under && under.k !== this.key && view.self.state === 'alive') this.shot(b => strike(b, under.n, p.crouch ? 0.4 : 1), null, 0.5); this.key = under?.k ?? '';
+    const rise = (p.y ?? 0) - this.lastY; if (p.air && rise > 0 && this.fall < -0.01) this.shot(b => spring(b), null, 0.55); if (rise) this.fall = rise; this.lastY = p.y ?? 0; // thrown back up without ever having stood still
     if (p.air !== this.aloft > 0 && room && view.self.state === 'alive') { // off the ground, and back on it
       const s = this.surfaceAt(view, p), hard = clamp(this.aloft / 0.7); if (p.air) { this.shot(b => boot(b, s, this.kit.feet, 1, false), null, 0.3); this.foley(this.kit, 0.8, null); }
       else if (this.aloft > 0.12) { this.shot(b => boot(b, s, this.kit.feet, 1, true), null, 0.5 + hard * 0.5); this.shot(b => boot(b, s, this.kit.feet, 1, true), null, 0.35 + hard * 0.3); this.foley(this.kit, 1, null); if (this.kit.pack) this.shot(b => packCreak(b, 1), null, 0.8); }
@@ -347,7 +354,7 @@ export class AudioEngine implements IAudio {
       if (w.stride < (p.moving === 2 ? 1.25 : 0.82)) continue;
       w.stride = 0;
       const kit = w.kit; this.foley(kit, p.moving === 2 ? 1 : 0.5, p);
-      const h = this.shot(b => boot(b, this.surfaceAt(view, p), kit.feet, 1, p.moving === 2), p, p.moving === 2 ? 1.5 : p.crouch ? 0.3 : 0.85);
+      const h = this.shot(b => boot(b, this.surfaceAt(view, p), kit.feet, 1, p.moving === 2), p, p.moving === 2 ? 1.5 : p.crouch ? 0.3 : 0.85), under = this.keyAt(view, p); if (under) this.shot(b => strike(b, under.n), p, 0.8);
       if (h && h.hops > 0) this.caption('[footsteps]', h, 12);
     }
     for (const id of this.walkers.keys()) if (!here.has(id)) this.walkers.delete(id);
@@ -386,6 +393,7 @@ export class AudioEngine implements IAudio {
       }
       while (b.steps.length && b.steps[0]!.at <= now) {
         const s = b.steps.shift()!, surf = this.surfaceAt(view, s);
+        const key = this.keyAt(view, s); if (key) this.shot(k => strike(k, key.n - 12), s, 1);
         const h = this.shot(k => { if (human) step(k, surf); else { step(k, surf, 0, 0.8); k.tone('sine', 66 / big, 36 / big, 0, 0.12, 0.3); } }, s, s.v, { hrtf: true });
         if (h) this.caption(human ? '[footsteps]' : '[footsteps that do not match]', h, human ? 12 : 9);
       }

@@ -26,6 +26,8 @@ export interface PropCtx {
   powered?: boolean; condition?: number; /** fuel left, 0 to 1 */ level?: number; anomalous?: boolean;
   /** level props: decided by the room builder so the model agrees with the light it casts */
   lit?: boolean;
+  /** the room has no working lights */
+  dark?: boolean;
 }
 /** Things that belong on a wall/ceiling but were placed at y=0. */
 const HANG: Partial<Record<PropKind, number>> = {

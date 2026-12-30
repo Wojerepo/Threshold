@@ -179,6 +179,8 @@ export interface RoomFeatures {
   webs?: { x: number; z: number; r: number }[];
   boundary?: boolean;                  // "edge" room: Neighborhood Watch territory
   narrow?: boolean;
+  /** how heavy everybody is in here, 1 = as usual */
+  gravity?: number;
   /** Growth covering open ground. Purely something to look at: nobody can hide in it and nothing trips on it. */
   cover?: 'grass' | 'steppe' | 'dune';
 }
@@ -286,6 +288,8 @@ export interface HazardDef {
   look?: 'dark' | 'red' | 'flash' | 'quake' | 'fog';
   unsafe?: 'moving' | 'still' | 'standing' | 'light' | 'dark' | 'outdoor' | 'indoor' | 'alone' | 'unhidden';
   hurt?: number; sanity?: number; hunt?: boolean; // per second; hunt: everything hears where you are
+  /** how heavy everybody is on the whole level while it lasts, 1 = as usual */
+  gravity?: number;
   caught?: string; end?: string;
 }
 export type SenseKind = 'sound' | 'sight' | 'light' | 'signal' | 'sanity' | 'smell';

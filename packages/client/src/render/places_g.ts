@@ -16,7 +16,7 @@ const FONT: Record<string, number[]> = {
   '0': [14, 17, 17, 17, 17, 17, 14], '1': [4, 12, 4, 4, 4, 4, 14], '2': [14, 17, 1, 6, 8, 16, 31], '4': [18, 18, 18, 31, 2, 2, 2], '7': [31, 1, 2, 4, 4, 4, 4], '-': [0, 0, 0, 14, 0, 0, 0],
 };
 /** Letters standing on y, centred on x, facing +z, `h` tall. Paint first. */
-const write = (g: Geo, s: string, x: number, y: number, z: number, h: number) => {
+export const write = (g: Geo, s: string, x: number, y: number, z: number, h: number) => {
   const u = h / 7, w0 = (s.length * 6 - 1) * u;
   [...s].forEach((ch, i) => {
     const rows = FONT[ch]; if (!rows) return; const m = rows.map(r => Array.from({ length: 5 }, (_, b) => (r >> (4 - b)) & 1));

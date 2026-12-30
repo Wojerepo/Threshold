@@ -1,5 +1,6 @@
 /** Movement is pure and shared: the host is authoritative, clients run the same code to predict. */
-import { doorPassable, portalTransform, pushOut, resolveOuter, roomColliders, PLAYER_R, type DoorInst, type Obb, type RoomInst } from './geometry.ts';
+import { propDef } from './props.ts';
+import { doorPassable, portalTransform, propObb, pushOut, resolveOuter, roomColliders, PLAYER_R, type DoorInst, type Obb, type RoomInst } from './geometry.ts';
 import { clamp, rotY, wrapAngle } from './math.ts';
 
 export interface InputCmd {
@@ -18,6 +19,8 @@ export interface MoveEnv {
   canPass?: (room: RoomInst, d: DoorInst) => boolean;
   /** colliders that are not room props (installed hub furniture) */
   extra?: (roomId: string) => readonly Obb[];
+  /** what the level is doing to everybody's weight just now, 1 = nothing */
+  gravity?: number;
 }
 export interface MoveResult { crossed: { from: string; door: number; to: string; dyaw: number } | null; moved: number; jumped: boolean; /** downward speed on touching down, else 0 */ landed: number }
 export const WALK = 2.5, SPRINT = 4.6, CROUCH = 1.2;
@@ -26,10 +29,14 @@ export const JUMP = 5, GRAVITY = 13.5;
 const STEP = 0.2, PERCH = 1.5, BODY = 1.72;
 const topOf = (c: Obb) => c.y + c.h;
 /** Too tall to stand on, or higher than the feet: it is in the way. */
-const blocks = (c: Obb, y: number) => { const t = topOf(c); return t > PERCH || t > y + STEP; };
+const blocks = (c: Obb, y: number) => { const t = topOf(c); return (t > PERCH && !c.foot?.high) || t > y + STEP; };
 /** Height of whatever is underfoot. */
 export function groundAt(sets: readonly (readonly Obb[])[], x: number, z: number, y: number): number {
-  let g = 0; for (const set of sets) for (const c of set) { const t = topOf(c); if (t > g && !blocks(c, y) && pushOut(x, z, 0.2, c)) g = t; } return g;
+  const c = underfoot(sets, x, z, y); return c ? topOf(c) : 0;
+}
+/** The thing underfoot, or null on the bare floor. */
+export function underfoot(sets: readonly (readonly Obb[])[], x: number, z: number, y: number): Obb | null {
+  let g = 0, on: Obb | null = null; for (const set of sets) for (const c of set) { const t = topOf(c); if (t > g && !blocks(c, y) && pushOut(x, z, 0.2, c)) { g = t; on = c; } } return on;
 }
 
 const cache = new WeakMap<RoomInst, { rev: number; n: number; cols: Obb[] }>();
@@ -40,6 +47,14 @@ export function cachedColliders(r: RoomInst): Obb[] {
   cache.set(r, { rev: r.rev, n: r.props.length, cols });
   return cols;
 }
+const pads = new WeakMap<RoomInst, { rev: number; n: number; cols: Obb[] }>();
+/** Low things that do something to the feet on them but are in nobody's way: springy beds, sounding keys. Only movement asks. */
+export function cachedPads(r: RoomInst): Obb[] {
+  const c = pads.get(r); if (c && c.rev === r.rev && c.n === r.props.length) return c.cols;
+  const cols = r.props.filter(p => { const d = propDef(p.kind); return d.foot && !d.solid; }).map(propObb); pads.set(r, { rev: r.rev, n: r.props.length, cols }); return cols;
+}
+/** Everything in a room that feet can rest on or run into. */
+const footing = (r: RoomInst, env: MoveEnv) => [cachedColliders(r), env.extra?.(r.id) ?? [], cachedPads(r)];
 /** Depth of water around something whose feet are `y` above the floor: on a stepping stone or mid-leap you are dry. */
 export function waterDepthAt(room: RoomInst, x: number, z: number, y = 0): number {
   const w = room.features.water;
@@ -68,8 +83,8 @@ export function stepMovement(s: MoveState, i: InputCmd, env: MoveEnv): MoveResul
   const sp = (s.sprinting ? SPRINT : s.crouch ? CROUCH : WALK) * env.speed * wade;
   const want = rotY(i.mx * n * sp, -i.mz * n * sp, s.yaw);
   s.y ??= 0; s.vy ??= 0;
-  const under = groundAt([cachedColliders(room), env.extra?.(room.id) ?? []], s.x, s.z, s.y); let grounded = s.vy <= 0 && s.y <= under + 0.02;
-  if (i.jump && grounded && env.canJump && depth < 1.2) { s.vy = JUMP * clamp(0.55 + env.speed * 0.45, 0.7, 1) * (depth > 0.3 ? 0.75 : 1); grounded = false; res.jumped = true; }
+  const under = groundAt(footing(room, env), s.x, s.z, s.y); let grounded = s.vy <= 0 && s.y <= under + 0.02;
+  if (i.jump && grounded && env.canJump && depth < 1.2) { s.vy = JUMP * clamp(0.55 + env.speed * 0.45, 0.7, 1) * (depth > 0.3 ? 0.75 : 1); s.y = Math.max(s.y, under); grounded = false; res.jumped = true; }
   const k = 1 - Math.exp(-(grounded ? 12 : 7.5) * dt); // less say in where you go once you are off the ground
   s.vx += (want.x - s.vx) * k; s.vz += (want.z - s.vz) * k;
   const cur = room.features.water?.current;
@@ -80,18 +95,22 @@ export function stepMovement(s: MoveState, i: InputCmd, env: MoveEnv): MoveResul
     const ox = s.x, oz = s.z;
     const p = { x: s.x + ((s.vx + cx) * dt) / steps, z: s.z + ((s.vz + cz) * dt) / steps };
     const rm = room;
-    const extra = env.extra?.(rm.id) ?? [], sets = [cachedColliders(rm), extra], y: number = s.y ?? 0;
+    const sets = footing(rm, env), y: number = s.y ?? 0, pull = GRAVITY * (rm.features.gravity ?? 1) * (env.gravity ?? 1);
     for (let it = 0; it < 2; it++) for (const set of sets) for (const c of set) { if (!blocks(c, y)) continue; const o = pushOut(p.x, p.z, PLAYER_R, c); if (o) { p.x = o.x; p.z = o.z; } }
     const door = resolveOuter(rm, p, PLAYER_R, d => doorPassable(d) && !!env.rooms.get(d.to!.room) && (env.canPass?.(rm, d) ?? true));
     res.moved += Math.hypot(p.x - ox, p.z - oz);
     s.x = p.x; s.z = p.z;
     { // up and down
-      const h = dt / steps, g = groundAt(sets, s.x, s.z, y); let vy: number = s.vy ?? 0, ny: number = y;
+      const h = dt / steps, on = underfoot(sets, s.x, s.z, y), g = on ? topOf(on) : 0; let vy: number = s.vy ?? 0, ny: number = y;
       if (vy <= 0 && y <= g + 0.02) { ny = g; vy = 0; }
       else {
-        vy -= GRAVITY * h; ny = y + vy * h; const roof = rm.features.outdoor ? Infinity : Math.max(0, rm.h - BODY);
+        vy -= pull * h; ny = y + vy * h; const roof = rm.features.outdoor ? Infinity : Math.max(0, rm.h - BODY);
         if (ny > roof) { ny = Math.max(g, roof); vy = Math.min(0, vy); }
-        if (ny <= g) { ny = g; if (vy < 0) res.landed = -vy; vy = 0; }
+        if (ny <= g) {
+          ny = g; const down = -vy, spring = on?.foot?.bounce ?? 0; vy = 0;
+          if (spring && down > 2 && !i.crouch) vy = Math.min(spring, down * 1.3); // each drop throws you higher than the last, up to what the bed has in it; crouch to stop
+          else if (down > 0) res.landed = down;
+        }
       }
       s.y = ny; s.vy = vy;
     }

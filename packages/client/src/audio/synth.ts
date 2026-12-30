@@ -135,6 +135,14 @@ export function step(b: Brush, s: Surface, at = 0, vol = 1) {
   }
 }
 
+/** A string struck by a felt hammer, `n` semitones above middle C. */
+export function strike(b: Brush, n: number, vol = 1) {
+  const f = 261.63 * 2 ** (n / 12), len = Math.max(0.7, 2.4 - n * 0.04);
+  b.tone('triangle', f, f * 0.9995, 0, len, 0.3 * vol, 0.004, Math.min(9000, f * 5)).tone('sine', f * 2.003, f * 2, 0, len * 0.6, 0.11 * vol).tone('sine', f * 3.01, f * 3, 0, len * 0.35, 0.05 * vol).noise(0, 0.03, 0.05 * vol, 'bandpass', 1800, 900, 1);
+}
+/** A trampoline giving back what it was given. */
+export function spring(b: Brush) { b.tone('sine', 92, 168, 0, 0.2, 0.4).tone('triangle', 640, 520, 0.02, 0.24, 0.05).noise(0, 0.07, 0.12, 'lowpass', 500, 200); }
+
 type Recipe = (b: Brush, surface: Surface) => void;
 export const RECIPES: Record<SoundKey, Recipe> = {
   step: (b, s) => step(b, s),

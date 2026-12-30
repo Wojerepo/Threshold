@@ -1,6 +1,6 @@
 /** Merges snapshots into a GameView, predicts our own movement and interpolates everyone else. */
 import { DOOR_W, EYE_CROUCH, EYE_DOWNED, EYE_STAND, doorPassable, furnitureObbs, furnitureSolid, lerp, stepMovement, wrapAngle, type EntityView, type InputCmd, type MoveEnv, type MoveState, type Obb, type PlayerView, type Snapshot } from '@threshold/shared';
-import { itemDef } from '@threshold/content';
+import { FLOORS, itemDef } from '@threshold/content';
 import type { GameView } from '../contracts.ts';
 
 type Mv = { id: string; room: string; x: number; z: number; yaw: number; y?: number };
@@ -10,7 +10,7 @@ export class ClientState {
   onHop: (() => void) | null = null;
   private pending: InputCmd[] = []; private seq = 0; private st: MoveState | null = null; private err = { x: 0, z: 0 };
   private base = 0; private at = 0; private cols: Obb[] = []; private speed = 0; private stand = EYE_STAND; private lift = 0;
-  private env(): MoveEnv { const v = this.view!; return { rooms: v.rooms, speed: v.self.speed, canSprint: v.self.canSprint, canJump: v.self.canJump, extra: id => (id === 'hub' ? this.cols : []), canPass: (r, d) => d.kind !== 'threshold' || r.id !== 'hub' || !v.run || v.run.phase !== 'sealed' }; }
+  private env(): MoveEnv { const v = this.view!, h = v.run?.hazard; return { gravity: h?.on && v.self.room !== 'hub' ? FLOORS.get(v.run!.floorId)?.events?.find(e => e.id === h.id)?.gravity ?? 1 : 1, rooms: v.rooms, speed: v.self.speed, canSprint: v.self.canSprint, canJump: v.self.canJump, extra: id => (id === 'hub' ? this.cols : []), canPass: (r, d) => d.kind !== 'threshold' || r.id !== 'hub' || !v.run || v.run.phase !== 'sealed' }; }
   apply(s: Snapshot, now: number) {
     let v = this.view;
     if (!v) v = this.view = { t: s.t, dt: 0, self: s.self, pose: { room: s.self.room, x: s.self.x, z: s.self.z, yaw: s.self.yaw, pitch: s.self.pitch, eye: EYE_STAND, y: 0, air: false, zoom: 1, speed: 0, crouch: false, sprinting: false }, players: [], entities: [], ground: [], patches: [], rooms: new Map(), run: null, inv: null, base: null, uiOpen: false };
