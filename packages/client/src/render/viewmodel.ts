@@ -45,6 +45,8 @@ const RUN: Six = [0, -0.03, 0.03, -0.12, 0.12, 0];
 interface Part { o: THREE.Group; m: Move | null }
 interface Reload { left: Pt[]; right: Pt[] | null; /** when the old magazine is taken and the new one is home */ grab: number; seat: number; work: number }
 /** What is in the right hand: model, hold and, for guns, the working parts. */
+/** With a long gun at the eye the trigger wrist drops out of the sight picture: thumb lean, wrist right, wrist up, hand up, hand right. */
+const AIM_GRIP = [0, 0.8, -0.2, -0.03, 0], AIM_STOCK = [0.5, 0.5, -0.5, -0.035, 0.01];
 interface Held { id: string; o: THREE.Group; real: boolean; hold: HoldDef; rightQ: THREE.Quaternion; leftQ: THREE.Quaternion; parts: Map<string, Part>; reload: Reload | null; cool: number; single: boolean }
 
 export class ViewModel {
@@ -145,8 +147,8 @@ export class ViewModel {
   }
   /** Swap what is held: down with one, up with the next. Models are fetched before a hand closes on them, and no stand-in is shown while one loads. */
   private stock(v: GameView, dt: number, carrying: string) {
-    if (v.inv && v.inv.rev !== this.seen) { this.seen = v.inv.rev; for (const c of [v.inv.pockets, v.inv.rig, v.inv.backpack]) for (const i of c?.items ?? []) { const f = itemFile(i.itemId); if (f) glb(f); } }
-    const H = this.held, file = H && !H.real ? itemFile(H.id) : null, got = file ? !!glb(file) : true, waits = !!file && !got && !glbFailed(file); if (H && file && got) this.swap(H.id); if (this.held) this.held.o.visible = !waits;
+    if (v.inv && v.inv.rev !== this.seen) { this.seen = v.inv.rev; for (const c of [v.inv.pockets, v.inv.rig, v.inv.backpack]) for (const i of c?.items ?? []) { const f = itemFile(i.itemId); if (f) glb(f, 4); } }
+    const H = this.held, file = H && !H.real ? itemFile(H.id) : null, got = file ? !!glb(file, 5) : true, waits = !!file && !got && !glbFailed(file); if (H && file && got) this.swap(H.id); if (this.held) this.held.o.visible = !waits;
     if (this.want === (H?.id ?? '') && !waits) { if (H) { this.rise.to(1, dt); this.up = Math.min(1, this.up + dt * 4); } }
     else if (waits) { this.rise.still(); this.up = 0; } else { this.up -= dt * 6.5; this.rise.x = Math.min(this.rise.x, ease(this.up)); this.rise.v = 0; if (this.up <= 0 || !H) { this.up = 0; this.rise.still(); this.swap(this.want); this.aimK = 0; this.relK = 0; this.open = 0; this.ejected = true; if (this.kind === 'gun') this.age = 9; } }
     if (!this.torch.userData.box && glb(itemFile('item.tool.flashlight') ?? 'items/flashlight.glb')) { this.torch.removeFromParent(); this.torch = itemMesh('item.tool.flashlight', this.mats); this.torch.traverse(q => { q.frustumCulled = false; }); this.rig.add(this.torch); }
@@ -181,7 +183,8 @@ export class ViewModel {
   /** Both hands on a gun, wherever its working has taken them. */
   private hands(g: GunSpec, H: Held, reloading: boolean) {
     const h = H.hold, u = this.age / H.cool, shot = this.kind === 'gun'; if (this.toss) { this.toss = false; this.eject(g); if (g.act === 'break' && this.drumAt > 1 && /double|sawn/.test(H.id)) this.eject(g); }
-    this.grip(h.right, H.rightQ, this.R); this.grip(h.left!, H.leftQ, this.L, g.act === 'pump' ? 'pump' : g.act === 'break' ? 'barrel' : undefined); const mag = H.parts.get('mag'); this.bullet.visible = false;
+    this.grip(h.right, H.rightQ, this.R); if (g.long && this.aimK > 0) { const T = h.right.flat ? AIM_GRIP : AIM_STOCK, y = h.right.y; q1.copy(gq).multiply(facing([T[0]!, y[1]!, y[2]!], [T[1]!, T[2]!, 1], q2)); this.R.q.slerp(q1, this.aimK); this.R.p.add(v1.set(T[4]!, T[3]!, 0).applyQuaternion(gq).multiplyScalar(this.aimK)); }
+    this.grip(h.left!, H.leftQ, this.L, g.act === 'pump' ? 'pump' : g.act === 'break' ? 'barrel' : undefined); const mag = H.parts.get('mag'); this.bullet.visible = false;
     if (g.act === 'lever' && shot && u < 0.8) { this.grip(LEVER, H.rightQ, this.A, 'lever'); this.mix(this.R, this.A, ramp(u, 0.1, 0.2) - ramp(u, 0.7, 0.8), this.R); }
     if (g.act === 'bolt' && shot && u < 0.95) { const w = g.work!, a = this.B, p = H.parts.get('bolt')!; a.p.set(w[0] + 0.004, w[1], w[2]).applyMatrix4(p.o.matrix).applyMatrix4(it); a.q.copy(gq).multiply(BOLT_Q); a.rad = 0.0125; a.on = true; this.mix(this.R, a, ramp(u, 0.1, 0.2) - ramp(u, 0.8, 0.93), this.R); }
     if (this.relK > 0 && H.reload) {
