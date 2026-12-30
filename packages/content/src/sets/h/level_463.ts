@@ -11,7 +11,7 @@ export const level_463: FloorDef = {
   id: 'floor.level_463', number: 463, name: 'Level 463', subtitle: 'The Concrete Wastes', status: 'active',
   summary: 'Poured concrete to the horizon under a sun that has not moved. There is nothing in the air that a meter agrees with. Those who stayed a week are still about, and they see anything that moves. A week is the limit.',
   danger: 4, techEra: 'Test range, 1950s',
-  palette: { wall: 0xb8ae90, wall2: 0x968c72, floor: 0xb4aa8c, ceiling: 0x8a8068, trim: 0x7a6a50, accent: 0xff5040, light: 0xffeebc, fog: 0xb4a67a, fogDensity: 0.0165, ambient: 0.78, grade: { tint: 0xf4f0c0, sat: 0.66, contrast: 1.16 }, wallTex: 'field', floorTex: 'concrete', ceilTex: 'sky', sky: { top: 0x8a865e, low: 0xc8ba84, far: 'plain', sun: { az: 238, el: 21, color: 0xfff0b0, k: 1.25 } } },
+  palette: { wall: 0xb8ae90, wall2: 0x968c72, floor: 0xb4aa8c, ceiling: 0x8a8068, trim: 0x7a6a50, accent: 0xff5040, light: 0xffeebc, fog: 0xb4a67a, fogDensity: 0.0165, ambient: 0.78, grade: { tint: 0xf4f0c0, sat: 0.66, contrast: 1.16 }, wallTex: 'field', floorTex: 'asphalt', ceilTex: 'sky', sky: { top: 0x8a865e, low: 0xc8ba84, far: 'plain', sun: { az: 238, el: 21, color: 0xfff0b0, k: 1.25 } } },
   ambience: { hum: 0.12, hvac: 0, drip: 0, wind: 0.85, machinery: 0, water: 0, tone: 52, reverb: 0.05, footstep: 'concrete', oneshots: ['moan', 'creak', 'distant_steps', 'siren'] },
   quirks: ['heat', 'sanity_drain'], rooms: { min: 10, max: 14 }, runSeconds: 1200, powerCost: 48,
   modules: [

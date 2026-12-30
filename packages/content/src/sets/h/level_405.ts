@@ -13,7 +13,7 @@ export const level_405: FloorDef = {
   id: 'floor.level_405', number: 405, name: 'Level 405', subtitle: 'The Wave', status: 'active',
   summary: 'Black liquid, shin deep, level to the horizon, in the dark. The horizon is taller than it should be, and it is coming. Red lamps mark the way between things that can be climbed into. There is always time to reach one, if you go now.',
   danger: 5, techEra: 'Drowned works, any year',
-  palette: { wall: 0x3a3c3a, wall2: 0x2c2e2c, floor: 0x1c1d1c, ceiling: 0x050607, trim: 0x3a342c, accent: 0xff3a24, light: 0xc0ccc4, fog: 0x030505, fogDensity: 0.017, ambient: 0.12, grade: { tint: 0xe4ecd8, sat: 0.7, contrast: 1.24 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x070b0b, low: 0x1c2622, far: 'plain' } },
+  palette: { wall: 0x3a3c3a, wall2: 0x2c2e2c, floor: 0x1c1d1c, ceiling: 0x050607, trim: 0x3a342c, accent: 0xff3a24, light: 0xc0ccc4, fog: 0x030505, fogDensity: 0.012, ambient: 0.12, grade: { tint: 0xe4ecd8, sat: 0.7, contrast: 1.24 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x070b0b, low: 0x1c2622, far: 'plain' } },
   ambience: { hum: 0, hvac: 0, drip: 0, wind: 0.6, machinery: 0.12, water: 0.75, tone: 21, reverb: 0.1, footstep: 'water', oneshots: ['moan', 'creak', 'siren', 'splash'] },
   quirks: ['cold', 'drowning', 'sanity_drain'], rooms: { min: 9, max: 13 }, runSeconds: 1200, powerCost: 58,
   modules: [
