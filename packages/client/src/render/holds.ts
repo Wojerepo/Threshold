@@ -25,16 +25,16 @@ const RUN_PISTOL: Six = [-0.02, -0.05, 0.03, 0.75, 0.25, 0.1], RUN_RIFLE: Six = 
 
 /** Sights that belong to scanned guns, measured off the models. */
 const SCANNED: Record<string, GunSpec> = {
-  nail_gun: { rake: 0.24, sight: [0.122, -0.04], long: false, left: { p: [-0.004, -0.03, -0.02], y: [0.1, 1, -0.24], z: [-0.55, -0.12, 0.8], rad: 0.038 }, muzzle: [0, 0.08, -0.18], port: [0.03, 0.08, -0.08], load: [0, -0.09, -0.11], round: 'rimfire', act: 'semi', kick: 0.4, moves: {} },
-  kalthoff: { rake: 0.85, sight: [0.108, 0.1], long: true, left: { p: [0, 0.0, -0.32], y: [0.12, 0, -1], z: [-0.72, -0.6, 0.3], rad: 0.024 }, muzzle: [0, 0.075, -0.84], port: [0, 0.1, -0.06], load: [0.03, 0.06, -0.07], round: 'revolver', act: 'semi', kick: 1.2, moves: {} },
+  nail_gun: { rake: 0.24, sight: [0.122, -0.04], long: false, left: { p: [-0.004, -0.03, -0.02], y: [0.1, 1, -0.24], z: [-0.55, -0.12, 0.8], rad: 0.038, flat: true }, muzzle: [0, 0.08, -0.18], port: [0.03, 0.08, -0.08], load: [0, -0.09, -0.11], round: 'rimfire', act: 'semi', kick: 0.4, moves: {} },
+  kalthoff: { rake: 0.85, sight: [0.108, 0.1], long: true, left: { p: [0, 0.0, -0.32], y: [0.12, 0, -1], z: [-0.78, -0.52, 0.3], rad: 0.024, flat: true }, muzzle: [0, 0.075, -0.84], port: [0, 0.1, -0.06], load: [0.03, 0.06, -0.07], round: 'revolver', act: 'semi', kick: 1.2, moves: {} },
 };
 export const specOf = (id: string): GunSpec | null => (isGun(id) ? gunParts(id).spec : SCANNED[id.slice(id.lastIndexOf('.') + 1)] ?? null);
 
 const gunHold = (s: GunSpec): HoldDef => {
-  const c = Math.cos(s.rake), n = Math.sin(s.rake), right: Grip = { p: [0, 0, 0], y: [0, c, -n], z: s.long ? [0.28, -0.2, 1] : [0.12, -0.1, 1], rad: s.long ? 0.021 : 0.0175 }, scope = s.sight[0] > 0.105 && s.sight[1] < -0.05;
+  const c = Math.cos(s.rake), n = Math.sin(s.rake), right: Grip = { p: [0, 0, 0], y: [0, c, -n], z: s.long ? [0.22, -0.5, 0.85] : [0.12, -0.1, 1], rad: s.long ? 0.021 : 0.0175 }, scope = s.sight[0] > 0.105 && s.sight[1] < -0.05;
   return s.long
-    ? { rest: [0.115, -0.175, -0.33, 0.03, 0.055, -0.03], right, left: s.left, aim: [0, -s.sight[0], scope ? -0.275 : -0.27, 0, 0, 0], draw: RAISE_RIFLE, heavy: 0.6, gun: s, blow: 'none', run: RUN_RIFLE }
-    : { rest: [0.1, -0.165, -0.45, 0.035, 0.045, -0.02], right, left: s.left, aim: [0, -s.sight[0], -0.46 - s.sight[1] * 0, 0, 0, 0], draw: RAISE_PISTOL, heavy: 0.25, gun: s, blow: 'none', run: RUN_PISTOL };
+    ? { rest: [0.12, -0.16, -0.33, 0.03, 0.055, -0.03], right, left: s.left, aim: [0, -s.sight[0], scope ? -0.275 : -0.27, 0, 0, 0], draw: RAISE_RIFLE, heavy: 0.6, gun: s, blow: 'none', run: RUN_RIFLE }
+    : { rest: [0.115, -0.15, -0.42, 0.035, 0.05, -0.02], right, left: s.left, aim: [0, -s.sight[0], -0.46, 0, 0, 0], draw: RAISE_PISTOL, heavy: 0.25, gun: s, blow: 'none', run: RUN_PISTOL };
 };
 const blowOf = (id: string) => /box_cutter|kitchen_knife|null_blade/.test(id) ? 'slash' : /machete|sabre/.test(id) ? 'sweep' : /letter_opener|welding_torch|stapler|glass|trench_knife/.test(id) ? 'stab' : /cleaver|hammer$|ice_axe|pipe_wrench|hatchet|entrenching/.test(id) && !/sledge/.test(id) ? 'chop' : /fire_axe|sledge/.test(id) ? 'heavy' : /bat$|crowbar|pipe/.test(id) ? 'bat' : /pan$/.test(id) ? 'pan' : /baton/.test(id) ? 'flick' : /spear|pole|hook/.test(id) ? 'thrust' : /chain/.test(id) ? 'whip' : 'bash';
 
@@ -42,9 +42,9 @@ const blowOf = (id: string) => /box_cutter|kitchen_knife|null_blade/.test(id) ? 
 export function holdOf(id: string, hold: string, b: Box): HoldDef {
   const g = specOf(id); if (g) return gunHold(g); const blow = blowOf(id), w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z, my = (b.min.y + b.max.y) / 2, mx = (b.min.x + b.max.x) / 2, mz = (b.min.z + b.max.z) / 2, m = MELEE_SPEC[id.slice(id.lastIndexOf('.') + 1)];
   const small = (o: Partial<HoldDef> & Pick<HoldDef, 'rest' | 'right'>): HoldDef => ({ draw: RAISE_SMALL, heavy: 0.15, blow, ...o });
-  if (/flashlight|meg_lamp/.test(id)) { const lamp = /meg_lamp/.test(id); return small({ rest: [0.2, -0.19, -0.46, 0.05, 0.07, 0], right: lamp ? { p: [0, b.max.y - 0.015, -0.01], y: [0, 0.1, -1], z: [0.25, 0.9, 0.35], rad: 0.012 } : { p: [0, my, 0.012], y: [-0.3, 0.12, -0.95], z: [0.9, -0.25, 0.3], rad: 0.021 }, draw: [0.03, -0.3, 0.08, -0.7, 0, 0.2] }); }
-  if (/tool\.camera/.test(id)) return small({ rest: [0.175, -0.185, -0.43, -0.2, 0.22, -0.07], right: { p: [0.066, -0.012, -0.002], y: Y, z: [0.35, -0.22, 0.92], rad: 0.026 }, left: { p: [-0.03, -0.055, -0.03], y: [0.1, 0.12, -1], z: [-0.62, -0.7, 0.3], rad: 0.034 }, aim: [0.066, -0.055, -0.17, 0, 0, 0], draw: [0.0, -0.32, 0.08, -0.7, 0.1, -0.1], heavy: 0.35 });
-  if (/video_camera/.test(id)) return small({ rest: [0.22, -0.17, -0.45, -0.08, 0.16, -0.04], right: { p: [0.1, 0.0, -0.01], y: [0.12, 0.35, -0.9], z: [0.5, -0.6, 0.45], rad: 0.03 }, left: { p: [-0.02, -0.095, -0.04], y: [0.1, 0, -1], z: [-0.62, -0.7, 0.3], rad: 0.03 }, aim: [0.1, -0.07, -0.26, 0, 0, 0], draw: [0.0, -0.34, 0.08, -0.6, 0.1, 0], heavy: 0.45 });
+  if (/flashlight|meg_lamp/.test(id)) { const lamp = /meg_lamp/.test(id); return small({ rest: [0.2, -0.19, -0.46, 0.05, 0.07, 0], right: lamp ? { p: [0, b.max.y - 0.015, -0.01], y: [0, 0.1, -1], z: [0.25, 0.9, 0.35], rad: 0.012 } : { p: [0, my, 0.012], y: [-0.3, 0.12, -0.95], z: [0.9, -0.25, 0.3], rad: 0.021, flat: true }, draw: [0.03, -0.3, 0.08, -0.7, 0, 0.2] }); }
+  if (/tool\.camera/.test(id)) return small({ rest: [0.175, -0.185, -0.43, -0.2, 0.22, -0.07], right: { p: [0.066, -0.012, -0.002], y: Y, z: [0.35, -0.22, 0.92], rad: 0.026 }, left: { p: [-0.03, -0.055, -0.03], y: [0.1, 0.12, -1], z: [-0.62, -0.7, 0.3], rad: 0.034, flat: true }, aim: [0.066, -0.055, -0.17, 0, 0, 0], draw: [0.0, -0.32, 0.08, -0.7, 0.1, -0.1], heavy: 0.35 });
+  if (/video_camera/.test(id)) return small({ rest: [0.22, -0.17, -0.45, -0.08, 0.16, -0.04], right: { p: [0.1, 0.0, -0.01], y: [0.12, 0.35, -0.9], z: [0.5, -0.6, 0.45], rad: 0.03 }, left: { p: [-0.02, -0.095, -0.04], y: [0.1, 0, -1], z: [-0.62, -0.7, 0.3], rad: 0.03, flat: true }, aim: [0.1, -0.07, -0.26, 0, 0, 0], draw: [0.0, -0.34, 0.08, -0.6, 0.1, 0], heavy: 0.45 });
   if (/scanner/.test(id)) return small({ rest: [0.16, -0.2, -0.42, -0.35, -0.12, 0.03], right: { p: [0, -0.05, -0.004], y: [0.1, 1, 0], z: [0.8, -0.35, 0.5], rad: 0.03 }, aim: [0.03, -0.12, -0.3, -0.2, 0, 0], draw: RAISE_SMALL });
   if (/tech\.radio/.test(id)) return small({ rest: [0.17, -0.2, -0.43, -0.15, -0.35, 0.08], right: { p: [0, 0.01, 0], y: Y, z: [0.62, -0.25, 0.75], rad: 0.027 } });
   if (/lantern/.test(id)) return small({ rest: [0.27, -0.16, -0.5, 0, 0.3, 0], right: { p: [0, b.max.y - 0.012, 0], y: [-1, 0, -0.1], z: [0.15, 0.55, 0.8], rad: 0.009 }, heavy: 0.5 });

@@ -10,8 +10,9 @@ import { T } from './textures.ts';
 
 export type V3 = [number, number, number];
 type P2 = [number, number, 1?];
-/** Somewhere for a hand: the place, the way the held thing runs through the fist (thumb end), the way back to the wrist, and the radius closed round. */
-export interface Grip { p: V3; y: V3; z: V3; rad: number }
+/** Somewhere for a hand: the place, the way the held thing runs through the fist (thumb end), the way back to the wrist, and the radius closed round.
+ * `flat` lays the thumb along the thing instead of over it. */
+export interface Grip { p: V3; y: V3; z: V3; rad: number; flat?: boolean }
 /** How a part travels as its amount goes 0 to 1: slides by `by`, turns by `turn` about `axis` through `at`. */
 export interface Move { at?: V3; axis?: V3; turn?: number; by?: V3; in?: string }
 export type Round = 'rimfire' | 'pistol' | 'revolver' | 'shells' | 'carbine' | 'rifle';
@@ -86,9 +87,9 @@ export class Kit {
   parts = new Map<string, Geo>(); constructor(private one: Geo | null = null) {}
   part(n: string): Geo { if (this.one) return this.one; let g = this.parts.get(n); if (!g) this.parts.set(n, (g = new Geo())); return g; }
 }
-const left = (f: number, y: number, rad = 0.022): Grip => ({ p: [0, y, -f], y: [0.12, 0, -1], z: [-0.72, -0.6, 0.3], rad });
+const left = (f: number, y: number, rad = 0.022): Grip => ({ p: [0, y, -f], y: [0.12, 0, -1], z: [-0.78, -0.52, 0.3], rad, flat: true });
 /** Two hands on a pistol: the off hand closes over the fingers of the other. */
-const cupped: Grip = { p: [-0.004, -0.022, -0.018], y: [0.12, 1, -0.3], z: [-0.55, -0.12, 0.8], rad: 0.036 };
+const cupped: Grip = { p: [-0.004, -0.022, -0.018], y: [0.12, 1, -0.3], z: [-0.55, -0.12, 0.8], rad: 0.036, flat: true };
 
 // ------------------------------------------------------------------------------------------------ sidearms
 interface Pi { back: number; front: number; y0: number; h: number; w: number; gd: number; gl: number; gw: number; rake: number; slide: (g: Geo) => Geo; frame: (g: Geo) => Geo; grip: (g: Geo) => Geo; round: Round; kick: number; ext?: number; bore: number; hammer?: boolean; light?: boolean; ribs?: number; round_?: boolean; mag?: number; white?: boolean }
