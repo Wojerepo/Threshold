@@ -19,7 +19,7 @@ const desktop = (globalThis as { thresholdDesktop?: Desktop }).thresholdDesktop;
 const SKEY = 'threshold.settings';
 function loadSettings(): Settings {
   const d = defaultSettings();
-  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); } catch { /* storage blocked: defaults */ }
+  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); if (!s.captionsAsked) d.subtitles = false; } catch { /* storage blocked: defaults */ }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches && !d.seenWarning) Object.assign(d, { headBob: false, cameraSway: 0, warp: false, flicker: false });
   if (!d.playerKey) d.playerKey = `p-${crypto.randomUUID()}`;
   return d;

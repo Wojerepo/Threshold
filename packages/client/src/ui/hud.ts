@@ -1,4 +1,5 @@
 /** Camcorder on-screen display: vitals, compass, prompts, viewfinder, chat, captions. update() runs every frame and only writes on change. */
+import { isFixture } from '@threshold/shared';
 import type { DoorInst, GameEvent, ItemStack, PropInst, RoomInst, Settings, Target, Tone } from '@threshold/shared';
 import { DIG_COST, OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
@@ -41,7 +42,7 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       const p = findProp(view, t.id);
       if (!p) return null;
       const d = propDef(p.kind), name = propName(p.kind), lines: Prompt['lines'] = [];
-      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }] };
+      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }, ...(isFixture(p.kind) ? [{ key: F, text: 'Pick it up and move it' }] : [])] };
       if (p.kind === 'battery_bank' && view.base) return { title: `Battery bank, ${Math.round(view.base.power.stored)} of ${Math.round(view.base.power.capacity)} stored`, lines: [] };
       if (p.locked) lines.push({ key: E, text: can('pry') ? `Pry open ${name}` : `Force ${name} open (slow and loud)` });
       else if (p.loot && !(p.looted && d.hide)) lines.push({ key: E, text: p.looted ? `Look in ${name} again` : `Search ${name}` });

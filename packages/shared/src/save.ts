@@ -6,6 +6,7 @@
  *  - a save written by a NEWER build is refused, never "repaired".
  */
 import { insert, type Container, type ItemStack } from './grid.ts';
+import type { Fixture } from './rules.ts';
 import { WEAR_SLOTS, type ItemDef, type WearSlot } from './content-types.ts';
 
 import type { Finish, Zone } from './finishes.ts';
@@ -41,7 +42,7 @@ export interface SaveGame {
   schemaVersion: number; id: string; name: string; createdAt: string; updatedAt: string; contentVersion: string;
   worldTime: number;                   // seconds the base has been running; spoilage is relative to this
   difficulty: Difficulty; seed: number;
-  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; /** free ends of cords, where people put them down */ leads?: OutletSave[]; /** things left on the floor of the base */ ground?: { x: number; z: number; item: ItemStack }[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
+  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; /** free ends of cords, where people put them down */ leads?: OutletSave[]; /** things left on the floor of the base */ ground?: { x: number; z: number; item: ItemStack }[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** where the stash, terminal and archive were moved to */ fixtures?: Partial<Record<Fixture, { x: number; z: number; rot: number }>>; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };

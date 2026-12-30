@@ -5,6 +5,7 @@ import {
   type BaseView, type Command, type Container, type ContainerRef, type DoorInst, type FloorDef, type GameEvent, type InputCmd, type ItemStack, type LootContainerKind, type MoveEnv, type Obb, type PlayerSave,
   type RoomInst, type RunSummary, type SaveGame, type Snapshot, type SoundKey, type Target, type Tone, type FrameFault,
 } from '@threshold/shared';
+import { fixtureOf } from '@threshold/shared';
 import { ENTITIES, ARCHIVE, CONTENT_VERSION, FLOORS, ITEMS, itemDef } from '@threshold/content';
 import type { Action, Entity, Ground, LootBox, Player, Run } from './state.ts';
 import { generate, isAsymmetric, reshape, rewire, wayBack, type Rooms } from './worldgen.ts';
@@ -54,6 +55,8 @@ export class World {
 
   /** Host's console: nothing new arrives. */
   peace = false;
+  /** Which of the base's fixtures are being carried just now. */
+  away = '';
   constructor(save: SaveGame) {
     this.save = save; this.time = save.worldTime; this.rng = new Rng(`${save.seed}:${Math.floor(save.worldTime)}`); this.route = Route.newRoute(() => this.rng.next());
     this.hubGround = (save.base.ground ?? []).map(g => ({ id: `g${g.item.uid}`, room: 'hub', x: g.x, z: g.z, item: structuredClone(g.item) }));
@@ -673,7 +676,7 @@ export class World {
     if (t.kind === 'prop') {
       const pr = room.props.find(o => o.id === t.id);
       if (!pr || dist(p.m.x, p.m.z, pr.x, pr.z) > 2.6 + Math.max(propDef(pr.kind).w, propDef(pr.kind).d) / 2) return;
-      if (room.id === 'hub') { Hub.fixture(this, p, pr.kind); return; }
+      if (room.id === 'hub') { Hub.fixture(this, p, pr.kind, alt); return; }
       const D = propDef(pr.kind) as { loot?: string; hide?: boolean };
       if (alt && pr.haul) { this.haul(p, pr.haul, pr.condition ?? 0.6, () => { const i = room.props.indexOf(pr); if (i < 0) return false; room.props.splice(i, 1); room.rev++; return true; }); return; }
       if (pr.loot) {
@@ -703,7 +706,7 @@ export class World {
     const c = p.carrying; if (!c) return;
     this.releaseHelpers(p);
     if (p.m.room === 'hub') { const f = forward(p.m.yaw); if (Hub.install(this, p, x ?? p.m.x + f.x * 1.2, z ?? p.m.z + f.z * 1.2, rot ?? wrapAngle(p.m.yaw + Math.PI))) p.carrying = null; return; }
-    const r = this.roomOf(p.m.room), fd = defs(c.itemId)?.furniture; if (!r || !fd) { p.carrying = null; return; }
+    const r = this.roomOf(p.m.room), fd = defs(c.itemId)?.furniture; if (!r || !fd || fixtureOf(c.itemId)) { p.carrying = null; if (r && fd) this.toast(p, `You let go of the ${fd.effect.toLowerCase()}. It is back at the base, where it was.`, 'eerie'); return; }
     const f = forward(p.m.yaw), o = 0.5 + Math.max(fd.footprint.w, fd.footprint.d) / 2;
     const px = clamp(p.m.x + f.x * o, -r.w / 2 + 0.5, r.w / 2 - 0.5), pz = clamp(p.m.z + f.z * o, -r.d / 2 + 0.5, r.d / 2 - 0.5);
     r.props.push({ id: `${r.id}.d${this.uid()}`, kind: fd.prop, x: px, y: 0, z: pz, rot: p.m.yaw, haul: c.itemId, condition: c.condition }); r.rev++; p.carrying = null; this.sound('drop', r.id, px, pz); this.noise(p, 9);
@@ -897,6 +900,7 @@ export class World {
   tick(dt: number) {
     dt = clamp(dt, 0, 0.25); this.time += dt; this.slow += dt;
     for (const p of this.players.values()) { this.tickPlayer(p, dt); if (p.rope) Trail.payOut(this, p); if (p.cord) Hub.tickCord(this, p); }
+    if (Hub.lifted(this) !== this.away) Hub.refit(this);
     if (this.run) this.tickRun(this.run, dt); Route.tick(this, dt);
     if (this.breach.length) { const ghost = { entities: this.breach } as unknown as Run; const b = [...this.breach]; tickEntities(this, { ...(this.run ?? { rooms: new Map(), patches: [], ground: [] }), ...ghost } as Run, dt); for (const e of b) if ((e.ttl ?? 1) <= 0) this.breach = this.breach.filter(q => q !== e); }
     if (this.slow >= 1) { Hub.tickPower(this, this.slow); this.slow = 0; }

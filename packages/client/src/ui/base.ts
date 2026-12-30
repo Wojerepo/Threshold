@@ -1,4 +1,5 @@
 /** Base management: power, devices, a floor plan you can rearrange, cables, reinforcement and legacy storage. */
+import { FIXTURES, isFixture } from '@threshold/shared';
 import type { BaseView } from '@threshold/shared';
 import { plugsIn, rootOf, crowded, furnitureTop, OUTLET_PLUGS, finishComfort, cellRect, coreRect, hubFits, clamp, countOf, doorPos, furnitureObbs, furnitureSolid, sizeOf, snapPlacement, voltage } from '@threshold/shared';
 import type { GameView } from '../contracts.ts';
@@ -82,7 +83,7 @@ export class BasePanel implements Panel {
     for (let i = Math.ceil(-d / 2); i < zEnd; i++) m += `<path class="pl-grid" d="M${-w / 2} ${i}H${w / 2}"/>`;
     for (const r of room?.doors ?? []) { const p = doorPos({ w, d }, r), ns = r.wall === 'n' || r.wall === 's'; m += `<rect class="pl-door" x="${p.x - (ns ? 0.75 : 0.12)}" y="${p.z - (ns ? 0.12 : 0.75)}" width="${ns ? 1.5 : 0.24}" height="${ns ? 0.24 : 1.5}"/>`; }
     for (const q of [] as { x1: number; z1: number; x2: number; z2: number }[]) m += `<path class="pl-wall" d="M${q.x1} ${q.z1}L${q.x2} ${q.z2}"/>`;
-    for (const p of room?.props ?? []) if (FIX[p.kind]) m += `<g class="pl-fix" transform="translate(${p.x} ${p.z})"><rect x="-.6" y="-.32" width="1.2" height=".64" transform="rotate(${deg(p.rot)})"/><text x="${clamp(p.x, 0.9 - w / 2, w / 2 - 0.9) - p.x}" y=".09">${FIX[p.kind]}</text></g>`;
+    for (const p of room?.props ?? []) if (FIX[p.kind] && !isFixture(p.kind)) m += `<g class="pl-fix" transform="translate(${p.x} ${p.z})"><rect x="-.6" y="-.32" width="1.2" height=".64" transform="rotate(${deg(p.rot)})"/><text x="${clamp(p.x, 0.9 - w / 2, w / 2 - 0.9) - p.x}" y=".09">${FIX[p.kind]}</text></g>`;
     const s = svg(m, `${-w / 2 - 1} ${-d / 2 - 0.5} ${w + 2} ${tall + 0.5}`, 'plan-svg'); s.removeAttribute('aria-hidden');
     for (const f of b.furniture) {
       const o = f.cable && b.outlets.find(q => q.id === f.cable!.outlet);
@@ -90,8 +91,8 @@ export class BasePanel implements Panel {
     }
     for (const o of b.outlets) { const q = o.from && (b.outlets.find(e => e.id === o.from) ?? b.furniture.find(f => f.uid === o.from)); if (q) s.append(part(`<path class="pl-cable" d="M${q.x} ${q.z}Q${(q.x + o.x) / 2 - 0.3} ${(q.z + o.z) / 2 + 0.3} ${o.x} ${o.z}"/>`)); }
     const order = (f: Furn) => { const k = defs(f.itemId)?.furniture?.structure; return k === 'floor' ? 0 : k ? 2 : 1; };
-    for (const f of [...b.furniture].sort((x, y) => order(x) - order(y))) {
-      const g = part<SVGGElement>(this.furn(f)); if (order(f)) s.append(g); else s.insertBefore(g, s.querySelector('.pl-fix'));
+    const own = this.own(view); for (const f of [...[...b.furniture].sort((x, y) => order(x) - order(y)), ...own]) {
+      const g = part<SVGGElement>(this.furn(f)); if (isFixture(f.uid)) g.append(part(`<text class="pl-name" y=".09">${FIX[f.uid]}</text>`)); if (order(f)) s.append(g); else s.insertBefore(g, s.querySelector('.pl-fix'));
       g.addEventListener('pointerdown', ev => {
         const e = ev as PointerEvent, pt = this.pt(e), kind = (e.target as Element).closest('.pl-plug') ? 'plug' : 'move'; if (e.button !== 0) return;
         this.drag = { kind, f, el: g, ox: pt.x - f.x, oz: pt.z - f.z, x: f.x, z: f.z, rot: f.rot, moved: false };
@@ -108,6 +109,8 @@ export class BasePanel implements Panel {
     this.s = s; clear(this.plan, s);
     txt(this.help, src ? `Now click an outlet for the ${itemName(src.itemId).toLowerCase()}. The ring is how far your cord goes.` : `Drag furniture to move it, ${keyLabel(this.ctx.settings.keys['rotate'])} turns it. Structure snaps to the grid. To plug something in, drag from its plug to an outlet.`);
   }
+  /** The stash, terminal and archive, as if they were furniture. */
+  private own(v: GameView): Furn[] { return (v.rooms.get('hub')?.props ?? []).flatMap(p => (isFixture(p.kind) ? [{ uid: p.kind, itemId: FIXTURES[p.kind], x: p.x, z: p.z, rot: p.rot, condition: 1, on: true, cable: null, powered: true, volt: 1 } as Furn] : [])); }
   private furn(f: Furn) {
     const def = defs(f.itemId), fu = def?.furniture, w = fu?.footprint.w ?? 0.8, d = fu?.footprint.d ?? 0.8, k = Math.min(w, d, 1) * 0.85;
     if (fu?.structure) return this.structure(f, w, d, fu.structure);
@@ -178,7 +181,7 @@ export class BasePanel implements Panel {
     return x.powered ? `${Math.round(x.volt * 100)}% voltage` : 'No power';
   }
   private drawSide(view: GameView, b: BaseView) {
-    const sc = this.side.scrollTop, f = b.furniture.find(x => x.uid === this.sel), devs = b.furniture.filter(x => { const q = defs(x.itemId)?.furniture; return wires(q); });
+    const sc = this.side.scrollTop, f = b.furniture.find(x => x.uid === this.sel) ?? this.own(view).find(x => x.uid === this.sel), devs = b.furniture.filter(x => { const q = defs(x.itemId)?.furniture; return wires(q); });
     const legacy = [...b.legacy.items.map(i => `${i.itemId}${i.count > 1 ? ` x${i.count}` : ''}`), ...b.legacy.furniture.map(i => i.itemId)];
     clear(this.side, f ? this.detail(f) : h('p', { class: 'mut' }, 'Select furniture on the plan to manage it.'),
       h('section', null, h('h3', null, 'Devices'), devs.length ? h('div', { class: 'devs' }, devs.map(x => this.device(x))) : h('p', { class: 'mut' }, 'Nothing here uses power yet.')),
@@ -193,6 +196,7 @@ export class BasePanel implements Panel {
   }
   private detail(f: Furn) {
     const d = defs(f.itemId), q = d?.furniture, op = (o: 'pickup' | 'toggle' | 'repair' | 'scrap' | 'unplug') => () => this.ctx.send({ t: 'furniture', uid: f.uid, op: o });
+    if (isFixture(f.uid)) return h('section', { class: 'sel-f' }, h('h2', null, itemName(f.itemId)), h('p', { class: 'mut' }, 'Drag it on the plan to move it. What is in it comes along.'), h('div', { class: 'row' }, btn('Turn', () => this.ctx.send({ t: 'nudge', uid: f.uid, x: f.x, z: f.z, rot: norm(f.rot + Math.PI / 2) })), btn('Pick up', () => { this.ctx.close(); op('pickup')(); })));
     return h('section', { class: 'sel-f' }, h('div', { class: 'cr-h' }, itemArt(f.itemId, d), h('div', null, h('h2', null, itemName(f.itemId), d ? null : h('span', { class: 'legacy' }, 'LEGACY')), h('p', { class: 'mut' }, q?.effect ?? 'Unknown to this build'))),
       h('dl', { class: 'facts' }, h('dt', null, 'Condition'), h('dd', null, `${Math.round(f.condition * 100)}%`),
         q?.draw ? [h('dt', null, 'Draw'), h('dd', null, `${q.draw} per minute`)] : null, wires(q) ? [h('dt', null, 'Status'), h('dd', null, this.status(f))] : null,
