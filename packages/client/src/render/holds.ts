@@ -31,7 +31,7 @@ const SCANNED: Record<string, GunSpec> = {
 export const specOf = (id: string): GunSpec | null => (isGun(id) ? gunParts(id).spec : SCANNED[id.slice(id.lastIndexOf('.') + 1)] ?? null);
 
 const gunHold = (s: GunSpec): HoldDef => {
-  const lean = Math.min(s.rake, 0.36), c = Math.cos(lean), n = Math.sin(lean), /* a straight stock lies across the palm at a slant: a wrist only bends so far */ right: Grip = { p: [0, 0, 0], y: [0, c, -n], z: s.long ? [0.3, -0.12, 1] : [0.12, -0.1, 1], rad: s.long ? 0.021 : 0.0175 }, scope = s.sight[0] > 0.105 && s.sight[1] < -0.05;
+  const lean = Math.min(s.rake, 0.36), c = Math.cos(lean), n = Math.sin(lean), /* a straight stock lies across the palm at a slant: a wrist only bends so far */ right: Grip = { p: [0, 0, 0], y: [0, c, -n], z: s.long ? [0.3, -0.12, 1] : [0.12, -0.1, 1], rad: s.long ? 0.021 : 0.0175, flat: (s.long || s.act === 'auto') && s.rake < 0.5 }, scope = s.sight[0] > 0.105 && s.sight[1] < -0.05;
   return s.long
     ? { rest: [0.12, -0.16, -0.33, 0.03, 0.055, -0.03], right, left: s.left, aim: [0, -s.sight[0], scope ? -0.275 : -0.27, 0, 0, 0], draw: RAISE_RIFLE, heavy: 0.6, gun: s, blow: 'none', run: RUN_RIFLE }
     : { rest: [0.115, -0.15, -0.42, 0.035, 0.05, -0.02], right, left: s.left, aim: [0, -s.sight[0], -0.46, 0, 0, 0], draw: RAISE_PISTOL, heavy: 0.25, gun: s, blow: 'none', run: RUN_PISTOL };
