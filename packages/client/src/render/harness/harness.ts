@@ -6,6 +6,7 @@ import { createPreview, createRenderer } from '../index.ts';
 import { FALLBACK, debugPalettes } from '../room.ts';
 import { loading, manifests } from '../art.ts';
 import { bakeStats } from '../bake.ts';
+import { itemPicture } from './icon.ts';
 
 const P = (o: Partial<FloorPalette>): FloorPalette => ({ ...FALLBACK, ...o });
 const pals: Record<string, FloorPalette> = {
@@ -61,7 +62,7 @@ scenes.stage = () => [room('st', 'office', 9, 9, 3.2, [['n', 3]], [], grid(9, 9,
 const canvas = document.querySelector('canvas')!, R = createRenderer(canvas); let set: Settings = defaultSettings();
 const mkView = (rooms: RoomInst[], o: Record<string, any>): GameView => {
   const pose = { room: rooms[0]!.id, x: 0, z: 2, yaw: 0, pitch: 0, eye: 1.62, y: 0, air: false, zoom: 1, speed: 0, crouch: false, sprinting: false, ...o.pose };
-  return { t: o.t ?? 100, dt: 0.016, pose, players: o.players ?? [], entities: o.entities ?? [], ground: o.ground ?? [], patches: o.patches ?? [], rooms: new Map(rooms.map(r => [r.id, r])), run: o.run === undefined ? { floorId: 'x', phase: 'open', t: 100, total: 1200, blackout: false, inside: [] } : o.run, inv: null, base: o.base ?? null, uiOpen: false,
+  return { t: o.t ?? 100, dt: 0.016, pose, players: o.players ?? [], entities: o.entities ?? [], ground: o.ground ?? [], patches: o.patches ?? [], rooms: new Map(rooms.map(r => [r.id, r])), run: o.run === undefined ? { floorId: 'x', phase: 'open', t: 100, total: 1200, blackout: false, inside: [] } : o.run, inv: null, base: o.base ?? null, uiOpen: false, aim: !!o.aim,
     self: { id: 'me', ack: 0, room: pose.room, x: pose.x, z: pose.z, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, state: 'alive', bleedout: 0, health: 100, food: 90, water: 90, stamina: 100, weight: 10, cap: 40, speed: 1, canSprint: true, sick: false, breath: 1, corruption: { sanity: 0, stability: 0, proximity: 0, health: 0, base: 0 }, wear: ['item.gear.mask_half', 'item.gear.jacket_field', 'item.gear.gloves_work', 'item.gear.boots_work'], look: { body: 'a', skin: 0.4, height: 0.5 }, filter: 1, badAir: false, signal: null, action: null, hands: null, carrying: null, light: false, camera: false, recording: 0, frame: null, open: null, station: null, hiding: false, isHost: true, ...o.self } } as GameView;
 };
 const furn = (list: [string, number, number, number, boolean?][]) => list.map(([itemId, x, z, rot, powered], i) => ({ uid: `f${i}`, itemId, x, z, rot: (rot * Math.PI) / 2, condition: 1, on: true, powered: powered ?? false, volt: 1, cable: powered ? { itemId: 'item.cable.extension', outlet: x > 0 ? 'o1' : 'o0', length: 4, damaged: i === 4 } : null }));
@@ -73,16 +74,22 @@ W.shot = (name: string, o: Record<string, any> = {}) => {
   const t0 = performance.now(); const n = o.frames ?? 4; let v = mkView(cur, o); for (let i = 0; i < n; i++) { v = mkView(cur, { ...o, t: (o.t ?? 100) + i * (o.step ?? 0.1) }); v.dt = o.step ?? 0.1; if (o.ev && i === n - 1) for (const e of o.ev) R.onEvent(e, v); R.render(v); } W.view = v; return { ms: performance.now() - t0, pick: R.pick(v, 3.2), floor: R.floorPoint(v) };
 };
 /**
- * Motion strips: plays `at(t)` (a view override per moment, given as source text) through the renderer at a steady rate and keeps every nth frame.
+ * Reels: plays `at(t)` (a view override per moment, given as source text) through the renderer at a steady rate and keeps every nth frame.
  * `events(t0, t1)` may return events that fall between two frames.
  */
-W.strip = (name: string, o: { at: string; events?: string; from?: number; fps?: number; frames?: number; every?: number; warm?: number; settings?: any; mut?: string }): string[] => {
+W.reel = (name: string, o: { at: string; events?: string; from?: number; fps?: number; frames?: number; every?: number; warm?: number; settings?: any; mut?: string }): string[] => {
   if (o.settings) { set = { ...defaultSettings(), ...o.settings }; R.applySettings(set); } if (curName !== name) { cur = name.startsWith('mod:') ? modScene(name.slice(4)) : scenes[name]!(); curName = name; } if (o.mut) (0, eval)(o.mut)(cur);
   const at = (0, eval)(`(${o.at})`) as (t: number, rooms: RoomInst[]) => Record<string, any>, evs = o.events ? (0, eval)(`(${o.events})`) as (a: number, b: number) => any[] : null, fps = o.fps ?? 60, dt = 1 / fps, T0 = 100 + (o.from ?? 0), out: string[] = [], every = o.every ?? 6;
   for (let i = -(o.warm ?? 20); i < (o.frames ?? 60); i++) { const t = i * dt, x = at(t, cur); if (name.startsWith('hub') && x.base === undefined) x.base = hubBase; const v = mkView(cur, { ...x, t: T0 + t }); v.dt = dt; for (const e of evs?.(t - dt, t) ?? []) R.onEvent(e, v); R.render(v); W.view = v; if (i >= 0 && i % every === 0) out.push(canvas.toDataURL('image/jpeg', 0.86)); }
   return out;
 };
+/** A movement as a strip: runs the clock in even steps and keeps a picture at each time asked for. `o.at` is source for `(t, o) => void`, run before every step. */
+W.strip = (name: string, o: Record<string, any>, times: number[], step = 1 / 30) => {
+  const at = o.at ? (0, eval)(o.at) as (t: number, o: Record<string, any>) => void : null, out: string[] = []; let k = 0, i = 0;
+  W.shot(name, { ...o, at: undefined, frames: o.settle ?? 24, step: 1 / 24, t: 98.9 });
+  for (let t = 0; k < times.length && i < 900; i++, t = i * step) { o.ev = undefined; at?.(t, o); W.shot(name, { ...o, frames: 1, step, t: 100 + t }); while (k < times.length && t + step * 0.5 >= times[k]!) { out.push(canvas.toDataURL('image/jpeg', 0.86)); k++; } } return out;
+};
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
-W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
+W.picture = itemPicture; W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
 const q = new URLSearchParams(location.search).get('scene'); if (q) { let yaw = 0, pitch = 0; addEventListener('mousemove', e => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } }); const loop = (ms: number) => { W.shot(q, { frames: 1, step: 0.016, t: ms / 1000, pose: { yaw, pitch } }); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

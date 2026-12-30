@@ -15,6 +15,7 @@ export interface GameView {
   rooms: Map<string, RoomInst>;
   run: RunView | null;
   inv: InvView | null; base: BaseView | null;
+  /** how long the let-go key has been held, 0 to 1, and whether a gun is up to the eye */ giving?: number; aim?: boolean;
   uiOpen: boolean;                     // a panel has the mouse
 }
 export interface Pick { target: Target; dist: number }
@@ -73,6 +74,8 @@ export interface IUI {
   caption(text: string, dir: number | null): void;
   /** true while a panel needs the cursor */
   readonly open: boolean;
+  /** The emote wheel: up without taking the mouse, so the page steers it. */
+  readonly wheel: { readonly open: boolean; release(): void; steer(dx: number, dy: number): void; choose(): void; cancel(): void };
   /** Raw key press from the input layer (KeyboardEvent.code, already mapped to an action). Return true if consumed. */
   action(name: string, view: GameView): boolean;
   closePanels(): void;

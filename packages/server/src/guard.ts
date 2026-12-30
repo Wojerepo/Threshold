@@ -1,5 +1,5 @@
 /** Shape checks for everything a client can send. The simulation re-validates meaning (ownership, reach, costs). */
-import type { Command, ContainerRef, InputCmd } from '@threshold/shared';
+import { emoteDef, type Command, type ContainerRef, type InputCmd } from '@threshold/shared';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -34,16 +34,17 @@ const checks: { [K in Command['t']]: (c: Obj) => boolean } = {
   equip: c => id(c.uid), unequip: () => true, use: c => id(c.uid),
   drop: c => id(c.uid) && optNum(c.count),
   hotbar: c => slot(c.slot) && (c.uid === null || id(c.uid)), slot: c => slot(c.slot),
+  giveup: () => true, aim: c => bool(c['on']), salvage: c => uids(c['uids']),
   attack: () => true, reload: () => true,
   light: c => bool(c.on), camera: c => bool(c.raised), capture: c => bool(c.on),
   putdown: c => optNum(c.x) && optNum(c.z) && optNum(c.rot),
   furniture: c => id(c.uid) && FURN.has(c.op as string),
   nudge: c => id(c.uid) && num(c.x) && num(c.z) && num(c.rot),
   plug: c => id(c.uid) && id(c.outlet) && id(c.cable),
-  terminal: c => c.op === 'submit' ? uids(c.uids) : c.op === 'buy' ? slot(c.slot) : c.op === 'refresh',
+  terminal: c => c.op === 'submit' ? uids(c.uids) : c.op === 'buy' ? Number.isInteger(c.slot) && num(c.slot, 999) && (c.slot as number) >= 0 && optNum(c['n'], 99) : c.op === 'refresh',
   craft: c => id(c.recipe), reinforce: () => true, develop: () => true,
   unlock: c => id(c.floorId), resolve: c => id(c.archiveId), route: c => ['digit', 'jack', 'fade', 'carrier'].includes(c['op'] as string) && slot(c['i']) && num(c['v'], 100), open: () => true, zoom: c => num(c['v'], 10), power: c => id(c['id']) && bool(c['on']), seal: () => true,
-  showid: () => true, ping: c => c.target === undefined || target(c.target),
+  emote: c => c.id === null || (id(c.id, 24) && !!emoteDef(c.id)), showid: () => true, ping: c => c.target === undefined || target(c.target),
   chat: c => typeof c.text === 'string', console: c => typeof c['text'] === 'string',
   sort: c => ref(c.ref),
   difficulty: c => isObj(c.d) && ['sealTimer', 'aggression', 'spoilage', 'drain'].every(k => num((c.d as Obj)[k], 100)) && optNum((c.d as Obj)['routing']),

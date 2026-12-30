@@ -8,6 +8,8 @@ import { KEYS_F } from './sets/keys_f.ts';
 import { KEYS_G } from './sets/keys_g.ts';
 import { KEYS_H } from './sets/keys_h.ts';
 import { KEYS_I } from './sets/keys_i.ts';
+import { KEYS_J } from './sets/keys_j.ts';
+import { KEYS_K } from './sets/keys_k.ts';
 
 /**
  * Where an item turns up when no floor table names it. `weight` is relative to the average entry of the table it joins.
@@ -16,7 +18,7 @@ import { KEYS_I } from './sets/keys_i.ts';
 export interface LootHint { in: LootContainerKind[]; weight: number; minDepth?: number; max?: number }
 export const LOOT_HINTS: Record<string, LootHint> = {};
 
-const SETS = [...KEYS_A, ...KEYS_B, ...KEYS_C, ...KEYS_D, ...KEYS_E, ...KEYS_F, ...KEYS_G, ...KEYS_H, ...KEYS_I];
+const SETS = [...KEYS_A, ...KEYS_B, ...KEYS_C, ...KEYS_D, ...KEYS_E, ...KEYS_F, ...KEYS_G, ...KEYS_H, ...KEYS_I, ...KEYS_J, ...KEYS_K];
 const ALL = ['0 1 2 3 4 5 6 7 8 9 10 11 16 17 20 31 33 34 36 37 40 46 52 80 128', ...SETS.map(k => k[0])].join(' ');
 export const floorIds = (s: string) => s.split(' ').filter(Boolean).map(n => `floor.level_${n}`);
 
@@ -332,8 +334,12 @@ const BLUEPRINTS: ItemDef[] = [
   bp('relay', 'Blueprint: Threshold Relay', ['relay'], 'epic', 4, 'Eleven sheets. The last one is a list of names, all but one struck through.', '2 5 6 7 8 9 11 37'),
 ];
 
+const REPURPOSED: ItemDef[] = [
+  item('item.component.brass', 'Key Brass', 'component', 0.03, 2, 'common', 'Filed off old keys. It still smells of pockets.', { stack: 30, floors: '' }),
+  item('item.tool.blank_key', 'Hungry Blank', 'tool', 0.05, 30, 'rare', 'A key with no teeth yet. Hold it long enough and it grows some, for a door you have not met.', { stack: 3, floors: '', use: { time: 5, special: 'cutkey' } }),
+];
 export const BASE_ITEMS: ItemDef[] = [
-  ...FOOD, ...WATER, ...MEDICAL, ...POWER, ...TOOLS, ...WEAPONS, ...AMMO, ...COMPONENTS, ...JUNK, ...CABLES, ...PACKS, ...RESEARCH, ...TECH, ...KEYS, ...BLUEPRINTS,
+  ...FOOD, ...WATER, ...MEDICAL, ...POWER, ...TOOLS, ...WEAPONS, ...AMMO, ...COMPONENTS, ...REPURPOSED, ...JUNK, ...CABLES, ...PACKS, ...RESEARCH, ...TECH, ...KEYS, ...BLUEPRINTS,
 ];
 
 /** Fallback hints for canonical items: used only if no floor table places them. */

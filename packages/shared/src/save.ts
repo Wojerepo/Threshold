@@ -24,7 +24,7 @@ export interface OutletSave {
   from?: string; itemId?: string; length?: number; y?: number;
 }
 export interface ArchiveSave { level: 0 | 1 | 2; at: number; shots: number; resolved?: boolean }
-export interface CatalogSlot { itemId: string; cost: number; stock: number; blueprint?: string; components?: Record<string, number> }
+export interface CatalogSlot { itemId: string; cost: number; stock: number; /** the usual price, when this is a bargain */ was?: number; blueprint?: string; components?: Record<string, number> }
 export interface PlayerSave {
   name: string; health: number; food: number; water: number; sanity: number; sick: number;
   pockets: Container; rig: Container | null; rigItem: string | null; backpack: Container | null; packItem: string | null; secure: Container;

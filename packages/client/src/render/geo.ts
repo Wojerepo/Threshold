@@ -232,8 +232,9 @@ export class Geo {
     const k = this.k(), n = prof.length - 1, N = prof.slice(1).map((b, i) => { const a = prof[i]!, l = Math.hypot(b[1] - a[1], b[0] - a[0]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] as const; });
     const mixN = (i: number, j: number) => { const a = N[i]!, b = N[j]; return b && a[0] * b[0] + a[1] * b[1] > 0.45 ? [a[0] + b[0], a[1] + b[1]] as const : a; }; // smooth across shallow bends, crisp across sharp ones
     for (let i = 0; i < n; i++) {
+      const flat = Math.abs(prof[i + 1]![1] - prof[i]![1]) < 0.2 * Math.abs(prof[i + 1]![0] - prof[i]![0]); // lids and bases lie flat on their material
       const rows = [[prof[i]!, mixN(i, i - 1)], [prof[i + 1]!, mixN(i, i + 1)]] as const, id: number[][] = [];
-      for (const [[r, h], m] of rows) id.push(Array.from({ length: seg + 1 }, (_, j) => { const an = (j / seg) * Math.PI * 2, c = Math.cos(an), s = Math.sin(an); return this.v(x + c * r, y + h, z + s * r, c * m[0], m[1], s * m[0], (j / seg) * 2 * k, h * k); }));
+      for (const [[r, h], m] of rows) id.push(Array.from({ length: seg + 1 }, (_, j) => { const an = (j / seg) * Math.PI * 2, c = Math.cos(an), s = Math.sin(an); return this.v(x + c * r, y + h, z + s * r, c * m[0], m[1], s * m[0], ...(flat ? [c * r * k, s * r * k] as const : [(j / seg) * 2 * k, h * k] as const)); }));
       for (let j = 0; j < seg; j++) this.quadIdx(id[0]![j]!, id[0]![j + 1]!, id[1]![j + 1]!, id[1]![j]!);
     }
     return this;
