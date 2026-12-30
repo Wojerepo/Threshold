@@ -15,6 +15,12 @@ export const ENTITIES_G: EntityDef[] = [
     drops: [{ id: 'item.component.electronics', chance: 0.6 }, { id: 'item.component.glass', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.2 }], doc: doc('outline', false, false, 0.45),
     look: { shape: 'humanoid', tint: 0x2ff0ff, scale: 1.02, glow: 0.7, like: 'entity.faceling' }, voice: 'click', habitat: [],
   },
+  {
+    id: 'entity.usher', name: 'Usher', threat: 3, hp: 130, speed: { patrol: 1.3, hunt: 3.7 }, damage: 24, attackRange: 1.7, attackCooldown: 1.5, radius: 0.45, height: 2.05,
+    senses: { sound: 20, sight: 6 }, behavior: 'mangled', lightReaction: 'none', repelledBy: ['spray', 'firesalt', 'greekfire'], searchSeconds: 10,
+    drops: [{ id: 'item.tool.flashlight', chance: 0.5 }, { id: 'item.component.cloth', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.4 }], doc: doc('usher', false, true, 0.45),
+    look: { shape: 'humanoid', tint: 0xb8202e, scale: 1.12, glow: 0.35, like: 'entity.faceling' }, voice: 'wind', habitat: [],
+  },
 ];
 const ent = (slug: string, title: string, rp: number, partial: string, full: string, x: Partial<ArchiveDef>): ArchiveDef => ({ id: `archive.entity.${slug}`, category: 'entity', title, subject: `entity.${slug}`, rp, partial, full, ...x });
 export const ARCHIVE_G: ArchiveDef[] = [
@@ -27,4 +33,9 @@ export const ARCHIVE_G: ArchiveDef[] = [
     'A figure made of the same bright lines as the ground it walks on, with very little inside. Outlines stroll the strip, stand in front of shop windows and look at the sun, which is what everybody does here. One may walk with you for a street or two. They cast light instead of blocking it, so a crew with an outline in tow can put its torches away. Struck, they come apart at the corners and take it personally first. It is not known who they are outlines of.',
     { threat: 1, weakness: 'Fragile. Any weapon will do, and none is needed.', found: 'Facing north.', drops: 'Electronics, glass.', variants: [
       { source: 'Expedition 49', claim: 'If you stand still long enough one will trace you.', verdict: 'There is a fifth outline in the group photograph. It has the camera strap.' } ] }),
+  ent('usher', 'Usher', 65, 'A red jacket at the end of the row. A small light, held low, pointing at the photographer\'s shoes.',
+    'Works the aisles of the multiplex in a red jacket and carries its own light, which it keeps on the floor. It does not mind torches and barely sees past the row in front. What it minds is noise. Talking, running, a dropped tin or a door will bring it from two screens away at a brisk professional walk, and it has one way of dealing with patrons. Crouch, keep still, let the film be louder than you are. It checks the last place it heard, waits ten seconds with great patience, and goes back to its post by the curtain.',
+    { threat: 3, weakness: 'Silence. A noise thrown into the next auditorium. Fire, though you will miss the ending.', found: 'By the curtain on the left.', drops: 'A torch, a scrap of red cloth.', variants: [
+      { source: 'Man living in Screen 9', claim: 'Show it a ticket and it leaves you alone.', verdict: 'It tore the ticket in half and gave half back. Then it looked at the other member of the crew.' },
+      { source: 'Expedition 51', claim: 'It cannot follow during the film.', verdict: 'There is no point at which it is not during the film.' } ] }),
 ];
