@@ -12,7 +12,7 @@ export const level_184: FloorDef = {
   id: 'floor.level_184', number: 184, name: 'Level 184', subtitle: 'Field of Forgotten Forts', status: 'active',
   summary: 'Yellow fields, a wide blue afternoon, and a proving ground that is still in use. When the red flag goes up, lie down. Between shoots somebody would be grateful if you patched the targets.',
   danger: 3, techEra: 'Rural, with a danger area',
-  palette: { wall: 0x8a8a5c, wall2: 0x5c6444, floor: 0x6f8c3a, ceiling: 0x4aa8f0, trim: 0x6a5a40, accent: 0xf2cf2a, light: 0xfff2d4, fog: 0xc8dcea, fogDensity: 0.0052, ambient: 0.82, grade: { tint: 0xfffaf0, sat: 1.1, contrast: 1.06 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x3a88d4, low: 0xd4e8f2, far: 'plain', sun: { az: 224, el: 46, color: 0xfff0c8, k: 1.35 } } },
+  palette: { wall: 0x8a8a5c, wall2: 0x5c6444, floor: 0x8a8c2c, ceiling: 0x4aa8f0, trim: 0x6a5a40, accent: 0xf2cf2a, light: 0xfff2d4, fog: 0xc8dcea, fogDensity: 0.0052, ambient: 0.82, grade: { tint: 0xfffaf0, sat: 1.1, contrast: 1.06 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x3a88d4, low: 0xd4e8f2, far: 'plain', sun: { az: 224, el: 46, color: 0xfff0c8, k: 1.35 } } },
   ambience: { hum: 0, hvac: 0, drip: 0, wind: 0.5, machinery: 0, water: 0, tone: 98, reverb: 0.04, footstep: 'rock', oneshots: ['creak', 'dog', 'flutter', 'distant_steps', 'phone'] },
   quirks: ['no_live_shift'], rooms: { min: 10, max: 13 }, runSeconds: 1320, powerCost: 32,
   modules: [
