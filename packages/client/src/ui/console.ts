@@ -70,9 +70,11 @@ export class SelectorPanel implements Panel {
   }
   private drawCard(f: FloorDef, all: FloorDef[], caches: { floorId: string; owner: string; count: number }[]) {
     const k = routeOf(f), mine = caches.filter(c => c.floorId === f.id), go = (d: number) => { this.page = (this.page + d + all.length) % all.length; };
-    clear(this.card, h('div', { class: 'rk-tabs' }, all.map((x, i) => h('button', { type: 'button', class: x === f ? 'on' : '', 'aria-label': `Card for Level ${x.number}`, onclick: () => { this.page = i; } }, x.number))),
+    const at = all.indexOf(f), lo = Math.max(0, Math.min(at - 3, all.length - 7)), near = all.slice(lo, lo + 7); // a handful of tabs; the index lists the rest
+    const index = h('select', { 'aria-label': 'Find a level card', onchange: (e: Event) => { this.page = Number((e.target as HTMLSelectElement).value); } }, all.map((x, i) => h('option', { value: String(i), selected: x === f }, floorTitle(x)))) as HTMLSelectElement;
+    clear(this.card, h('div', { class: 'rk-tabs' }, near.map(x => h('button', { type: 'button', class: x === f ? 'on' : '', 'aria-label': `Card for Level ${x.number}`, onclick: () => { this.page = all.indexOf(x); } }, x.number))),
       h('h2', null, floorTitle(f)), h('dl', null, h('dt', null, 'Route'), h('dd', null, h('b', null, hz(k.freq)), ' Hz'), h('dt', null, 'Jack'), h('dd', null, rune(k.rune), RUNE_NAMES[k.rune]), h('dt', null, 'Danger'), h('dd', null, DANGER[f.danger]!.toLowerCase()), h('dt', null, 'Draws'), h('dd', null, `${f.powerCost} power`)),
-      mine.length ? h('p', { class: 'note' }, `Left there: ${mine.map(c => `${c.owner}'s things, ${c.count}`).join('; ')}`) : all.length < 2 ? h('p', { class: 'note' }, 'More cards come with every level unlocked at the archive.') : null, all.length > 1 ? h('div', { class: 'rk-flip' }, btn('Previous', () => go(-1), { class: 'sm' }), btn('Next', () => go(1), { class: 'sm' })) : null);
+      mine.length ? h('p', { class: 'note' }, `Left there: ${mine.map(c => `${c.owner}'s things, ${c.count}`).join('; ')}`) : all.length < 2 ? h('p', { class: 'note' }, 'More cards come with every level unlocked at the archive.') : null, all.length > 1 ? h('div', { class: 'rk-flip' }, btn('Previous', () => go(-1), { class: 'sm' }), index, btn('Next', () => go(1), { class: 'sm' })) : null);
   }
   private drawCord(j: number) {
     const box = this.field.getBoundingClientRect(); const sig = `${j}|${Math.round(box.width)}`; if (sig === this.cordSig || !box.width) return; this.cordSig = sig; this.cord.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
