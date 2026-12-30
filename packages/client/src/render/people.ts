@@ -79,6 +79,14 @@ function anklesOnly(g: THREE.BufferGeometry, m: THREE.Matrix4): THREE.BufferGeom
   o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]!); o.setIndex(ix); o.morphAttributes = g.morphAttributes; o.morphTargetsRelative = g.morphTargetsRelative; shortCache.set(g, o); return o;
 }
 
+/** The other way about: a boot worn outside the trousers needs nothing of them below its top. */
+const tallCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function tuckedIn(g: THREE.BufferGeometry, m: THREE.Matrix4): THREE.BufferGeometry {
+  let o = tallCache.get(g); if (o) return o; const P = g.attributes.position!, v = new THREE.Vector3(), s = g.index!, ix: number[] = [], up = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) up[i] = v.fromBufferAttribute(P, i).applyMatrix4(m).y > 0.36 ? 1 : 0;
+  for (let i = 0; i < s.count; i += 3) { const a = s.getX(i), b = s.getX(i + 1), c = s.getX(i + 2); if (up[a] || up[b] || up[c]) ix.push(a, b, c); }
+  o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]!); o.setIndex(ix); tallCache.set(g, o); return o;
+}
+
 /** Clothes are cut for body a and carry a second fit for body b as their first morph target. */
 const fitCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 function fitB(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -107,12 +115,12 @@ export class Person {
   dress(look: Look | undefined, models: string[]) {
     const key = `${look?.body}${look?.skin}${models.join()}`; if (key === this.key) return; this.key = key; this.second = look?.body === 'b'; this.strip(); const c = manifests.characters!, body = glb(bodyFile(look))!; const worn = models.map(n => ({ n, w: c.wear?.[n] })).filter(x => x.w && glb(path(x.w.file, 'characters'))), hide = new Set(worn.flatMap(x => x.w!.hides ?? []));
     const t = clamp(look?.skin ?? 0.4), c3 = [0, 1, 2].map(i => SKIN_LIGHT[i]! * (SKIN_DARK[i]! / SKIN_LIGHT[i]!) ** t); this.skinTint.value.setRGB(c3[0]!, c3[1]!, c3[2]!); this.root.scale.setScalar(0.95 + 0.1 * (look?.height ?? 0.5));
-    this.add(body, r => !hide.has(r), true); const gloved = worn.some(x => /hand|glove/.test(x.w!.slot)); for (const x of worn) this.add(glb(path(x.w!.file, 'characters'))!, () => true, false, gloved && x.w!.slot === 'body', x.w!.slot === 'feet' && worn.some(y => y.w!.slot === 'body'));
+    this.add(body, r => !hide.has(r), true); const over = worn.some(x => x.w!.over); const gloved = worn.some(x => /hand|glove/.test(x.w!.slot)); for (const x of worn) this.add(glb(path(x.w!.file, 'characters'))!, () => true, false, gloved && x.w!.slot === 'body', x.w!.slot === 'feet' && !x.w!.over && worn.some(y => y.w!.slot === 'body'), over && x.w!.slot === 'body');
   }
-  private add(g: Glb, keep: (r: string) => boolean, skin: boolean, tuck = false, short = false) {
+  private add(g: Glb, keep: (r: string) => boolean, skin: boolean, tuck = false, short = false, boots = false) {
     for (const p of pieces(g.gltf.scene, keep)) {
       const own = !skin && this.second ? fitB(p.geo) : p.geo, isSkin = skin && /^skin/.test(p.mat.name), u: SkinUniforms = { ...this.u, uTint: isSkin ? this.skinTint : this.u.uTint }, mat = this.m.textured(p.mat, { skin: u }); this.mats.push(mat); if (p.own) this.own.push(p.geo); const id = p.skel.bones.map(b => b.name).join(); let sk = this.skels.get(id); if (!sk) { sk = new THREE.Skeleton(p.skel.bones.map(b => this.bones.get(b.name) ?? this.bones.get('root')!), p.skel.boneInverses); this.skels.set(id, sk); }
-      const geo = this.arms ? armsOnly(own, p.skel, tuck, s => this.bones.get(`hand_${s}`)?.position) : short ? anklesOnly(own, p.skel.boneInverses[Math.max(0, p.skel.bones.findIndex(b => b.name === 'root'))]!) : own; if (geo.index && !geo.index.count) continue; const a = new THREE.SkinnedMesh(geo, mat); a.bind(sk, new THREE.Matrix4()); a.frustumCulled = false; this.inner.add(a); this.meshes.push(a); if (!this.arms) { const b = new THREE.SkinnedMesh(geo, mat); b.bindMode = THREE.DetachedBindMode; b.bind(sk, new THREE.Matrix4()); b.frustumCulled = false; b.matrixAutoUpdate = false; this.twins.push(b); this.twin.add(b); }
+      const geo = this.arms ? armsOnly(own, p.skel, tuck, s => this.bones.get(`hand_${s}`)?.position) : boots ? tuckedIn(own, p.skel.boneInverses[Math.max(0, p.skel.bones.findIndex(b => b.name === 'root'))]!) : short ? anklesOnly(own, p.skel.boneInverses[Math.max(0, p.skel.bones.findIndex(b => b.name === 'root'))]!) : own; if (geo.index && !geo.index.count) continue; const a = new THREE.SkinnedMesh(geo, mat); a.bind(sk, new THREE.Matrix4()); a.frustumCulled = false; this.inner.add(a); this.meshes.push(a); if (!this.arms) { const b = new THREE.SkinnedMesh(geo, mat); b.bindMode = THREE.DetachedBindMode; b.bind(sk, new THREE.Matrix4()); b.frustumCulled = false; b.matrixAutoUpdate = false; this.twins.push(b); this.twin.add(b); }
     }
   }
   private strip() { for (const x of [...this.meshes, ...this.twins]) x.removeFromParent(); for (const x of this.mats) this.m.drop(x); for (const g of this.own) g.dispose(); for (const s of this.skels.values()) s.dispose(); this.meshes = []; this.twins = []; this.mats = []; this.own = []; this.skels.clear(); }

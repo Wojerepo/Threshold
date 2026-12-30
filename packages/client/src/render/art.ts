@@ -7,7 +7,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export interface MatEntry { metres: number; col: string; nrm: string; orm: string; tint?: boolean }
-export interface WearEntry { file: string; slot: string; hides?: string[] }
+export interface WearEntry { file: string; slot: string; hides?: string[]; /** boots worn outside the trousers */ over?: boolean }
 export interface ClipInfo { loop?: boolean; speed?: number }
 export interface CharManifest { wear: Record<string, WearEntry>; regions?: string[]; clips?: Record<string, ClipInfo> }
 export interface DecalEntry { col: string; nrm?: string; orm?: string; metres?: number; w?: number; h?: number; where?: string; surface?: string; tags?: string[] }
