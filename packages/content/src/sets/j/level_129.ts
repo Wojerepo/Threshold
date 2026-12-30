@@ -11,7 +11,7 @@ export const level_129: FloorDef = {
   id: 'floor.level_129', number: 129, name: 'Level 129', subtitle: 'The White Forest', status: 'active',
   summary: 'White snow, black trees, no sun. A listening station has been buried in it up to the windows, and its screens are still following something. When the weather comes in, keep moving. The heaters are only cold because nobody has asked them.',
   danger: 3, techEra: 'Polar listening post',
-  palette: { wall: 0x8a9298, wall2: 0x5a6268, floor: 0xf2f7fb, ceiling: 0x101418, trim: 0x5a5a58, accent: 0xd8402c, light: 0xeaf2fa, fog: 0xe2eaf0, fogDensity: 0.0125, ambient: 0.98, grade: { tint: 0xf2f8ff, sat: 0.62, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0xcfd9e0, low: 0xeef3f6, far: 'plain' } },
+  palette: { wall: 0x8a9298, wall2: 0x5a6268, floor: 0xf2f7fb, ceiling: 0x101418, trim: 0x5a5a58, accent: 0xd8402c, light: 0xeaf2fa, fog: 0xe2eaf0, fogDensity: 0.011, ambient: 1.3, grade: { tint: 0xf2f8ff, sat: 0.62, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0xcfd9e0, low: 0xeef3f6, far: 'plain' } },
   ambience: { hum: 0.1, hvac: 0, drip: 0, wind: 0.8, machinery: 0.1, water: 0, tone: 71, reverb: 0.05, footstep: 'snow', oneshots: ['creak', 'moan', 'distant_steps', 'whisper'] },
   quirks: ['cold', 'no_live_shift'], rooms: { min: 11, max: 14 }, runSeconds: 1260, powerCost: 44,
   modules: [

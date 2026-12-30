@@ -19,7 +19,7 @@ export const level_682: FloorDef = {
   id: 'floor.level_682', number: 682, name: 'Level 682', subtitle: 'Suspicion by Suspicion', status: 'active',
   summary: 'A pine wood in an orange dusk that will not go down. Three garrisons are dug in here, each certain that the others are the enemy, and all of them are shelling the noise in the middle. When the siren goes, get underground.',
   danger: 5, techEra: 'Entrenched, with electronics',
-  palette: { wall: 0x7a5a3c, wall2: 0x4c3a28, floor: 0x74684a, ceiling: 0x101418, trim: 0x4a3826, accent: 0xff8a3a, light: 0xffb468, fog: 0xb4622e, fogDensity: 0.0135, ambient: 0.66, grade: { tint: 0xffe8d0, sat: 1.08, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x4a2a30, low: 0xf08a3c, far: 'plain' } },
+  palette: { wall: 0x7a5a3c, wall2: 0x4c3a28, floor: 0x74684a, ceiling: 0x101418, trim: 0x4a3826, accent: 0xff8a3a, light: 0xffb468, fog: 0xb4622e, fogDensity: 0.0135, ambient: 0.8, grade: { tint: 0xffe8d0, sat: 1.08, contrast: 1.16 }, wallTex: 'field', floorTex: 'snow', ceilTex: 'sky', sky: { top: 0x4a2a30, low: 0xf08a3c, far: 'plain' } },
   ambience: { hum: 0.05, hvac: 0, drip: 0, wind: 0.25, machinery: 0.25, water: 0, tone: 34, reverb: 0.1, footstep: 'carpet', oneshots: ['siren', 'moan', 'creak', 'distant_steps', 'whisper'] },
   quirks: ['light_attracts', 'no_live_shift'], rooms: { min: 11, max: 14 }, runSeconds: 1260, powerCost: 60,
   modules: [
