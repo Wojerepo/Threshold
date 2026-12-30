@@ -4,7 +4,7 @@ import type { RoomInst } from './geometry.ts';
 import type { InputCmd } from './movement.ts';
 import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
 
@@ -157,6 +157,8 @@ export type GameEvent =
   | { e: 'caption'; text: string }     // subtitles for a sound; also emitted by the audio engine for ambience
   | { e: 'transit' }                   // passed a door: flash the corrupted frame
   | { e: 'shift' }                     // a nearby room rearranged
+  /** something was struck. `mine`: by you. stop = it did nothing to it. fx, fz: where the blow came from */
+  | { e: 'blow'; kind: 'hit' | 'kill' | 'stop' | 'wall' | 'door'; room: string; x: number; z: number; power: number; id?: string; fx?: number; fz?: number; same?: boolean; mine: boolean }
   | { e: 'hurt'; amount: number; from?: string }
   | { e: 'died'; text: string } | { e: 'respawned' }
   | { e: 'runStart'; floorId: string } | { e: 'runEnd'; summary: RunSummary }
@@ -170,7 +172,7 @@ export type GameEvent =
 export interface RunSummary { floorId: string; seconds: number; extracted: string[]; lost: string[]; rooms: number; docs: number; reason: string }
 export const SOUND_KEYS = [
   'step', 'door', 'transit', 'pickup', 'drop', 'open_container', 'eat', 'drink', 'heal', 'craft', 'plug', 'power_down', 'power_up', 'generator',
-  'swing', 'hit', 'break', 'gun', 'dry', 'reload', 'spray', 'fire', 'glass', 'shutter', 'record', 'scan', 'beacon', 'hurt', 'down', 'die', 'revive',
+  'swing', 'hit', 'clank', 'break', 'gun', 'dry', 'reload', 'spray', 'fire', 'glass', 'shutter', 'record', 'scan', 'beacon', 'hurt', 'down', 'die', 'revive',
   'threshold_open', 'threshold_pulse', 'threshold_seal', 'shift', 'terminal', 'reject', 'coin', 'page', 'unlock', 'light_break', 'blackout',
   'e_growl', 'e_chitter', 'e_wind', 'e_laugh', 'e_mimic', 'e_flutter', 'e_wet', 'e_boom', 'e_click', 'e_screech', 'e_steps', 'ping', 'noise', 'splash', 'click',
 ] as const;

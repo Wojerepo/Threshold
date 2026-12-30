@@ -242,6 +242,7 @@ export class AudioEngine implements IAudio {
       }
       case 'transit': break; // walking through a doorway is just walking
       case 'shift': this.play('shift', null, 0.55); break;
+      case 'blow': if (ev.mine && (ev.kind === 'hit' || ev.kind === 'kill')) this.play('hit', null, ev.kind === 'kill' ? 1 : 0.35 + ev.power * 0.4); break; // felt in the hands as well as heard over there
       case 'hurt': this.play('hurt', null, clamp(0.45 + ev.amount / 60, 0.45, 1)); break;
       case 'died': this.play('die'); break;
       case 'doc': this.play('page', null, 0.6); break;

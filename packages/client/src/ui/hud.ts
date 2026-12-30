@@ -181,7 +181,7 @@ export class Hud {
       this.hurtEl, this.finder, this.pingLayer,
       h('div', { class: 'osd-tl' }, h('div', { class: 'osd-rec' }, this.rec, this.recTxt), this.stamp, this.roomTxt, this.team),
       h('div', { class: 'osd-tr' }, h('div', { class: 'osd-batt' }, this.battTxt, this.batt), this.counter),
-      this.compass, this.cross, this.prompt, this.ring, this.downed, this.carry, this.place,
+      this.compass, this.cross, this.mark, this.prompt, this.ring, this.downed, this.carry, this.place,
       h('div', { class: 'osd-bl' }, h('div', { class: 'chat' }, this.chatLog, this.chatBox), this.status, this.breath, this.vitals),
       h('div', { class: 'osd-bc' }, this.subs, bar), h('div', { class: 'osd-br' }, this.held), this.clickHint);
   }
@@ -222,7 +222,9 @@ export class Hud {
     this.chatOpen = false; this.chatIn.value = ''; this.chatIn.blur(); show(this.chatBox, false); cls(this.chatLog, 'all', false);
     if (!quiet) this.onChatClosed();
   }
+  private mark = h('div', { class: 'hitm', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')); private told = false;
   onEvent(ev: GameEvent, view: GameView) {
+    if (ev.e === 'blow' && ev.mine && ev.kind !== 'wall') { const m = this.mark; m.className = `hitm ${ev.kind}`; void m.offsetWidth; m.classList.add('go'); m.style.setProperty('--p', String(0.8 + ev.power * 0.5)); if (ev.kind === 'stop' && !this.told) { this.told = true; this.toast('That did nothing to it. Run, or find another way', 'warn'); } }
     if (ev.e === 'hurt') this.hurtV = Math.min(1, this.hurtV + 0.25 + ev.amount / 50);
     else if (ev.e === 'ping') {
       const p = view.players.find(x => x.id === ev.from), name = ev.from === view.self.id ? 'You' : p?.name ?? 'Someone';

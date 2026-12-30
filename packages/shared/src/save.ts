@@ -41,7 +41,7 @@ export interface SaveGame {
   schemaVersion: number; id: string; name: string; createdAt: string; updatedAt: string; contentVersion: string;
   worldTime: number;                   // seconds the base has been running; spoilage is relative to this
   difficulty: Difficulty; seed: number;
-  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; /** free ends of cords, where people put them down */ leads?: OutletSave[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
+  base: { tier: number; power: number; /** breakers that are switched off: outlet ids, or 'main' */ breakers?: string[]; /** free ends of cords, where people put them down */ leads?: OutletSave[]; /** things left on the floor of the base */ ground?: { x: number; z: number; item: ItemStack }[]; furniture: FurnitureSave[]; outlets: OutletSave[]; /** sections dug out of the ground around the core, as 'column,row' */ dug: string[]; /** papered, painted and laid surfaces, by part of the base */ finish: Partial<Record<Zone, Finish>>; /** times the ceiling was raised */ lift: number };
   stash: Container; containers: Record<string, Container>;
   players: Record<string, PlayerSave>;
   economy: { rc: number; catalog: CatalogSlot[]; refreshAt: number; submitted: Record<string, number> };
@@ -163,6 +163,7 @@ export function loadSave(raw: unknown, items: Map<string, ItemDef>, blank: SaveG
     p.wear.head ??= { uid: `h-${k}`, itemId: STARTER_WEAR.head!, count: 1, x: 0, y: 0, rot: 0 };
     if (p.hands && !items.has(p.hands.itemId)) { s.legacy.items.push({ ...p.hands, from: `p:${k}:hands` }); p.hands = null; }
   }
+  for (const g of s.base.ground ?? []) if (items.has(g.item.itemId)) fix(g.item);
   for (const c of s.caches) for (const it of c.items) if (items.has(it.itemId)) fix(it); // unknown ids stay inside the cache untouched
   s.base.furniture = s.base.furniture.filter(f => { if (items.get(f.itemId)?.furniture) return true; s.legacy.furniture.push(f); return false; });
   // restore anything this build knows again

@@ -41,3 +41,6 @@
 39. **The secure container takes anything that fits.** Its size is the limit; the hidden list of allowed items was not.
 40. **Extension cords lie where you put them.** One end goes in a socket, the other is an object in the room, on the floor or over the edge of a table, and more cords plug into that. Power, breakers and voltage follow the chain back to the wall. A cord whose far end is gone returns to the stash.
 41. **Two people on one load share one pace**, that of the slower. Other people are played back a snapshot and a half behind on the host's clock, so uneven internet does not make them shake.
+42. **A blow you land is seen, heard and felt by everyone.** The thing recoils, flashes, bleeds and is knocked off its stride; walls ring; things that cannot be hurt say so.
+43. **Weapons wear only when they land.** Swinging at the air costs breath, not the weapon.
+44. **The hotbar follows kinds, not stacks.** When a stack is merged or used up its slot moves to the next of the same thing. What is left on the base floor is saved.

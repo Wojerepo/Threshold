@@ -102,10 +102,12 @@ export class ViewModel {
   constructor(private mats: Materials) { this.scene.matrixWorldAutoUpdate = true;
     this.armR = new THREE.Mesh(forearm(1), mats.solid); this.armL = new THREE.Mesh(forearm(-1), mats.solid); this.fistR = new THREE.Mesh(fist(1), mats.solid); this.fistL = new THREE.Mesh(fist(-1), mats.solid); this.torch = itemMesh('item.tool.flashlight', mats); this.right.add(this.armR, this.fistR); this.left.add(this.armL, this.fistL, this.torch); this.torch.rotation.x = this.fistL.rotation.x = -1.45; this.torch.position.set(0, 0.0, 0); this.rig.add(this.right, this.left); this.rig.matrixAutoUpdate = false; this.scene.add(this.rig); this.scene.traverse(o => { o.frustumCulled = false; });
   }
+  /** The weapon met something: it stops dead for a moment instead of sailing through. */
+  jolt() { this.stop = 0.075; } private stop = 0;
   trigger(k: 'swing' | 'gun' | 'spray') { this.swing = 0; this.kind = k; this.way++; }
   private seen = -1; private way = 0; private punch = false; private hit = [0, 0, 0, 0, 0, 0];
   draw(gl: THREE.WebGLRenderer, v: GameView, cam: THREE.PerspectiveCamera, s: St) {
-    const self = v.self, carrying = self.carrying?.itemId ?? '', id = carrying ? '' : self.action?.item ?? self.hands?.itemId ?? (self.light ? 'item.tool.flashlight' : ''); this.swing += s.dt; this.want = id;
+    const self = v.self, carrying = self.carrying?.itemId ?? '', id = carrying ? '' : self.action?.item ?? self.hands?.itemId ?? (self.light ? 'item.tool.flashlight' : ''); const held = this.stop > 0 && this.swing > 0.08 && this.kind === 'swing'; if (held) this.stop -= s.dt; this.swing += s.dt * (held ? 0.12 : 1); this.want = id;
     // lower, swap, raise
     const art = `${this.want}${itemFile(this.want) && !this.item?.userData.box ? !!glb(itemFile(this.want)!) : ''}`; if (this.want === this.id && this.item && !this.item.userData.box && art.endsWith('true')) { const o = itemMesh(this.id, this.mats); o.traverse(q => { q.frustumCulled = false; }); this.item.removeFromParent(); this.right.add(o); this.item = o; }
     if (this.both0 && !this.torch.userData.box && glb(itemFile('item.tool.flashlight') ?? 'items/flashlight.glb')) { this.torch.removeFromParent(); this.torch = itemMesh('item.tool.flashlight', this.mats); this.torch.traverse(q => { q.frustumCulled = false; }); this.left.add(this.torch); }

@@ -71,15 +71,20 @@ export function stun(w: World, e: Entity, seconds: number, from?: { x: number; z
 }
 export function damageEntity(w: World, run: Run, e: Entity, dmg: number, by: Player | null) {
   if (e.state === 'dead') return;
-  e.hp -= dmg; e.heat = 1; w.sound('hit', e.room, e.x, e.z, 1);
+  const before = e.hp; e.hp -= dmg; e.heat = 1; const struck = dmg >= 2, tough = e.def.hp >= 9000; if (struck) w.sound('hit', e.room, e.x, e.z, 1); // standing in fire is not a string of blows
   if (e.disguise) { delete e.disguise; w.toastNear(e, 'It was never them.', 'eerie'); }
   if (by) { e.target = by.id; e.known = { room: by.m.room, x: by.m.x, z: by.m.z }; if (e.state !== 'stunned') setState(w, e, 'hunting'); }
   if (e.def.behavior === 'faceling') e.mem.hostile = 1;
+  if (struck) w.blow(by, e, tough ? 'stop' : e.hp <= 0 ? 'kill' : 'hit', e.x, e.z, Math.min(1, Math.max(0.25, dmg / 40)));
+  if (struck && !tough && e.hp > 0) { // it feels it: knocked off its stride and back a step, and it shows when it is nearly done
+    e.cd = Math.max(e.cd, 0.45); const from = by && by.m.room === e.room ? by.m : null, at = run.rooms.get(e.room); if (from && at && e.def.hp < 400) { const d = Math.hypot(e.x - from.x, e.z - from.z) || 1, k = Math.min(0.5, 0.12 + dmg / 90); e.x += ((e.x - from.x) / d) * k; e.z += ((e.z - from.z) / d) * k; settle(at, e); }
+    if (by && before > e.def.hp * 0.35 && e.hp <= e.def.hp * 0.35) w.emit(by, { e: 'caption', text: '[it staggers, badly hurt]' });
+  }
   if (e.hp <= 0 && e.def.hp < 9000) {
     e.state = 'dead'; e.timer = 300; const at = run.rooms.get(e.room); if (at) settle(at, e, 0.85); /* long enough to photograph */
     for (const d of e.def.drops ?? []) if (w.rng.chance(d.chance)) w.dropNew(run, d.id, w.rng.int(d.min ?? 1, d.max ?? 1), e.room, e.x, e.z);
     w.sound('e_screech', e.room, e.x, e.z, 1);
-  } else if (w.rng.chance(0.25) && e.def.hp < 150) e.stun = 0.6;
+  } else if (w.rng.chance(0.25) && e.def.hp < 150) { e.stun = 0.6; e.state = 'stunned'; }
 }
 
 interface Seen { p: Player; d: number; path: number; vis: { x: number; z: number; d: number } | null; looking: boolean }
