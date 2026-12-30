@@ -6,7 +6,8 @@ export interface Settings {
   warp: boolean; aberration: boolean; scanlines: boolean; flicker: boolean; grain: boolean;
   headBob: boolean; maskFrame: boolean; cameraSway: number; // 0..1
   fov: number;                         // 60..110
-  subtitles: boolean; subtitleSize: 1 | 2 | 3;
+  /** Off until somebody turns it on. `captionsAsked` marks a choice made since it stopped being on for everyone. */
+  subtitles: boolean; captionsAsked: boolean; subtitleSize: 1 | 2 | 3;
   colorMode: 'default' | 'deuteranopia' | 'protanopia' | 'tritanopia' | 'highContrast';
   uiScale: number;                     // 0.8..1.4
   brightness: number;                  // 0.6..1.8
@@ -28,7 +29,7 @@ export const DEFAULT_KEYS: Record<string, string> = {
 export const defaultSettings = (): Settings => ({
   seenWarning: false, playerName: 'Wanderer', playerKey: '',
   glitch: 1, warp: true, aberration: true, scanlines: true, flicker: true, grain: true, headBob: true, maskFrame: true, cameraSway: 1, fov: 75,
-  subtitles: true, subtitleSize: 2, colorMode: 'default', uiScale: 1, brightness: 1,
+  subtitles: false, captionsAsked: false, subtitleSize: 2, colorMode: 'default', uiScale: 1, brightness: 1,
   sensitivity: 1, invertY: false, holdCrouch: true, keys: { ...DEFAULT_KEYS },
   master: 0.8, ambience: 0.8, effects: 0.9, voice: 1, music: 0.6, pushToTalk: true, micEnabled: false,
   quality: 'high', portalDepth: 2,

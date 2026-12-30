@@ -26,7 +26,7 @@ const RADIO_ITEM = 'item.tech.radio';
 const NOWHERE = { features: {} } as RoomInst;
 
 const CAPTIONS: Partial<Record<SoundKey, string>> = {
-  door: '[a door]', break: '[something breaks]', gun: '[gunshot]', glass: '[glass shatters]', generator: '[generator]', beacon: '[beacon pulse]', fire: '[flames]', splash: '[splash]',
+  door: '[a door]', break: '[something breaks]', gun: '[gunshot]', shotgun: '[shotgun]', rifle: '[rifle shot]', siren: '[a siren]', rumble: '[the ground shakes]', glass: '[glass shatters]', generator: '[generator]', beacon: '[beacon pulse]', fire: '[flames]', splash: '[splash]',
   threshold_open: '[the threshold opens]', threshold_pulse: '[the threshold throbs]', threshold_seal: '[the threshold is sealing]', shift: '[walls grinding. a room has moved]',
   light_break: '[a light bursts]', blackout: '[the lights go out]', power_down: '[power fails]', power_up: '[power returns]', noise: '[an alarm shrills]', ping: '[ping]', down: '[a body falls]', die: '[silence]',
   e_growl: '[growling]', e_chitter: '[chittering]', e_wind: '[cold wind with nothing behind it]', e_laugh: '[laughter]', e_mimic: '[a voice, not quite words]', e_flutter: '[wings]', e_wet: '[something wet, dragging]',

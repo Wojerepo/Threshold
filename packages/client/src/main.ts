@@ -19,7 +19,7 @@ const desktop = (globalThis as { thresholdDesktop?: Desktop }).thresholdDesktop;
 const SKEY = 'threshold.settings';
 function loadSettings(): Settings {
   const d = defaultSettings();
-  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); } catch { /* storage blocked: defaults */ }
+  try { const s = JSON.parse(localStorage.getItem(SKEY) ?? '{}'); Object.assign(d, s, { keys: { ...DEFAULT_KEYS, ...(s.keys ?? {}) } }); if (!s.captionsAsked) d.subtitles = false; } catch { /* storage blocked: defaults */ }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches && !d.seenWarning) Object.assign(d, { headBob: false, cameraSway: 0, warp: false, flicker: false });
   if (!d.playerKey) d.playerKey = `p-${crypto.randomUUID()}`;
   return d;
@@ -126,6 +126,15 @@ function fits(v: NonNullable<typeof state.view>, itemId: string, x: number, z: n
   for (const f of v.base!.furniture) { const q = itemDef(f.itemId)?.furniture; if (!q || !furnitureSolid(q) || furnitureTop(v.base!.furniture, id => itemDef(id)?.furniture, q, f.x, f.z, f.uid) || (d.structure && q.structure && !(q.structure === d.structure && f.x === x && f.z === z))) continue; for (const a of furnitureObbs(f, q).map(box)) for (const b of mine) if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.03 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.03) return false; }
   return true;
 }
+let held = false, giveAt = 0, aiming = false, shotAt = 0;
+const gunInHand = (v: GameView) => itemDef(v.self.hands?.itemId ?? '')?.weapon?.kind === 'gun' && !v.self.carrying && !v.self.camera;
+/** Keys that mean something for as long as they are down. */
+function holding(v: GameView, now: number) {
+  if (v.self.state !== 'downed') giveAt = 0; v.giving = giveAt ? Math.min(1, (now - giveAt) / 1600) : 0; if (v.giving >= 1) { giveAt = 0; send({ t: 'giveup' }); }
+  if (aiming && (!gunInHand(v) || ui.open || v.self.action?.label === 'Reloading')) { aiming = false; send({ t: 'aim', on: false }); } v.aim = aiming; if (aiming) v.pose.zoom = 1.3;
+  const w = itemDef(v.self.hands?.itemId ?? '')?.weapon; if (!held || ui.open || !w || w.kind === 'thrown' || (w.kind === 'gun' && w.action !== 'auto') || v.self.carrying || v.self.camera || v.self.cord || v.self.state !== 'alive') return;
+  if (now > shotAt) { shotAt = now + w.cooldown * 1000 * 0.9; send({ t: 'attack' }); }
+}
 const stopBuild = () => { building = null; ghostRot = 0; };
 const place = () => {
   if (building && !state.view?.self.carrying) { const g = ghost(); if (g && 'cell' in g && g.cell) { send({ t: 'dig', i: g.cell[0], j: g.cell[1] }); return; } if (g?.valid) send({ t: 'build', itemId: building, x: g.x, z: g.z, rot: g.rot }); return; } const g = ghost(); send(g ? { t: 'putdown', x: g.x, z: g.z, rot: g.rot } : { t: 'putdown' }); ghostRot = 0; };
@@ -137,6 +146,8 @@ input.onAction = (a, down) => {
   if (ui.open) return;
   const S = v.self;
   if (building && down) { if (a === 'primary' || a === 'interact') { place(); return; } if (a === 'secondary' || a === 'alt' || a === 'camera') { stopBuild(); return; } if (a === 'reload') { ghostRot += itemDef(building)?.furniture?.structure ? Math.PI / 2 : Math.PI / 12; return; } }
+  if (a === 'primary') held = down; if (a === 'interact') giveAt = down && S.state === 'downed' ? performance.now() : 0;
+  if (a === 'secondary' && (!down || gunInHand(v))) { if (aiming !== down) { aiming = down; send({ t: 'aim', on: down }); } if (down) return; }
   if (!down) { if (a === 'primary' && recording) { recording = false; send({ t: 'capture', on: false }); } return; }
   if (S.state === 'dead') { if (a === 'interact' || a === 'primary') send({ t: 'respawn' }); return; }
   switch (a) {
@@ -190,7 +201,7 @@ function frame(now: number) {
   const cmd = state.frame(input.sample(dt, active), dt, now); if (cmd) queue.push(cmd);
   if (queue.length && now >= sendAt) { sendAt = now + (session.mode === 'solo' ? 0 : 33); send({ t: 'input', i: queue }); queue = []; }
   lastPick = ui.open || v.self.state === 'dead' ? null : renderer.pick(v, v.self.carrying ? 0 : 2.6);
-  drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);
+  holding(v, now); drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);
 }
 try {
   renderer = createRenderer(canvas);

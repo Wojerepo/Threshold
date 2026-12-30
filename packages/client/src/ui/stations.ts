@@ -19,6 +19,8 @@ export const costs = (view: GameView, need: Record<string, number>) => h('ul', {
 export const affordable = (view: GameView, need: Record<string, number> | undefined) => Object.entries(need ?? {}).every(([id, n]) => have(view, id) >= n);
 
 /** Green phosphor. Buys and sells; knows nothing else. */
+/** Departments of the shop. The first is whatever is cheap today. */
+const DEPS: [string, string[]][] = [['Bargains', []], ['Food', ['food', 'water']], ['Medical', ['medical']], ['Weapons', ['weapon']], ['Ammo', ['ammo']], ['Clothing', ['gear', 'pack']], ['Tools', ['tool', 'tech']], ['Power', ['power', 'cable']], ['Parts', ['component']], ['Furniture', ['furniture']], ['Odds and ends', ['junk', 'research', 'blueprint', 'key']]];
 const SELL_BY = ['Worth, high to low', 'Worth, low to high', 'Worth per kilo', 'Name', 'Type', 'Where it is'], BUY_BY = ['Can buy first', 'Price, low to high', 'Price, high to low', 'Name', 'Type'];
 const remember = (k: string, n: number) => { try { const v = Number(localStorage.getItem(`threshold.${k}`) ?? 0); return Number.isInteger(v) && v >= 0 && v < n ? v : 0; } catch { return 0; } }, keep = (k: string, v: number) => { try { localStorage.setItem(`threshold.${k}`, String(v)); } catch { /* not kept, then */ } };
 /** Every word typed has to turn up somewhere in the text. */
@@ -26,12 +28,13 @@ const matches = (q: string, text: string) => { const t = text.toLowerCase(); ret
 export class TerminalPanel implements Panel {
   readonly el: HTMLElement;
   private sig = ''; private picked = new Set<string>(); private rc = h('b'); private next = h('span'); private list = h('div', { class: 'tm-list' }); private cat = h('div', { class: 'tm-cat' }); private sum = h('span'); private bSub: HTMLButtonElement; private bRef: HTMLButtonElement; private off: HTMLElement; private main: HTMLElement;
+  private dep = 0; private deps = h('div', { class: 'tm-dep' }, DEPS.map(([n], i) => btn(n, () => { this.dep = this.dep === i ? -1 : i; this.sig = ''; const v = this.ctx.view(); if (v) this.update(v); this.cat.scrollTop = 0; })));
   private find = ['', '']; private sort = [remember('sellSort', SELL_BY.length), remember('buySort', BUY_BY.length)]; private kind = [0, 0]; private bAll: HTMLButtonElement; private shown: string[] = [];
   /** Search, type and order for one side of the screen. */
   private tools(i: 0 | 1, what: string, orders: string[], extra?: Node) {
     const redraw = () => { this.sig = ''; const v = this.ctx.view(); if (v) this.update(v); [this.list, this.cat][i]!.scrollTop = 0; };
     const q = h('input', { type: 'search', placeholder: 'Search', 'aria-label': `Search ${what}`, spellcheck: 'false', oninput: () => { this.find[i] = q.value.trim(); redraw(); } });
-    const k = h('select', { 'aria-label': `Type of ${what}`, onchange: () => { this.kind[i] = k.selectedIndex; redraw(); } }, CATS.map(c => h('option', null, c[0]))), o = h('select', { 'aria-label': `Order of ${what}`, onchange: () => { this.sort[i] = o.selectedIndex; keep(i ? 'buySort' : 'sellSort', o.selectedIndex); redraw(); } }, orders.map(n => h('option', null, n)));
+    const k = h('select', { hidden: i === 1, 'aria-label': `Type of ${what}`, onchange: () => { this.kind[i] = k.selectedIndex; redraw(); } }, CATS.map(c => h('option', null, c[0]))), o = h('select', { 'aria-label': `Order of ${what}`, onchange: () => { this.sort[i] = o.selectedIndex; keep(i ? 'buySort' : 'sellSort', o.selectedIndex); redraw(); } }, orders.map(n => h('option', null, n)));
     o.selectedIndex = this.sort[i]!; return h('div', { class: 'tm-tools' }, q, k, o, extra ?? null);
   }
   private fits(i: 0 | 1, id: string, more = '') { const d = defs(id), c = CATS[this.kind[i]!]![1]; return (!c.length || (!!d && c.includes(d.category))) && (!this.find[i] || matches(this.find[i]!, `${itemName(id)} ${d?.category ?? ''} ${more}`)); }
@@ -42,7 +45,7 @@ export class TerminalPanel implements Panel {
     this.bRef = btn(`New catalog, ${REROLL_COST} RC`, () => this.ctx.send({ t: 'terminal', op: 'refresh' }));
     this.off = h('div', { class: 'tm-off', hidden: true }, h('p', null, 'No power'), h('p', null, 'The terminal needs mains. Restore the base power to use it.'));
     this.main = h('div', { class: 'tm-main' }, h('div', { class: 'tm-top' }, h('span', null, 'Requisition credit ', this.rc), this.next),
-      h('div', { class: 'tm-cols' }, h('section', null, h('h3', null, 'Submit surplus'), this.tools(0, 'surplus', SELL_BY, this.bAll), this.list, h('div', { class: 'tm-foot' }, this.sum, this.bSub)), h('section', null, h('h3', null, 'Catalog'), this.tools(1, 'catalog', BUY_BY), this.cat, h('div', { class: 'tm-foot' }, h('span', null, 'Prices are fixed. Stock is not.'), this.bRef))));
+      h('div', { class: 'tm-cols' }, h('section', null, h('h3', null, 'Submit surplus'), this.tools(0, 'surplus', SELL_BY, this.bAll), this.list, h('div', { class: 'tm-foot' }, this.sum, this.bSub)), h('section', null, h('h3', null, 'Catalog'), this.tools(1, 'catalog', BUY_BY), this.deps, this.cat, h('div', { class: 'tm-foot' }, h('span', null, 'Search looks through every department.'), this.bRef))));
     this.el = h('div', { class: 'crtbox' }, h('div', { class: 'pc-bez' }, h('div', { class: 'phos' }, this.off, this.main), h('i', { class: 'pc-glass' })), h('div', { class: 'pc-chin' }, h('b', null, 'REQ-7 Data Terminal'), h('i', { class: 'pc-vent' }), h('i', { class: 'pc-knob' }), h('i', { class: 'pc-knob' }), this.led));
   }
   update(view: GameView) {
@@ -62,8 +65,9 @@ export class TerminalPanel implements Panel {
       const box = h('input', { type: 'checkbox', checked: this.picked.has(s.uid), disabled: !!refuse, onchange: () => { if (box.checked) this.picked.add(s.uid); else this.picked.delete(s.uid); total(); } });
       return h('label', { class: `tm-row${refuse ? ' off' : ''}` }, box, itemArt(s.itemId, d), h('span', { class: 'tm-n' }, itemName(s.itemId), s.count > 1 ? ` x${s.count}` : '', sold >= 4 && !refuse ? h('small', null, ' price reduced') : null), h('span', { class: 'tm-w' }, where), h('span', { class: 'tm-v' }, refuse || `${v} RC`));
     }) : h('p', { class: 'empty' }, rows.length ? 'Nothing here matches.' : 'Nothing to submit. Bring something back.'));
-    const o = this.sort[1], can = (c: CatalogSlot) => c.stock > 0 && (!c.blueprint || b.blueprints.includes(c.blueprint)) && b.rc >= c.cost && affordable(view, c.components), offers = b.catalog.map((c, i) => ({ c, i })).filter(q => this.fits(1, q.c.itemId, defs(q.c.itemId)?.furniture?.effect ?? defs(q.c.itemId)?.description));
+    const o = this.sort[1], can = (c: CatalogSlot) => c.stock > 0 && (!c.blueprint || b.blueprints.includes(c.blueprint)) && b.rc >= c.cost && affordable(view, c.components), offers = b.catalog.map((c, i) => ({ c, i })).filter(q => (this.find[1] || this.dep < 0 || (this.dep === 0 ? !!q.c.was : DEPS[this.dep]![1].includes(defs(q.c.itemId)?.category ?? ''))) && this.fits(1, q.c.itemId, defs(q.c.itemId)?.furniture?.effect ?? defs(q.c.itemId)?.description));
     clear(this.cat, offers.length ? offers.sort((a, z) => Number(!a.c.stock) - Number(!z.c.stock) || (o === 0 ? Number(can(z.c)) - Number(can(a.c)) : o === 1 ? a.c.cost - z.c.cost : o === 2 ? z.c.cost - a.c.cost : o === 4 ? type(a.c.itemId).localeCompare(type(z.c.itemId)) : 0) || (o === 0 ? a.i - z.i : name(a.c.itemId).localeCompare(name(z.c.itemId)))).map(({ c, i }) => this.slot(view, c, i)) : h('p', { class: 'empty' }, b.catalog.length ? 'Nothing in this catalog matches.' : 'Catalog empty.'));
+    [...this.deps.children].forEach((e, i) => e.setAttribute('aria-pressed', String(!this.find[1] && i === this.dep)));
     this.list.scrollTop = sc; this.cat.scrollTop = sc2; total();
   }
   private slot(view: GameView, c: CatalogSlot, i: number) {
@@ -71,7 +75,7 @@ export class TerminalPanel implements Panel {
     const why = c.stock <= 0 ? 'Sold out' : !bp ? 'Needs blueprint' : b.rc < c.cost ? 'Not enough RC' : !mats ? 'Missing parts' : '';
     return h('div', { class: `tm-slot${why ? ' off' : ''}` }, itemArt(c.itemId, d), h('div', null, h('b', null, itemName(c.itemId)), h('p', null, d?.furniture?.effect ?? d?.description ?? 'No record'),
       !bp ? h('ul', { class: 'costs' }, h('li', { class: 'no' }, glyph('lock'), itemName(c.blueprint!))) : null, c.components && Object.keys(c.components).length ? costs(view, c.components) : null),
-      h('div', { class: 'tm-buy' }, h('span', null, `${c.cost} RC`), h('span', { class: 'mut' }, c.stock > 0 ? `${c.stock} left` : ''), btn(why || 'Buy', () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i }), { disabled: !!why })));
+      h('div', { class: 'tm-buy' }, h('span', { class: c.was ? 'deal' : '' }, c.was ? h('s', null, `${c.was}`) : null, `${c.cost} RC`), h('span', { class: 'mut' }, c.stock > 0 ? `${c.stock} left` : ''), h('div', { class: 'row' }, btn(why || 'Buy', () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i }), { disabled: !!why }), c.stock > 1 && !why && b.rc >= c.cost * 2 ? btn(`Buy ${Math.min(10, c.stock, Math.floor(b.rc / c.cost))}`, () => this.ctx.send({ t: 'terminal', op: 'buy', slot: i, n: Math.min(10, c.stock, Math.floor(b.rc / c.cost)) })) : null)));
   }
   hide() { this.sig = ''; this.picked.clear(); }
 }

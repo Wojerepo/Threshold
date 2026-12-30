@@ -1,3 +1,4 @@
+import type { SoundKey } from './protocol.ts';
 /** Static content definitions. Everything is keyed by a stable string id; saves only ever store those ids. */
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'anomalous';
 export type ItemCategory =
@@ -24,6 +25,7 @@ export type SpecialUse =
   | 'read'          // document: teaches a blueprint / grants RP
   | 'filter'        // refills the worn respirator
   | 'outlet'        // hub only: installs another outlet
+  | 'cutkey'        // turns a blank into the key of a level you have not opened
   | 'stove';        // cook the first carried raw food in the field
 
 export interface UseDef {
@@ -43,6 +45,10 @@ export interface WeaponDef {
   noise: number;                       // metres of audible radius
   durability: number;                  // uses until broken
   ammo?: string; mag?: number; reload?: number;
+  /** Guns: how it works, how far off a shot can land (radians), shot per shell, and whether rounds go in one by one. */
+  action?: 'semi' | 'auto' | 'pump' | 'bolt' | 'lever' | 'break' | 'revolver'; spread?: number; pellets?: number; single?: boolean;
+  /** Hand weapons: half the angle a swing covers, in radians. Wide ones can catch two things at once. */
+  arc?: number;
   pry?: boolean;                       // opens locked containers/doors
   breach?: boolean;                    // breaks barricades
   /** Extra damage multiplier per entity id */
@@ -148,7 +154,7 @@ export interface RecipeDef {
 export type Wall = 'n' | 'e' | 's' | 'w';
 export type LootContainerKind =
   | 'desk' | 'cabinet' | 'locker' | 'crate' | 'vending' | 'fridge' | 'toolbox' | 'medkit' | 'suitcase'
-  | 'barrel' | 'corpse' | 'nest' | 'car' | 'meg' | 'dresser' | 'kitchen' | 'poolbin' | 'mailbox' | 'floor';
+  | 'barrel' | 'corpse' | 'nest' | 'car' | 'meg' | 'dresser' | 'kitchen' | 'poolbin' | 'mailbox' | 'floor' | 'armory';
 
 /** Every prop the renderer knows how to draw. Footprints live in props.ts. */
 export type PropKind = keyof typeof import('./props.ts').PROPS;
@@ -247,6 +253,8 @@ export interface FloorDef {
   spawns: SpawnRule[];
   unlock: { key: string | null; docs: number; hint: string }; // docs = archive entries (any) needed on ANY floor
   killEvent: { id: string; text: string };
+  /** things to get done here, and what the place does by itself */
+  jobs?: JobDef[]; events?: HazardDef[];
   radio: 'clear' | 'distorted' | 'blocked';
   megCache: number;                    // chance per run that a M.E.G. cache room exists
   outpost: number;
@@ -256,6 +264,30 @@ export interface FloorDef {
   wikiUrl: string;
 }
 
+/** Something to be done on a level: so many of a prop, each in a different room, worked by hand. */
+export interface JobDef {
+  id: string; title: string;           // short, shown as progress: "Breakers: 1 of 3."
+  hint: string;                        // told the first time anyone touches a part of it
+  prop: PropKind; count: number; minDepth?: number;
+  verb: string; seconds: number;       // "Throwing the breaker"
+  need?: string;                       // item used up at each one
+  noise?: number; sound?: SoundKey;    // metres it carries
+  ordered?: boolean;                   // must be worked in the order stamped on them
+  /** a locked thing somewhere deep that opens when it is done */
+  prize?: { prop: PropKind; name: string; loot: LootEntry[]; rolls: [number, number] };
+  then?: ('lights' | 'dark' | 'calm' | 'alarm' | 'hold')[]; // lights back for good, 90 s of darkness, four quiet minutes, company, five more minutes
+  done: string; rp?: number;
+}
+/** Something the level does on its own clock. A warning, then a while in which one thing is a bad idea. Hiding places are safe unless it says otherwise. */
+export interface HazardDef {
+  id: string; name: string;            // "the shelling": also the cause of death
+  every: [number, number]; first?: number; lasts: [number, number]; // seconds
+  warn: { text: string; seconds: number; sound?: SoundKey }; sound?: SoundKey;
+  look?: 'dark' | 'red' | 'flash' | 'quake' | 'fog';
+  unsafe?: 'moving' | 'still' | 'standing' | 'light' | 'dark' | 'outdoor' | 'indoor' | 'alone' | 'unhidden';
+  hurt?: number; sanity?: number; hunt?: boolean; // per second; hunt: everything hears where you are
+  caught?: string; end?: string;
+}
 export type SenseKind = 'sound' | 'sight' | 'light' | 'signal' | 'sanity' | 'smell';
 export interface EntityDef {
   id: string; name: string;

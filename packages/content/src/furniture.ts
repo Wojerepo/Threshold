@@ -59,4 +59,8 @@ export const FURNITURE: ItemDef[] = [
   furn('lamp.anomalous', 'Unplugged Lamp', 'floor_lamp', 7, 0, 'anomalous', 'Lights a wide area with no power at all.', 'The bulb was removed years ago. The light has not been told.', { sanity: 0.6, light: { color: 0xfff0b8, intensity: 1.4, range: 9 }, anomalous: true, floors: '0 5 6 9', unique: true }),
   furn('locker.anomalous', 'Deep Locker', 'locker', 36, 0, 'anomalous', '8x8 storage in the space of a 4x6. Do not lean in.', 'You can hear the back wall if you drop something. Eventually.', { storage: { w: 8, h: 8, kind: 'general' }, sanity: -0.4, anomalous: true, floors: '0 1 4 6', unique: true }),
   furn('generator.anomalous', 'Patient Generator', 'generator', 48, 0, 'anomalous', 'Makes 8 power/min and burns nothing. The base feels worse for it.', 'The tank is dry and always was. Nobody has worked out what it is running down.', { generation: 8, sanity: -1.2, anomalous: true, floors: '2 3 6 7', unique: true }),
+  // came with the base: never found or bought, only carried from one side of the room to the other
+  furn('fixture.stash', 'Stash', 'fix_stash', 30, 0, 'common', 'Stash', 'The chest that was here when you arrived. It is heavier than what is in it.', { unique: true, floors: '' }),
+  furn('fixture.terminal', 'Requisition Terminal', 'fix_terminal', 30, 0, 'common', 'Terminal', 'It keeps talking to somebody while you carry it.', { unique: true, floors: '' }),
+  furn('fixture.archive', 'Archive', 'fix_archive', 30, 0, 'common', 'Archive', 'Four drawers of what you know. The fifth is not mentioned.', { unique: true, floors: '' }),
 ];

@@ -1,4 +1,6 @@
 /** Camcorder on-screen display: vitals, compass, prompts, viewfinder, chat, captions. update() runs every frame and only writes on change. */
+import { FLOORS } from '@threshold/content';
+import { isFixture } from '@threshold/shared';
 import type { DoorInst, GameEvent, ItemStack, PropInst, RoomInst, Settings, Target, Tone } from '@threshold/shared';
 import { DIG_COST, OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
@@ -41,7 +43,10 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       const p = findProp(view, t.id);
       if (!p) return null;
       const d = propDef(p.kind), name = propName(p.kind), lines: Prompt['lines'] = [];
-      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }] };
+      if (p.job) { const j = FLOORS.get(view.run?.floorId ?? '')?.jobs?.find(j => j.id === p.job), prize = p.id.endsWith('-prize'), label = prize ? j?.prize?.name ?? name : p.kind.replaceAll('_', ' ');
+        if (prize) return { title: label, lines: [{ key: E, text: p.locked ? 'Try it' : p.looted ? 'Look inside again' : 'Open it' }] };
+        return { ...(j?.ordered ? { title: `Stamped ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][(p.step ?? 1) - 1]}` } : {}), lines: [p.on ? { text: 'Done' } : { key: E, text: j?.need && !have(view, j.need) ? `Needs ${itemName(j.need).toLowerCase()}` : `Work the ${label}` }] }; }
+      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }, ...(isFixture(p.kind) ? [{ key: F, text: 'Pick it up and move it' }] : [])] };
       if (p.kind === 'battery_bank' && view.base) return { title: `Battery bank, ${Math.round(view.base.power.stored)} of ${Math.round(view.base.power.capacity)} stored`, lines: [] };
       if (p.locked) lines.push({ key: E, text: can('pry') ? `Pry open ${name}` : `Force ${name} open (slow and loud)` });
       else if (p.loot && !(p.looted && d.hide)) lines.push({ key: E, text: p.looted ? `Look in ${name} again` : `Search ${name}` });
@@ -129,6 +134,7 @@ export class Hud {
   private prompt = h('div', { class: 'prompt', hidden: true }); private promptSig = '';
   private cross = h('div', { class: 'cross' });
   private ring: HTMLElement; private ringArc: SVGElement; private ringTxt = h('span');
+  private giveTxt = h('span'); private giveBar = h('b'); private jobs = h('div', { class: 'osd-jobs' });
   private downed = h('div', { class: 'downed', hidden: true }); private downBar = h('b'); private downNum = h('span');
   private team = h('div', { class: 'team' }); private teamRows = new Map<string, { row: HTMLElement; st: HTMLElement; mic: HTMLElement }>();
   readonly toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
@@ -140,7 +146,7 @@ export class Hud {
   private carry = h('div', { class: 'carry', hidden: true });
   private chatLog = h('div', { class: 'chat-log' }); private chatIn: HTMLInputElement; private chatBox: HTMLElement; chatOpen = false; private chatLines: { el: HTMLElement; until: number }[] = [];
   private clickHint = h('div', { class: 'click-hint', hidden: true }, 'Click to look around'); private unlockedFor = 0;
-  private gatePhase = 0; private bleedMax = 1; private epoch = Date.UTC(1996, 11, 29, 4, 12);
+  private jobSig = ''; private gatePhase = 0; private bleedMax = 1; private epoch = Date.UTC(1996, 11, 29, 4, 12);
 
   constructor(private ctx: Ctx, private onChatClosed: () => void) {
     this.s = ctx.settings;
@@ -176,10 +182,10 @@ export class Hud {
       else if (e.key === 'Tab') e.preventDefault();
     });
     this.chatBox = h('div', { class: 'chat-box', hidden: true }, this.chatIn, h('span', { class: 'chat-help' }, 'Enter to send, Esc to close'));
-    clear(this.downed, h('h2', null, 'You are down'), h('p', { class: 'd-help' }), h('div', { class: 'd-bar' }, h('span', null, 'Bleeding out'), h('div', { class: 'bar' }, this.downBar), this.downNum));
+    clear(this.downed, h('h2', null, 'You are down'), h('p', { class: 'd-help' }), h('p', { class: 'd-give' }, this.giveTxt, this.giveBar), h('div', { class: 'd-bar' }, h('span', null, 'Bleeding out'), h('div', { class: 'bar' }, this.downBar), this.downNum));
     this.el = h('div', { class: 'hud', hidden: true },
       this.hurtEl, this.finder, this.pingLayer,
-      h('div', { class: 'osd-tl' }, h('div', { class: 'osd-rec' }, this.rec, this.recTxt), this.stamp, this.roomTxt, this.team),
+      h('div', { class: 'osd-tl' }, h('div', { class: 'osd-rec' }, this.rec, this.recTxt), this.stamp, this.roomTxt, this.jobs, this.team),
       h('div', { class: 'osd-tr' }, h('div', { class: 'osd-batt' }, this.battTxt, this.batt), this.counter),
       this.compass, this.cross, this.mark, this.prompt, this.ring, this.downed, this.carry, this.place,
       h('div', { class: 'osd-bl' }, h('div', { class: 'chat' }, this.chatLog, this.chatBox), this.status, this.breath, this.vitals),
@@ -267,7 +273,7 @@ export class Hud {
     cls(this.rec, 'on', dotOn || rolling); txt(this.recTxt, hub && !rolling ? 'STBY' : 'REC');
     const d = new Date(this.epoch + Math.floor(view.t / 60) * 60000), hh = d.getUTCHours();
     txt(this.stamp, garble(`${hh < 12 ? 'AM' : 'PM'} ${String(hh % 12 || 12).padStart(2)}:${String(d.getUTCMinutes()).padStart(2, '0')}  ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getUTCMonth()]} ${d.getUTCDate()} 1996`, 1));
-    txt(this.roomTxt, view.rooms.get(view.pose.room)?.name ?? '');
+    txt(this.roomTxt, view.rooms.get(view.pose.room)?.name ?? ''); const J = view.pose.room === 'hub' ? [] : view.run?.jobs ?? [], js = J.map(j => `${j.title}, ${j.done} of ${j.total}`).join('|'); if (js !== this.jobSig) { this.jobSig = js; clear(this.jobs, js ? js.split('|').map(t => h('span', { class: 'osd-dim' }, t)) : []); }
     const items = carried(view), dev = (kind: string) => items.find(i => defs(i.s.itemId)?.device?.kind === kind)?.s;
     const power = (self.hands && defs(self.hands.itemId)?.device && defs(self.hands.itemId)!.device!.kind !== 'camera' ? self.hands : null) ?? dev('flashlight') ?? dev('lantern') ?? dev('video');
     const pw = power ? wear(power) : null, bars = pw ? Math.ceil(pw.f * 4) : 0;
@@ -299,7 +305,7 @@ export class Hud {
       const uid = hot[i], st = uid ? items.find(x => x.s.uid === uid)?.s : undefined, w = st ? wear(st) : null;
       const sig = st ? `${st.itemId}` : '';
       if (sl.sig !== sig) { sl.sig = sig; clear(sl.icon, st ? itemArt(st.itemId, defs(st.itemId)) : null); }
-      txt(sl.count, st ? (st.ammo !== undefined ? String(st.ammo) : st.count > 1 ? `x${st.count}` : w && w.f < 0.2 ? 'low' : '') : '');
+      txt(sl.count, st ? (st.count > 1 ? `x${st.count}` : w && w.f < 0.2 ? 'low' : '') : '');
       cls(sl.el, 'on', !!uid && uid === self.hands?.uid); cls(sl.el, 'empty', !st);
       txt(sl.el.firstElementChild!, keyLabel(s.keys[`slot${i + 1}`]));
     });
@@ -346,19 +352,20 @@ export class Hud {
     }
 
     // --- crosshair, prompt, timed action
-    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out, or just walk' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
+    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera && !view.aim ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out, or just walk' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
     const sig = p ? JSON.stringify(p) : '';
     if (sig !== this.promptSig) {
       this.promptSig = sig; show(this.prompt, !!p);
       if (p) clear(this.prompt, p.title ? h('div', { class: 'p-title' }, p.title) : null, p.lines.map(l => h('div', null, l.key ? h('kbd', null, l.key) : null, l.text)));
     }
-    show(this.cross, alive && !self.camera && !panel); cls(this.cross, 'hot', !!p?.lines.some(l => l.key));
+    show(this.cross, alive && !self.camera && !panel && !view.aim); cls(this.cross, 'hot', !!p?.lines.some(l => l.key));
     show(this.ring, !!self.action);
     if (self.action) { attr(this.ringArc, 'stroke-dasharray', `${(clamp((view.t - self.action.start) / (self.action.dur || 1)) * 100).toFixed(0)} 100`); txt(this.ringTxt, self.action.label); }
 
     show(this.downed, self.state === 'downed');
     if (self.state === 'downed') {
       txt(this.downNum, `${Math.ceil(self.bleedout)}s`); this.bleedMax = Math.max(this.bleedMax, self.bleedout); sty(this.downBar, 'width', `${clamp(self.bleedout / this.bleedMax) * 100}%`);
+      txt(this.giveTxt, `Hold ${keyLabel(s.keys['interact'])} to let go`); sty(this.giveBar, 'width', `${((view.giving ?? 0) * 12).toFixed(1)}rem`);
       const mates = view.players.filter(q => q.state === 'alive').length;
       txt(this.downed.querySelector('.d-help')!, mates ? `A teammate can revive you. Hold still, or ping your position with ${keyLabel(s.keys['ping'])}.` : 'Nobody is standing. Anything you carry stays here in a cache.');
     }
@@ -379,11 +386,7 @@ export class Hud {
     const [name, info, bar] = this.held.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
     if (!it) { txt(name, light ? 'Empty hands, light on' : 'Empty hands'); txt(info, ''); show(bar, false); return; }
     const d = defs(it.itemId), w = wear(it), parts: string[] = [];
-    if (it.ammo !== undefined || d?.weapon?.mag) {
-      const spare = d?.weapon?.ammo ? all.reduce((a, s) => a + (s.itemId === d.weapon!.ammo ? s.count : 0), 0) : 0;
-      parts.push(`${it.ammo ?? 0} loaded, ${spare} spare`);
-      if (!it.ammo && spare) parts.push(`${keyLabel(this.s.keys['reload'])} to reload`);
-    }
+    void d; void all; // a gun never says what is left in it: that is for you to count
     if (it.count > 1) parts.push(`x${it.count}`);
     if (w) parts.push(w.label);
     txt(name, itemName(it.itemId)); txt(info, parts.join('  ')); show(bar, !!w);
