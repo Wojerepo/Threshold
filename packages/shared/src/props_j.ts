@@ -61,6 +61,7 @@ export const PROPS_J = {
   pen_pump: p(1.4, 1.0, 1.5),
   // Level 682: the line in the wood
   trench_bank: p(4.0, 1.5, 2.0),
+  wire_coil: p(4.0, 1.0, 1.1, false),
   shell_crater: p(5.0, 5.0, 0.4, false),
   shattered_pine: p(0.8, 0.8, 4.0),
   dusk_pine: p(0.8, 0.8, 14),
