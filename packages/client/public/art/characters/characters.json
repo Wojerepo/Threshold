@@ -542,6 +542,23 @@
    "file": "characters/backpack_basket.glb",
    "slot": "backpack",
    "hides": []
+  },
+  "uniform_caretaker": {
+   "file": "characters/uniform_caretaker.glb",
+   "slot": "body",
+   "hides": [
+    "torso",
+    "upperarms",
+    "hips",
+    "thighs",
+    "shins",
+    "forearms"
+   ]
+  },
+  "vest_hivis": {
+   "file": "characters/vest_hivis.glb",
+   "slot": "accessory",
+   "hides": []
   }
  },
  "bodies": {

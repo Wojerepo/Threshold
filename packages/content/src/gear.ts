@@ -3,7 +3,7 @@ import { item, req } from './items.ts';
 
 const C = 'item.component.', CLOTH = `${C}cloth`, SCRAP = `${C}scrap`, FILTER = `${C}filter`;
 interface G { size?: [number, number]; floors?: string; loot?: [string, number, number?]; rc?: [number, number]; dur?: number; noReq?: boolean }
-const g = (slug: string, name: string, slot: WearDef['slot'], kg: number, value: number, rarity: Rarity, wear: Omit<WearDef, 'slot' | 'model'>, description: string, x: G = {}): ItemDef =>
+export const g = (slug: string, name: string, slot: WearDef['slot'], kg: number, value: number, rarity: Rarity, wear: Omit<WearDef, 'slot' | 'model'>, description: string, x: G = {}): ItemDef =>
   item(`item.gear.${slug}`, name, 'gear', kg, value, rarity, description, {
     size: x.size ?? (slot === 'body' ? [3, 4] : slot === 'accessory' || slot === 'hands' ? [1, 1] : [2, 2]), ...(x.floors ? { floors: x.floors } : {}), ...(x.loot ? { loot: x.loot } : {}),
     ...(x.rc ? { req: req(x.rc[0], x.rc[1]) } : {}), wear: { slot, model: slug, ...wear }, salvage: { [slot === 'head' ? FILTER : slot === 'body' ? CLOTH : slot === 'headwear' && !wear.light ? SCRAP : CLOTH]: slot === 'body' ? 3 : 1 },
