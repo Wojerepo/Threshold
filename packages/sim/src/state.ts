@@ -1,4 +1,5 @@
 import type {
+  EmoteView,
   SelfView,
   ContainerRef, EntityDef, EntityView, FurnitureSave, GameEvent, InputCmd, ItemStack, MoveState, PatchView, PlayerSave, PlayerView, Container, FloorDef, Look, Target, GroundView,
 } from '@threshold/shared';
@@ -19,6 +20,8 @@ export interface Player {
   carrying: { itemId: string; condition: number; fuel?: number; stock?: number; contents?: Container } | null; helper: string | null; helping: string | null;
   inRun: boolean; enteredAt: number;    // -1 = has not entered this run
   checkpoint: PlayerSave | null;
+  /** a gesture or dance, and when its next sound is due */
+  emote: (EmoteView & { heard: number }) | null;
   cooldown: number; swing: number; idShown: number; talking: number; stepAcc: number; moving: 0 | 1 | 2;
   events: GameEvent[]; sent: Map<string, number>; sentInv: number; sentBase: number; invRev: number;
   field: Field | null; fieldAt: number;

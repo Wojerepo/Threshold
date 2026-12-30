@@ -1,5 +1,5 @@
 /** Camcorder on-screen display: vitals, compass, prompts, viewfinder, chat, captions. update() runs every frame and only writes on change. */
-import { isFixture } from '@threshold/shared';
+import { emoteDef, isFixture } from '@threshold/shared';
 import type { DoorInst, GameEvent, ItemStack, PropInst, RoomInst, Settings, Target, Tone } from '@threshold/shared';
 import { DIG_COST, OUTLET_PLUGS, WEIGHT_CAP, WEIGHT_COMFORT, clamp, portalTransform, propDef, rotY, wrapAngle } from '@threshold/shared';
 import type { GameView, Pick } from '../contracts.ts';
@@ -347,13 +347,13 @@ export class Hud {
     }
 
     // --- crosshair, prompt, timed action
-    const alive = self.state === 'alive', p: Prompt | null = !panel && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out, or just walk' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
+    const alive = self.state === 'alive', seen = !!self.emote && !emoteDef(self.emote.id)?.walk && s.cameraSway > 0 /* the camera is off looking at you */, p: Prompt | null = !panel && !seen && alive && !self.action && !self.carrying && !self.camera ? (self.hiding ? { lines: [{ key: keyLabel(s.keys['interact']), text: 'Come out, or just walk' }] } as Prompt : pick ? describe(pick.target, view, s) : null) : null;
     const sig = p ? JSON.stringify(p) : '';
     if (sig !== this.promptSig) {
       this.promptSig = sig; show(this.prompt, !!p);
       if (p) clear(this.prompt, p.title ? h('div', { class: 'p-title' }, p.title) : null, p.lines.map(l => h('div', null, l.key ? h('kbd', null, l.key) : null, l.text)));
     }
-    show(this.cross, alive && !self.camera && !panel); cls(this.cross, 'hot', !!p?.lines.some(l => l.key));
+    show(this.cross, alive && !seen && !self.camera && !panel); cls(this.cross, 'hot', !!p?.lines.some(l => l.key));
     show(this.ring, !!self.action);
     if (self.action) { attr(this.ringArc, 'stroke-dasharray', `${(clamp((view.t - self.action.start) / (self.action.dur || 1)) * 100).toFixed(0)} 100`); txt(this.ringTxt, self.action.label); }
 

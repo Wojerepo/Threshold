@@ -5,7 +5,10 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clamp, type EntityView, type Look } from '@threshold/shared';
+import { clamp, emoteDef, wrapAngle, type EmoteView, type EntityView, type Look } from '@threshold/shared';
+import { Joints, Slot, aimed, ease } from './motion.ts';
+import { SWING, actPose, heldKind, holdPose, isThrown, loadPose, swingPose, type Ctx } from './held.ts';
+import { emotePose } from './emotes.ts';
 import { glb, manifests, type ClipInfo, type Glb } from './art.ts';
 import { itemDef } from './room.ts';
 import type { Materials, SkinUniforms } from './materials.ts';
@@ -38,6 +41,8 @@ export class Rig {
   begin() { for (const e of this.a.values()) { e.tu = e.tl = 0; } }
   /** Ask for a clip this frame. `at` (0..1) pins its time, otherwise it runs by itself. */
   play(n: string, up: number, low: number, at?: number, rate = 1) { if (!this.has(n) || (up <= 0 && low <= 0)) return; const e = this.get(n); e.tu += up; e.tl += low; const d = this.clips.get(n)!.dur; if (at !== undefined) { e.up.time = e.low.time = clamp(at, 0, 0.9999) * d; e.rate = 0; } else e.rate = rate; }
+  /** How much of the legs a clip has right now. */
+  low(n: string) { const e = this.a.get(n); return e ? e.low.getEffectiveWeight() : 0; }
   restart(n: string) { if (this.has(n)) { const e = this.get(n); e.up.time = e.low.time = 0; } }
   end(dt: number, fade = 0.18) {
     const k = 1 - Math.exp(-dt / (fade * 0.45)); let su = 0, sl = 0; for (const [n, e] of this.a) { e.wu += (e.tu - e.wu) * k; e.wl += (e.tl - e.wl) * k; if (e.wu < 0.002) e.wu = 0; if (e.wl < 0.002) e.wl = 0; const h = this.clips.get(n)!; if (e.rate && (e.wu || e.wl)) { let t = e.up.time + dt * e.rate; t = h.info.loop === false ? Math.min(t, h.dur * 0.999) : ((t % h.dur) + h.dur) % h.dur; e.up.time = e.low.time = t; } su += e.wu; sl += e.wl; }
@@ -78,11 +83,18 @@ function fitB(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 const SKIN_LIGHT = [0.9, 0.56, 0.42], SKIN_DARK = [0.17, 0.088, 0.055]; // the skin maps are neutral: this carries the hue
+/** What a body is told each frame. Velocity is measured, in its own frame. */
+export interface PoseIn {
+  t: number; dt: number; vf: number; vs: number; crouch: boolean; state: string; pitch: number; act: string | null; swing: number; camera: boolean; id: boolean; light: boolean; hiding: boolean; talking: number; wrong?: boolean | undefined;
+  /** where it faces in the room */ yaw?: number; /** in the hand */ item?: string | null; /** what is being eaten, drunk or read */ using?: string | null; /** feet above the floor */ up?: number; emote?: EmoteView | undefined;
+  /** furniture between the hands: its size, how far its near side is, whether it is turned end on, and whether somebody has the other end. Only one of the two draws it. */
+  haul?: { w: number; h: number; d: number; z: number; turn: boolean; mate: boolean } | null;
+}
 export class Person {
   root = new THREE.Group(); twin = new THREE.Group(); rig: Rig; u: SkinUniforms = skinU(); private skinTint = { value: new THREE.Color(1, 1, 1) }; private bones = new Map<string, THREE.Bone>(); private meshes: THREE.SkinnedMesh[] = []; private twins: THREE.SkinnedMesh[] = []; private mats: THREE.ShaderMaterial[] = []; private own: THREE.BufferGeometry[] = []; private skels = new Map<string, THREE.Skeleton>(); private inner: THREE.Object3D;
-  phase = Math.random(); key = ''; vf = 0; vs = 0; private run = 0; private crouch = 0; private actName = ''; private swingAt = -9; private last = 'alive'; private changed = -9; private headYaw = 0; private pitch = 0; private lean = 0; private second = false; hold: THREE.Object3D | null = null; holdId = ''; lampFile = '';
+  phase = Math.random(); key = ''; vf = 0; vs = 0; private run = 0; private crouch = 0; private actName = ''; private swingAt = -9; private last = 'alive'; private changed = -9; private headYaw = 0; private pitch = 0; private lean = 0; private second = false; private j: Joints; private gesture = new Slot(); hold: THREE.Object3D | null = null; holdId = ''; lampFile = '';
   constructor(body: Glb, anims: Glb, private m: Pick<Materials, 'textured' | 'drop'>, private arms = false) {
-    this.inner = cloneSkinned(body.gltf.scene); this.inner.rotation.y = Math.PI; const drop: THREE.Object3D[] = []; this.inner.traverse(o => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone); if ((o as THREE.Mesh).isMesh) drop.push(o); }); for (const d of drop) d.removeFromParent(); this.root.add(this.inner); this.rig = new Rig(this.inner, clipsOf(anims, manifests.characters?.clips));
+    this.inner = cloneSkinned(body.gltf.scene); this.inner.rotation.y = Math.PI; const drop: THREE.Object3D[] = []; this.inner.traverse(o => { if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone); if ((o as THREE.Mesh).isMesh) drop.push(o); }); for (const d of drop) d.removeFromParent(); this.root.add(this.inner); this.rig = new Rig(this.inner, clipsOf(anims, manifests.characters?.clips)); this.j = new Joints(this.bones);
   }
   bone(n: string) { return this.bones.get(n); }
   /** Everything needed for this outfit is in memory. */
@@ -102,43 +114,77 @@ export class Person {
   /** The second image of someone standing in a doorway: same bones, seen from the room next door. */
   placeTwin(x: number, y: number, z: number, yaw: number) { this.root.updateMatrixWorld(true); const s = this.inner, inv = new THREE.Matrix4().copy(s.matrixWorld).invert(), t = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), this.root.scale).multiply(s.matrix); for (const m of this.twins) { m.bindMatrixInverse.copy(inv); m.matrix.copy(t); } }
 
-  /** Third-person state for this frame. Velocity is measured, in the body's own frame. */
-  pose(o: { t: number; dt: number; vf: number; vs: number; crouch: boolean; state: string; pitch: number; act: string | null; swing: number; camera: boolean; film: boolean; id: boolean; carrying: boolean; hands: 'gun' | 'long' | 'melee' | 'thrust' | 'other' | null; light: boolean; hiding: boolean; talking: number; wrong?: boolean }) {
-    const r = this.rig, dt = o.dt, k = 1 - Math.exp(-dt * 10), C = r.clips; this.vf += (o.vf - this.vf) * k; this.vs += (o.vs - this.vs) * k; this.crouch += ((o.crouch ? 1 : 0) - this.crouch) * (1 - Math.exp(-dt * 8)); if (o.state !== this.last) { if (this.last === 'downed' && o.state === 'alive') { r.restart('get_up'); this.changed = o.t; } if (o.state === 'dead') r.restart('death'); this.last = o.state; }
-    r.begin(); const sp = Math.hypot(this.vf, this.vs), spd = (n: string, d: number) => C.get(n)?.info.speed ?? d, dur = (n: string) => C.get(n)?.dur ?? 1, first = (...n: string[]) => n.find(x => r.has(x)) ?? 'idle';
-    if (o.state === 'dead') { if (r.has('death')) r.play('death', 1, 1); else r.play('idle', 1, 1); } else if (o.state === 'downed') { const m = clamp(sp / 0.4); if (r.has('downed_idle')) { r.play('downed_idle', 1 - m, 1 - m); r.play(first('downed_crawl', 'downed_idle'), m, m, undefined, clamp(sp / Math.max(0.2, spd('downed_crawl', 0.5)), 0.3, 2)); } else r.play('idle', 1, 1); }
+  /** Third-person state for this frame. */
+  pose(o: PoseIn) {
+    const r = this.rig, dt = o.dt, k = 1 - Math.exp(-dt * 10); this.vf += (o.vf - this.vf) * k; this.vs += (o.vs - this.vs) * k; this.crouch += ((o.crouch ? 1 : 0) - this.crouch) * (1 - Math.exp(-dt * 8)); if (o.state !== this.last) { if (this.last === 'downed' && o.state === 'alive') { r.restart('get_up'); this.changed = o.t; } if (o.state === 'dead') r.restart('death'); this.last = o.state; }
+    r.begin(); const sp = Math.hypot(this.vf, this.vs), spd = (n: string, d: number) => r.clips.get(n)?.info.speed ?? d, dur = (n: string) => r.clips.get(n)?.dur ?? 1, first = (...n: string[]) => n.find(x => r.has(x)) ?? 'idle'; let walking = false;
+    if (o.state === 'dead') { if (r.has('death')) r.play('death', 1, 1); else r.play('idle', 1, 1); } else if (o.state === 'downed') { const m = clamp(sp / 0.1); if (r.has('downed_idle')) { r.play('downed_idle', 1 - m, 1 - m); r.play(first('downed_crawl', 'downed_idle'), m, m, undefined, clamp(sp / Math.max(0.2, spd('downed_crawl', 0.5)), 0.3, 2)); } else r.play('idle', 1, 1); }
     else if (o.t - this.changed < dur('get_up') && r.has('get_up')) r.play('get_up', 1, 1);
     else if (o.hiding && r.has('hide_idle')) r.play('hide_idle', 1, 1);
-    else {
-      const walkV = spd('walk', 1.4), runV = spd('run', 3.6), cw = r.has('crouch_walk') ? this.crouch : 0; this.run += (clamp((sp - walkV * 1.25) / Math.max(0.5, runV * 0.85 - walkV * 1.25)) * (this.vf > -0.3 ? 1 : 0) - this.run) * k; const move = clamp(sp / (walkV * 0.45)), run = this.run * (1 - cw);
-      // which way the legs go: forward/back share a stride, sideways steps blend in by direction
-      const f = Math.abs(this.vf) / Math.max(sp, 0.01), side = r.has('strafe_l') && r.has('strafe_r') ? 1 - f : 0, back = this.vf < -0.15 * sp; const wkName = back ? first('walk_back', 'walk') : 'walk', stName = this.vs > 0 ? 'strafe_l' : 'strafe_r', rev = back && wkName === 'walk' ? -1 : 1;
-      const W: [string, number][] = [[wkName, (1 - run) * (1 - side) * (1 - cw)], ['run', run * (1 - side * 0.5)], [stName, side * (1 - run * 0.5) * (1 - cw)], ['crouch_walk', cw]]; let stride = 0; for (const [n, w] of W) if (w > 0 && r.has(n)) stride += w * spd(n, n === 'run' ? runV : walkV) * dur(n);
-      this.phase = (((this.phase + (sp * dt * rev) / Math.max(0.3, stride)) % 1) + 1) % 1; // one cycle per stride length covered: feet stay where they land
-      const busy = this.upper(o); r.play('idle', (1 - move) * (1 - cw) * (1 - busy), (1 - move) * (1 - cw)); r.play(first('crouch_idle', 'idle'), (1 - move) * cw * (1 - busy), (1 - move) * cw); for (const [n, w] of W) r.play(n, w * move * (1 - busy), w * move, this.phase);
-    }
+    else { walking = true; this.gait(o, sp); }
     // The mixer only writes a bone when its value changes, so in a still pose last frame's tilt would stay on and be added to again. Take it off first.
-    for (const [b, was] of this.tilted) b.quaternion.copy(was); r.end(dt); this.after(o, sp);
+    if (!walking) this.hip += (0 - this.hip) * k; this.inner.rotation.y = Math.PI + this.hip; this.j.restore(); r.end(dt); this.after(o, sp); if (this.j.ok && walking) this.steps(o, sp); this.layers(o, sp); this.j.done();
   }
-  private upper(o: { t: number; act: string | null; swing: number; camera: boolean; film: boolean; id: boolean; carrying: boolean; hands: string | null; vf: number; talking: number }): number {
-    const r = this.rig, pick = (...n: string[]) => n.find(x => r.has(x)); let n: string | undefined, w = 1; const sw = o.t - o.swing;
-    if (o.swing !== this.swingAt) { this.swingAt = o.swing; for (const x of ['swing_1h', 'swing_2h', 'fire_gun', 'throw', 'thrust']) r.restart(x); }
-    const s1 = o.hands === 'gun' ? pick('fire_gun') : o.hands === 'long' ? pick('swing_2h', 'swing_1h')   : o.hands === 'thrust' ? pick('thrust', 'swing_1h') : pick('swing_1h', 'thrust'); if (sw >= 0 && s1 && sw < Math.min(1.2, r.clips.get(s1)!.dur)) { n = s1; r.play(n, 1, 0); return 1; }
-    const A: Record<string, string[]> = { revive: ['revive', 'search'], search: ['search'], drink: ['drink', 'use_item'], eat: ['drink', 'use_item'], reload: ['reload', 'use_item'], pickup: ['pick_up', 'search'], pry: ['swing_2h', 'search'], rest: ['idle_look'], use: ['use_item'], film: ['video_hold', 'camera_hold'], throw: ['throw'] };
-    if (o.act && A[o.act]) n = pick(...A[o.act]!); if (o.act !== this.actName) { this.actName = o.act ?? ''; if (n) r.restart(n); }
-    if (!n && o.id) n = pick('show_id'); if (!n && (o.camera || o.film)) n = pick(o.film ? 'video_hold' : 'camera_hold', 'camera_hold'); if (!n && o.carrying) n = Math.abs(this.vf) + Math.abs(this.vs) > 0.4 ? pick('carry_walk', 'carry_idle') : pick('carry_idle'); if (!n && o.hands === 'gun') n = pick('aim_gun'); if (!n && o.talking > 0.15) { n = pick('talk'); w = 0.6; }
-    if (n) { r.play(n, w, 0, n === 'carry_walk' ? this.phase : undefined); return w; } return 0;
+  private dir = 0; private back = false; private hip = 0; private stand = 0; private spin: { from: number; t: number } | null = null; private askew = 0; private reach = 1; private feetYaw = [0, 0]; private dip = 0; private dipV = 0; private air = 0; private lastUp = 0;
+  /** Legs. There is one stride, walked forwards or backwards; the hips turn towards where the body is going and the feet make up the rest, so a sidestep is a real step. */
+  private gait(o: PoseIn, sp: number) {
+    const r = this.rig, dt = o.dt, info = (n: string) => ({ v: r.clips.get(n)?.info.speed ?? 1.3, d: r.clips.get(n)?.dur ?? 1 }), cw = r.has('crouch_walk') ? this.crouch : 0, move = clamp(sp / 0.45), yaw = o.yaw ?? 0;
+    if (sp > 0.25) { const th = Math.atan2(this.vs, this.vf); this.dir = th; this.back = Math.abs(th) > (this.back ? 1.75 : 2.05); }
+    const along = this.back ? wrapAngle(this.dir + Math.PI) : this.dir; // the way the toes would point if the hips turned all the way
+    this.run += ((this.back ? 0 : clamp((sp - 2.75) / 1.1)) - this.run) * (1 - Math.exp(-dt * 7)); const run = this.run * (1 - cw);
+    // standing, the feet stay put while the body turns over them, until it is too far and they step round
+    if (sp > 0.25) { const lim = o.haul ? 0.35 : 0.85, to = clamp(along, -lim, lim); this.hip += (to - this.hip) * (1 - Math.exp(-dt * 9)); this.stand = yaw + this.hip; this.spin = null; this.askew = 0; }
+    else {
+      let off = wrapAngle(this.stand - yaw); if (Math.abs(off) > 1.25) { off = Math.sign(off) * 1.25; this.stand = yaw + off; } this.askew = Math.abs(off) > 0.22 ? this.askew + dt : 0;
+      if (!this.spin && (Math.abs(off) > 0.8 || this.askew > 0.55)) { this.spin = { from: this.stand, t: 0 }; this.askew = 0; }
+      if (this.spin) { this.spin.t += dt / 0.46; const d = wrapAngle(yaw - this.spin.from); this.stand = this.spin.from + d * ease(this.spin.t); const lead = d > 0 ? 0 : 1; this.feetYaw[lead] = this.spin.from + d * ease(this.spin.t / 0.55) - this.stand; this.feetYaw[1 - lead] = this.spin.from + d * ease((this.spin.t - 0.45) / 0.55) - this.stand; if (this.spin.t >= 1) { this.spin = null; this.feetYaw = [0, 0]; } }
+      this.hip = wrapAngle(this.stand - yaw);
+    }
+    const W: [string, number][] = [['walk', (1 - run) * (1 - cw)], ['run', run], ['crouch_walk', cw]]; let len = 0, sum = 0; for (const [n] of W) { const w = r.low(n), i = info(n); len += w * i.v * i.d; sum += w / i.d; }
+    // faster than the clip was walked: some of it is longer steps, the rest quicker ones
+    const ratio = len > 0.05 && sum > 0.05 ? sp / (len * Math.max(sum, 0.6)) : 1; this.reach += (clamp(ratio ** 0.5, 0.6, 1.5) - this.reach) * (1 - Math.exp(-dt * 12)); this.phase = (((this.phase + (this.back ? -1 : 1) * Math.min(2.6, sp / Math.max(0.35, len * this.reach)) * dt) % 1) + 1) % 1;
+    const busy = this.upper(o); r.play('idle', (1 - move) * (1 - cw) * (1 - busy), (1 - move) * (1 - cw)); r.play(r.has('crouch_idle') ? 'crouch_idle' : 'idle', (1 - move) * cw * (1 - busy), (1 - move) * cw); for (const [n, w] of W) r.play(n, w * move * (1 - busy), w * move, this.phase);
   }
-  /** Procedural finish: looking where the head looks, leaning into speed, breathing. */
-  private tilted = new Map<THREE.Bone, THREE.Quaternion>();
-  private after(o: { t: number; dt: number; pitch: number; state: string; wrong?: boolean; vf: number; light: boolean; hands: string | null }, sp: number) {
-    const add = (n: string, x: number, y: number, z: number) => { const b = this.bones.get(n); if (!b) return; if (!fresh.has(b)) { fresh.add(b); const was = this.tilted.get(b); if (was) was.copy(b.quaternion); else this.tilted.set(b, b.quaternion.clone()); } b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); }; const fresh = new Set<THREE.Bone>(); const lag = o.wrong ? 2.2 : 12; this.pitch += (clamp(o.pitch, -1.1, 1.1) - this.pitch) * (1 - Math.exp(-o.dt * lag)); this.lean += (clamp(this.vf * 0.02, -0.06, 0.1) - this.lean) * (1 - Math.exp(-o.dt * 5));
-    if (o.state !== 'alive') { this.tilted.clear(); return; } const p = -this.pitch; add('spine', p * 0.12 + this.lean, 0, 0); add('chest', p * 0.18, 0, 0); add('neck', p * 0.25, 0, 0); add('head', p * 0.4, 0, 0); if (!o.wrong) { const b = Math.sin(o.t * (1.5 + sp * 0.5) + this.phase * 0) * (0.012 + 0.012 * clamp(sp / 4)); add('chest', -b, 0, 0); add('shoulder_l', 0, 0, b * 0.8); add('shoulder_r', 0, 0, -b * 0.8); } else add('head', 0, 0.35 * Math.sin(o.t * 0.31) * Math.sin(o.t * 1.13), 0.16);
-    if (o.light && !o.hands) { /* torch arm */ if (!this.rig.has('hold_light')) { add('upperarm_r', -0.55, 0, 0); add('forearm_r', -0.9, 0, 0); } }
+  /** Put the feet where the ground speed, the way of travel, a turn on the spot or a jump wants them. */
+  private steps(o: PoseIn, sp: number) {
+    const j = this.j, dt = o.dt, up = o.up ?? 0, vy = dt > 0 ? (up - this.lastUp) / dt : 0, fly = up > 0.02 && Math.abs(vy) > 0.4; this.lastUp = up; if (!fly && this.air > 0.6 && vy <= 0.05) this.dipV = -1.7; this.air += ((fly ? 1 : 0) - this.air) * (1 - Math.exp(-dt * (fly ? 13 : 20))); for (let n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n, i = 0; i < n; i++) { this.dipV += (-190 * this.dip - 19 * this.dipV) * h; this.dip += this.dipV * h; }
+    const m = clamp(sp / 0.45), along = this.back ? wrapAngle(this.dir + Math.PI) : this.dir, rest = clamp(wrapAngle(along - this.hip), -1.1, 1.1) * m, S = 1 + (this.reach - 1) * m, sn = Math.sin(rest), cs = Math.cos(rest), A = this.air, f = { l: j.foot('l'), r: j.foot('r') }, z0 = 0.01, spin = this.spin;
+    const drop = -0.045 * Math.max(0, S - 1) * m + clamp(this.dip, -0.16, 0.05) - (spin ? 0.02 * Math.sin(clamp(spin.t) * Math.PI) : 0); if (Math.abs(drop) > 1e-4) j.touch('hips')!.position.y += drop;
+    (['l', 'r'] as const).forEach((s, i) => { const q = f[s], dz = (q.p.z - z0) * S, a = this.feetYaw[i]!, sg = s === 'l' ? 1 : -1; q.p.x = q.p.x * (1 + 0.25 * Math.abs(sn)) + dz * sn; q.p.z = z0 + dz * cs; if (spin) { const x = q.p.x, z = q.p.z, c = Math.cos(a), d = Math.sin(a) , w = i === (wrapAngle((o.yaw ?? 0) - spin.from) > 0 ? 0 : 1) ? spin.t / 0.55 : (spin.t - 0.45) / 0.55; q.p.x = x * c + z * d; q.p.z = z * c - x * d; q.p.y += 0.07 * Math.sin(clamp(w) * Math.PI); q.q.premultiply(Q.setFromAxisAngle(Y1, a)); } if (A > 0.01) { q.p.y += (sg > 0 ? 0.12 : 0.2) * A; q.p.z += (sg > 0 ? 0.1 : -0.12) * A; q.q.multiply(Q.setFromAxisAngle(X1, (sg > 0 ? 0.25 : 0.6) * A)); } });
+    for (const s of ['l', 'r'] as const) j.leg(s, f[s].p, f[s].q, 1); if (A > 0.02) { j.turn('spine', 0.1 * A, 0, 0); j.turn('upperarm_l', 0, 0, 0.4 * A); j.turn('upperarm_r', 0, 0, -0.4 * A); }
+  }
+  /** The few upper-body clips still used as they are. */
+  private upper(o: PoseIn): number { if (o.talking > 0.15 && !o.item && !o.haul && !o.act && this.rig.has('talk')) { this.rig.play('talk', 0.6, 0); return 0.6; } return 0; }
+  /** Looking where the head looks, leaning into speed, breathing. */
+  private after(o: PoseIn, sp: number) {
+    const add = (n: string, x: number, y: number, z: number) => this.j.turn(n, x, y, z), lag = o.wrong ? 2.2 : 12; this.pitch += (clamp(o.pitch, -1.1, 1.1) - this.pitch) * (1 - Math.exp(-o.dt * lag)); this.lean += (clamp(this.vf * 0.022, -0.06, 0.12) - this.lean) * (1 - Math.exp(-o.dt * 5)); this.bank += (clamp(-this.vs * 0.022, -0.07, 0.07) - this.bank) * (1 - Math.exp(-o.dt * 5));
+    if (o.state !== 'alive') return; const p = -this.pitch, y = -this.hip; add('spine', this.lean, y * 0.4, -this.bank); add('chest', 0, y * 0.6, 0); add('spine', p * 0.12, 0, 0); add('chest', p * 0.18, 0, 0); add('neck', p * 0.25, 0, 0); add('head', p * 0.4, 0, 0); if (!o.wrong) { const b = Math.sin(o.t * (1.5 + sp * 0.5)) * (0.012 + 0.012 * clamp(sp / 4)); add('chest', -b, 0, 0); add('shoulder_l', 0, 0, b * 0.8); add('shoulder_r', 0, 0, -b * 0.8); } else add('head', 0, 0.35 * Math.sin(o.t * 0.31) * Math.sin(o.t * 1.13), 0.16);
+  }
+  private bank = 0; private holding = new Slot(); private doing = new Slot(); private had: string | null = null; private threw = false; private actAt = 0;
+  /** Aimed poses laid over the clips: hands and feet go where they are needed. */
+  private layers(o: PoseIn, sp: number) {
+    if (!this.j.ok || o.wrong) return; const t = o.t, still = 1 - clamp((sp - 0.15) / 0.5), up = o.state === 'alive' && !o.hiding, e = up ? o.emote : undefined, d = emoteDef(e?.id), item = o.item ?? null;
+    if (o.swing !== this.swingAt) { this.swingAt = o.swing; this.threw = isThrown(this.had) || isThrown(item); } if (o.act !== this.actName) { this.actName = o.act ?? ''; this.actAt = t; } this.had = item;
+    const kind = item ? heldKind(item) : o.light ? 'light' : null, sw = t - o.swing, c: Ctx = { t, pitch: this.pitch, walk: clamp(sp / 1.2), run: clamp((sp - 2.9) / 1), phase: this.phase, up: o.camera, talking: o.talking, shot: sw, crouch: this.crouch }, H = o.haul;
+    const y0 = H ? clamp(0.92 - H.h * 0.4, 0.34, 0.68) : 0, hold = !up ? null : H ? `load${H.w}${H.turn}` : kind ? `${kind}${o.camera ? '^' : ''}${kind === 'radio' && o.talking > 0.12 ? '~' : ''}` : null; this.holding.want(hold, () => (H ? loadPose(H.w, H.h, H.z, y0, c, H.mate) : kind ? holdPose(kind, c) : {}), t, t, 0.26);
+    const hit = up && !H && sw >= 0 && sw < SWING ? swingPose(kind ?? 'melee', sw, this.threw) : null, act = up && !H && !o.camera ? o.act : null, A = this.actName, u0 = this.actAt;
+    if (hit) this.doing.want(`hit${o.swing}`, u => swingPose(kind ?? 'melee', u, this.threw) ?? {}, t, o.swing, 0.05);
+    else if (act === 'rest') this.doing.want('rest', u => emotePose('sit', u, { pitch: 0, busy: false }), t, u0, 0.3); else if (act && actPose(act, 0, c, null)) this.doing.want(`${act}${u0}`, u => actPose(A, u, c, o.using ?? null) ?? {}, t, u0, 0.24);
+    else if (up && o.id && !H) this.doing.want('id', u => ({ r: aimed({ at: [0.15, 1.42, 0.44], f: [-0.2, 0.95, 0.1], p: [0, 0, 1], el: [0.7, -0.9, 0], curl: 0.6, idx: 0.3 }, 0), head: [-0.03, 0, 0.03 * Math.sin(u)] }), t); else this.doing.want(null, null, t);
+    // a whole-body emote needs both hands: whatever they held is put away for the length of it
+    const g = { pitch: this.pitch, busy: !!kind }; this.gesture.want(e && d ? `${e.id}@${e.at}` : null, e && d ? u => emotePose(e.id, u, g) : null, t, e?.at, d?.walk ? 0.2 : 0.28);
+    this.holding.run(this.j, t, o.dt, 1); this.doing.run(this.j, t, o.dt, still); this.gesture.run(this.j, t, o.dt, still); const free = !!act && /^(search|revive|craft|rest)$/.test(act);
+    if (this.hold && !H) this.hold.visible = !(d && !d.walk && this.gesture.w > 0.4) && !(free && this.doing.w > 0.5) && !(this.threw && sw > 0.15 && sw < 0.55); else if (this.hold && H) { this.hold.visible = true; this.hold.position.set(0, y0 + Math.sin(this.phase * Math.PI * 4) * 0.008 * c.walk, -(H.z + H.d / 2)); this.hold.rotation.set(0, H.turn ? Math.PI / 2 : 0, 0); }
+  }
+  /** Put something in the hand, or furniture in front. */
+  grip(item: string | null, load: string | null, make: (id: string) => THREE.Object3D, rev: string | number = '') {
+    const k = `${load ?? item ?? ''}${rev}`; if (this.holdId === k) return; this.hold?.removeFromParent(); this.holdId = k; const n = load ?? item; this.hold = n ? make(n) : null; if (!this.hold) return;
+    if (load) this.root.add(this.hold); else this.bone('attach_hand_r')?.add(this.hold);
   }
   dispose() { this.strip(); this.root.removeFromParent(); this.twin.removeFromParent(); this.hold?.removeFromParent(); }
 }
-const q = new THREE.Quaternion(), e = new THREE.Euler();
+
+const Q = new THREE.Quaternion(), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0);
 
 // ------------------------------------------------------------------------------------------------ creatures
 export interface CreatureEntry { file: string; forward?: string; clips?: Record<string, ClipInfo & { hit?: number }>; height?: number; scale?: number; light?: { joint?: string; at?: number[]; color?: string; intensity?: number; range?: number }; states?: Record<string, string>; centre?: number[]; still?: boolean }
