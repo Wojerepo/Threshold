@@ -6,7 +6,7 @@ const room = roomsFor(682), OUT = { outdoor: true }, lamp = { kind: 'bulb', colo
 /** The line: banks facing each other across duckboards, `half` metres either side of `x`, with gaps where people climbed out. */
 const line = (b: RoomBuilder, x: number, from: number, to: number, half = 2.3, gaps: number[] = []) => {
   let i = 0; for (let z = from + 2; z <= to - 1.9; z += 4.0, i++) { if (!gaps.includes(i)) b.put('trench_bank', x - half, z, 1); if (!gaps.includes(-i - 1)) b.put('trench_bank', x + half, z, 3); }
-  for (let z = from + 1.4; z < to - 1; z += 2.45) b.put('duckboard', x, z); return b;
+  for (let z = from + 1.4; z < to - 1; z += 2.9) b.put('duckboard', x, z); return b;
 };
 /** The same, running east and west. */
 const lineX = (b: RoomBuilder, z: number, from: number, to: number, half = 2.3, gaps: number[] = []) => {
