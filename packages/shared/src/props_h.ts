@@ -1,6 +1,85 @@
 /** Furniture and landmarks for level set H. Same shape as PROPS in props.ts; ids must be new. */
 import type { PropDef } from './props.ts';
 const p = (w: number, d: number, h: number, solid = true, extra: Omit<PropDef, 'w' | 'd' | 'h' | 'solid'> = {}): PropDef => ({ w, d, h, solid, ...extra });
-void p;
 export const PROPS_H = {
+  // Level 54: the stairwell
+  spiral_up: p(4.4, 4.4, 9),
+  spiral_down: p(4.4, 4.4, 1.15),
+  paint_peel: p(2.2, 0.12, 2.3, false),
+  ocean_pane: p(2.4, 0.18, 1.9, false),
+  rail_nose: p(3.4, 3.8, 3.5),
+  tide_orb: p(1.0, 1.0, 2.0, false),
+  // Level 64: the dark house
+  dark_clock: p(0.6, 0.4, 2.2),
+  dark_hearth: p(2.0, 0.6, 2.8),
+  dark_stair: p(2.4, 4.4, 3.4),
+  ceiling_set: p(2.8, 2.8, 1.2, false),
+  dark_window: p(1.9, 0.22, 2.5, false),
+  portrait_wall: p(2.6, 0.08, 1.7, false),
+  sheet_figure: p(0.75, 0.75, 1.85),
+  // Level 71: the basement
+  cellar_joists: p(4.0, 4.0, 0.4, false),
+  cellar_furnace: p(2.2, 2.2, 2.4),
+  cellar_heater: p(0.7, 0.75, 1.9),
+  cellar_steps: p(1.3, 3.6, 2.5),
+  cellar_jars: p(1.6, 0.42, 1.85, true, { loot: 'kitchen' }),
+  cellar_void: p(3.6, 3.6, 1.1),
+  cellar_gap: p(3.0, 0.26, 2.3, false),
+  coal_heap: p(2.6, 1.9, 1.0),
+  // Level 72: the pit
+  pit_fall: p(3.2, 2.4, 2.1),
+  pit_slab: p(1.1, 3.4, 2.8),
+  pit_fungus: p(1.3, 0.6, 1.1, false),
+  algae_float_ring: p(2.8, 2.8, 0.06, false),
+  pit_shaft: p(3.2, 3.2, 0.1, false),
+  pit_drape: p(2.2, 0.9, 3.4),
+  pit_marks: p(1.6, 0.05, 1.1, false),
+  // Level 88: the lake
+  lake_trunk: p(0.7, 0.7, 13),
+  still_water: p(2.0, 0.1, 0.05, false),
+  sound_mirror: p(5.4, 2.0, 4.8),
+  muffled_bell: p(1.5, 1.2, 2.7),
+  glow_stake: p(0.2, 0.2, 1.5, false),
+  dead_reeds: p(1.8, 1.4, 1.7, false),
+  // Level 405: the wave
+  black_sea: p(1.0, 1.0, 0.03, false),
+  great_wave: p(1.0, 1.0, 0.03, false),
+  lamp_buoy: p(1.4, 1.4, 3.2),
+  drowned_pylon: p(3.4, 3.4, 15),
+  pontoon_tile_block: p(4.0, 3.0, 0.55),
+  hull_rise: p(6.4, 9.0, 9),
+  // Level 427: the wooden rooms
+  gear_wall: p(4.2, 0.7, 3.2),
+  gear_great: p(6.8, 1.3, 6.2),
+  gear_stack: p(1.8, 1.8, 3.2),
+  plank_lining: p(2.4, 0.09, 3.0, false),
+  wood_vent: p(1.1, 0.12, 0.75, false),
+  plank_chair: p(0.55, 0.55, 1.1, false),
+  plank_table: p(1.8, 0.9, 0.76),
+  plank_cupboard: p(1.2, 0.6, 2.1, true, { loot: 'dresser', hide: true }),
+  blind_door: p(1.1, 0.14, 2.2, false),
+  // Level 448: the prison
+  wall_torch: p(0.3, 0.44, 0.8, false),
+  dead_torch: p(0.3, 0.44, 0.8, false),
+  cell_bars: p(3.0, 0.16, 2.8),
+  cell_gate: p(1.7, 0.16, 2.8, false),
+  cell_slab: p(2.0, 0.8, 0.55, true, { hide: true }),
+  watch_post: p(2.4, 2.4, 3.0, true, { loot: 'desk' }),
+  tier_cells: p(6.0, 1.2, 6.6),
+  drop_grate: p(2.2, 2.2, 0.04, false),
+  count_wall: p(2.4, 0.04, 1.3, false),
+  // Level 456: the glacier
+  ice_blade: p(2.8, 1.6, 5),
+  methane_vein: p(4.6, 3.8, 0.04, false),
+  shelter_door: p(5.0, 2.6, 3.4),
+  hung_rubble: p(2.8, 2.8, 3.6, false),
+  frost_boiler: p(2.1, 2.1, 2.5),
+  shelter_bunks: p(2.1, 0.9, 2.1, true, { loot: 'locker', hide: true }),
+  // Level 463: the concrete wastes
+  radio_mast: p(3.2, 3.2, 28),
+  slab_heave: p(5.0, 3.8, 1.35),
+  waste_shack: p(5.4, 4.2, 3.3, true, { loot: 'crate', hide: true }),
+  rot_mass: p(1.5, 1.3, 2.1),
+  waste_crack: p(8.0, 1.6, 0.03, false),
+  waste_rise: p(14, 8, 3.2),
 } satisfies Record<string, PropDef>;
