@@ -1,4 +1,4 @@
-import type { LootEntry } from '@threshold/shared';
+import { propDef, type LootEntry, type RoomModuleDef } from '@threshold/shared';
 import { ARMORY } from '../../arms.ts';
 
 /** How far in the better things are kept. */
@@ -14,3 +14,11 @@ export const arms = (...tilt: [RegExp, number][]): LootEntry[] => ARMORY.map(e =
 export const wikidot = (n: number) => `https://backrooms-wiki.wikidot.com/level-${n}`;
 /** Everything a soldier's kit bag holds that is not a gun. Merge into footlockers and crates. */
 export const RATIONS: [string, number, number?, number?, number?][] = [['food.mre', 11, 0, 1, 2], ['food.canned_beans', 7, 0, 1, 2], ['water.clean_bottle', 7], ['medical.bandage', 6, 0, 1, 2], ['component.cloth', 6, 0, 1, 2], ['power.battery', 5], ['ammo.pistol', 4, 0, 4, 10], ['ammo.shells', 3, 0, 2, 6], ['ammo.carbine', 3, 1, 6, 14], ['ammo.rifle', 2, 2, 3, 8]];
+/** Hewn rock bulges a hand or two into the room, so whatever stands against it stands a little further out. */
+export const offRock = (rooms: RoomModuleDef[]): RoomModuleDef[] => {
+  for (const m of rooms) for (const p of m.props) {
+    const d = propDef(p.kind), q = (p.rot ?? 0) % 2, hx = (q ? d.d : d.w) / 2, hz = (q ? d.w : d.d) / 2, by = p.kind === 'gold_slit' ? 0.42 : 0.26;
+    if (m.w / 2 - Math.abs(p.x) - hx < 0.1 && q) p.x -= Math.sign(p.x) * by; else if (m.d / 2 - Math.abs(p.z) - hz < 0.1 && !q) p.z -= Math.sign(p.z) * by;
+  }
+  return rooms;
+};
