@@ -129,7 +129,7 @@ export interface ItemDef {
   fuel?: number;                       // fuel units when poured in a generator
   cable?: { length: number };          // metres
   requisition?: RequisitionDef;
-  /** secure container only takes items with secure:true */
+  /** small valuables; the secure container itself takes anything that fits */
   secure?: boolean;
   cooked?: string;                     // item id produced by cooking this raw item
 }

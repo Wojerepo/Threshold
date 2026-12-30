@@ -23,7 +23,6 @@ export const sizeOf = (def: ItemDef | undefined, rot: 0 | 1) => {
 export function canPlace(c: Container, defs: DefLookup, itemId: string, x: number, y: number, rot: 0 | 1, ignoreUid?: string): boolean {
   const def = defs(itemId);
   if (def?.carryItem) return false;
-  if (c.secure && !def?.secure) return false;
   if (rot && def && !def.rotatable) return false;
   const s = sizeOf(def, rot);
   if (c.oneByOne && (s.w > 1 || s.h > 1)) return false;
@@ -53,7 +52,6 @@ export function mergeSpoil(into: ItemStack, from: ItemStack, n: number, now: num
 /** Insert as much of the stack as fits. Mutates `s.count`; returns true when everything was stored. */
 export function insert(c: Container, defs: DefLookup, s: ItemStack, now: number, newUid: () => string): boolean {
   const def = defs(s.itemId);
-  if (c.secure && !def?.secure) return false;
   if (def?.stackable) for (const it of c.items) if (canStack(it, s, def)) {
     const n = Math.min(s.count, def.maxStack - it.count);
     mergeSpoil(it, s, n, now); it.count += n; s.count -= n;

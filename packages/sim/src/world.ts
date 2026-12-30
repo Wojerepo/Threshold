@@ -284,7 +284,6 @@ export class World {
     else { from = this.container(p, c.from); it = from?.items.find(i => i.uid === c.uid); }
     if (!it) return;
     const d = defs(it.itemId);
-    if (to.secure && !d?.secure) { this.toast(p, 'The secure pouch only takes small valuables.', 'warn'); return; }
     // food only belongs in a fridge if it is food
     const n = clamp(Math.floor(c.count ?? it.count), 1, it.count);
     const rate = () => (c.to.startsWith('c:') ? Hub.storageRate(this, c.to.slice(2)) : this.carriedRate());

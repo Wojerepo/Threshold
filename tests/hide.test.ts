@@ -27,3 +27,4 @@ describe('wearing what you find', () => {
     b.p.g.packItem = null; b.p.g.backpack = null; const axe = lay(w, r.id, 'item.weapon.fire_axe'); b.cmd({ t: 'interact', target: axe.t }); run(w, 0.5); expect(b.p.g.hands).toMatchObject({ uid: axe.it.uid });
   });
 });
+it('the secure container takes anything that fits', () => { const w = new World(World.newSave('T', 9)), b = new Bot(w), can = w.make('item.power.fuel_can'); w.save.stash.items.unshift(can); b.cmd({ t: 'move', from: 'c:stash', uid: can.uid, to: 'secure', x: 0, y: 0, rot: 0 }); expect(b.p.g.secure.items.map(i => i.itemId)).toEqual(['item.power.fuel_can']); });

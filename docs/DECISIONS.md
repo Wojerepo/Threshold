@@ -35,3 +35,7 @@
 33. **The camera reaches across a room.** Full marks out to about nine metres and enough for full documentation to nearly twenty, further with the lens zoomed. The viewfinder names the one thing that is wrong instead of always asking you to go closer.
 34. **A body is a partial record.** It shows what something was, not what it does. Remains now stay for five minutes so there is time to come back with a camera.
 35. **Nothing with a body stands in a wall.** Every creature is pushed clear after it moves, spawns, is thrown or dies, and anything that makes no headway for three seconds is set down in the nearest open spot. A test puts every creature in every level and knocks it about.
+36. **A cord is a thing you hold.** Nothing connects unless the cord is on you, and the one in your hand is the one used. Either end can go first. Unplugging hands it back. The stash is never raided for one.
+37. **Someone hiding is inside, not beside.** Others stop seeing them, and the hiding place says who is in it.
+38. **Needs are slower than the longest trip.** Food, water, filters and fuel were tuned for short runs and emptied inside one long one. A full bar or tank now outlasts it.
+39. **The secure container takes anything that fits.** Its size is the limit; the hidden list of allowed items was not.

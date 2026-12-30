@@ -57,7 +57,6 @@ export function tooltip(s: { itemId: string; count: number } & Partial<ItemStack
     if (d.cable) rows.push(['Reach', `${d.cable.length} m`]);
     if (d.fuel) rows.push(['Fuel', `${d.fuel} units`]);
     rows.push(['Appraisal', d.unique ? 'Refused, one of a kind' : d.value ? `${d.value} RC each` : 'Refused']);
-    if (d.secure) rows.push(['Secure', 'Fits the secure container']);
     if (full && d.salvage) rows.push(['Salvage', Object.entries(d.salvage).map(([id, n]) => `${n} ${itemName(id)}`).join(', ')]);
     if (full && d.sourceFloors.length) rows.push(['Found on', d.sourceFloors.length > 9 ? 'Most levels' : d.sourceFloors.map(x => floorName(x)).join(', ')]);
     if (full && s.shots?.length) rows.push(['On film', s.shots.slice(0, 6).map(x => archiveTitle(x.subject)).join(', ')]);
@@ -149,7 +148,7 @@ export class InventoryPanel {
     for (const col of [0, 1] as const) clear(this.cols[col]!, BODY.filter(b => b.col === col).map(b => this.slot(b.key, b.name)));
     this.drawSum(this.hover?.s); show(this.wardBtn, inHub(view)); if (!inHub(view)) { this.wardrobe = false; show(this.wardBox, false); }
     clear(this.packs, self.carrying ? h('p', { class: 'carrying' }, `Both hands on the ${itemName(self.carrying.itemId)}`) : null, this.section('Pockets', 'pockets', inv.pockets), inv.rig ? this.section('Rig', 'rig', inv.rig) : null, inv.backpack ? this.section('Backpack', 'backpack', inv.backpack) : null,
-      this.section('Secure container', 'secure', inv.secure, 'Kept when you die'), !inv.rig && !inv.backpack ? h('p', { class: 'mut' }, 'No rig or backpack. Wear one to carry more') : null);
+      this.section('Secure container', 'secure', inv.secure, 'Kept when you die. Takes anything that fits'), !inv.rig && !inv.backpack ? h('p', { class: 'mut' }, 'No rig or backpack. Wear one to carry more') : null);
     requestAnimationFrame(() => this.drawLines());
     show(this.right, !!ref); this.right.dataset['kind'] = ref === 'c:stash' ? 'trunk' : ref?.startsWith('loot:') ? 'bin' : 'shelf';
     if (ref) {
