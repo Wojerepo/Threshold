@@ -14,6 +14,12 @@ export const ENTITIES_K: EntityDef[] = [
     drops: [{ id: 'item.junk.jewelry', chance: 0.7 }, { id: 'item.component.cloth', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.6 }], doc: doc('intended', false, true, 0.45),
     look: { shape: 'humanoid', tint: 0xd8b8b4, scale: 1.02, like: 'entity.faceling' }, voice: 'mimic', habitat: [],
   },
+  {
+    id: 'entity.basilisk', name: 'The Basilisk', threat: 5, hp: 780, speed: { patrol: 1.3, hunt: 4.5 }, damage: 42, attackRange: 2.5, attackCooldown: 1.8, radius: 0.85, height: 1.6,
+    senses: { signal: 16, sight: 20 }, behavior: 'neighborhood_watch', lightReaction: 'attract', repelledBy: ['spray', 'firesalt', 'greekfire'], searchSeconds: 8,
+    drops: [{ id: SAMPLE, chance: 1, min: 1, max: 3 }, { id: 'item.component.leather', chance: 1, min: 2, max: 5 }, { id: 'item.food.raw_meat', chance: 0.8, min: 1, max: 3 }], doc: doc('basilisk', false, true, 0.45),
+    look: { shape: 'quadruped', tint: 0x5c6a3a, scale: 1.85, like: 'entity.hound' }, voice: 'wet', habitat: [],
+  },
 ];
 const ent = (slug: string, title: string, rp: number, partial: string, full: string, x: Partial<ArchiveDef>): ArchiveDef => ({ id: `archive.entity.${slug}`, category: 'entity', title, subject: `entity.${slug}`, rp, partial, full, ...x });
 export const ARCHIVE_K: ArchiveDef[] = [
@@ -26,4 +32,9 @@ export const ARCHIVE_K: ArchiveDef[] = [
     { threat: 4, weakness: 'Keep a light on it and keep looking. Take turns. It dislikes fire, of the two of you.', found: 'Downstream, facing you.', drops: 'Rings. Several sizes.', variants: [
       { source: 'Recovered diary', claim: 'He looked exactly as he did.', verdict: 'Three pages later the same diary says he did not blink once. The remaining pages are wet.' },
       { source: 'Expedition 54', claim: 'It will take a decoy.', verdict: 'It danced with a hat stand for eleven minutes. Then it looked up.' } ] }),
+  ent('basilisk', 'The Basilisk', 95, 'Four metres of wet hide going round the corner. It takes some time to finish going round the corner.',
+    'The reptile house was built round it. It is a lizard, very old, parts of it further gone than others, and it patrols the corridors with its chin nearly on the floor. Its eyes are poor and work on two things: lamps, and anything that moves. Put out your light and stand still, or go by on your haunches, and it will walk its whole length past you with its side touching your sleeve. It can also be outlived, by going where it is cold, since it slows down for nobody but itself. Do not run. Crews who ran are the reason the last room is so well furnished. It can be killed, in the way that a bus can be killed.',
+    { threat: 5, weakness: 'Darkness and patience. It does not like fire near its face, and it will always choose a warm stone over a cold visitor.', found: 'Behind the tank that says OUT.', drops: 'Leather, meat, samples. Bring a bag.', variants: [
+      { source: 'Research team, second visit', claim: 'Its look can kill.', verdict: 'Nobody has died of being looked at. Everybody who was looked at moved.' },
+      { source: 'Keeper\'s daybook', claim: 'It answers to Margaret.', verdict: 'It turned its head. We are not going back to see whether that was a coincidence.' } ] }),
 ];
