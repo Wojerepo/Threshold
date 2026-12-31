@@ -1,6 +1,6 @@
 # Progress
 
-**2026-12-29, 0.1.0.** Milestones 0 to 9 are playable. Milestone 10 is partly done.
+**2026-12-30, 0.1.0.** Milestones 0 to 9 are playable. Milestone 10 is partly done.
 
 | Milestone | State |
 |---|---|
@@ -11,7 +11,7 @@
 | 4 Hub systems | Done, with building, upgrades, digging, finishes and hands-on wiring |
 | 5 Research and Archive | Done |
 | 6 Non-Euclidean and glitch | Done |
-| 7 Content | Done: 55 floors, 703 rooms, 35 entities, 366 items, 41 wearables, 36 buildable pieces |
+| 7 Content | Done, still growing: 93 floors, 1,186 authored rooms and 170 army caches, 52 entities, 541 items |
 | 8 Terminal | Done |
 | 9 Audio and polish | Built; needs human ears |
 | 10 Hardening | Save tests, soak test, input fuzzing and dedicated server done. Cross-platform launch, signing and real-GPU performance open |
@@ -31,3 +31,7 @@
 **With Astra:** new graphics for the player window, see `docs/handoff/ASTRA_PLAYER_WINDOW.md`.
 
 **Next:** play it with people and tune, profile on an integrated GPU, launch the Windows and macOS builds, add a TURN option, outpost trading.
+
+**Weapons:** 20 guns, 5 kinds of ammunition, reloads you walk through, and no counter. Armour, and army caches that can turn up on any floor.
+
+**Things to do:** jobs with a locked prize, hazards on a clock, a bench that takes things apart, a catalogue shop, 14 emotes, a host console.

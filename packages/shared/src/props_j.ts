@@ -1,6 +1,81 @@
 /** Furniture and landmarks for level set J. Same shape as PROPS in props.ts; ids must be new. */
 import type { PropDef } from './props.ts';
 const p = (w: number, d: number, h: number, solid = true, extra: Omit<PropDef, 'w' | 'd' | 'h' | 'solid'> = {}): PropDef => ({ w, d, h, solid, ...extra });
-void p;
 export const PROPS_J = {
+  // left behind on most of these floors
+  arms_locker: p(1.1, 0.55, 2.0, true, { loot: 'armory' }),
+  round_boxes: p(1.2, 0.8, 0.95, true, { loot: 'armory' }),
+  plot_table: p(2.4, 1.4, 0.95, true, { loot: 'desk' }),
+  switchboard: p(1.5, 0.65, 1.8, true, { loot: 'desk' }),
+  bunker_door: p(3.2, 0.6, 3.0),
+  camo_net: p(6.0, 6.0, 2.7, false),
+  watch_tower: p(3.4, 3.4, 9.0),
+  searchlight: p(1.5, 1.5, 2.1),
+  // Level 688: the fort in the rock
+  coast_gun: p(4.4, 10.0, 3.6),
+  gold_slit: p(3.2, 0.3, 0.8, false),
+  rock_stair: p(2.2, 4.4, 3.4),
+  horn_post: p(0.6, 0.6, 2.6),
+  shore_cot: p(1.1, 2.1, 0.8, false),
+  // Level 170: the depot
+  crate_cliff: p(4.2, 1.3, 4.6, true, { loot: 'crate' }),
+  crate_column: p(1.4, 1.4, 3.9, true, { loot: 'crate' }),
+  magazine_box: p(2.5, 5.0, 2.5, true, { loot: 'armory' }),
+  canvas_truck: p(2.4, 6.2, 2.9, true, { loot: 'car' }),
+  bay_board: p(1.7, 0.1, 0.9, false),
+  glass_office: p(5.2, 3.8, 3.0),
+  tally_clock: p(0.8, 0.5, 1.6),
+  // Level 184: the proving ground
+  range_figure: p(0.8, 0.5, 1.9, false),
+  butt_frame: p(2.2, 0.6, 2.4),
+  rust_hulk: p(3.6, 7.0, 2.8, true, { loot: 'armory' }),
+  canola: p(1.6, 1.6, 1.1, false),
+  range_flag: p(0.6, 0.6, 7.0, false),
+  firing_bench: p(2.2, 1.0, 1.0, true, { loot: 'armory' }),
+  tail_fin: p(0.9, 0.9, 1.5),
+  blockhouse: p(7.0, 6.0, 3.8),
+  // Level 607: the checkpoint
+  post_barrier: p(5.0, 0.6, 1.3),
+  sentry_box: p(1.2, 1.2, 2.6, true, { hide: true }),
+  chain_fence: p(4.0, 0.3, 2.9),
+  dragon_tooth: p(1.3, 1.3, 1.2),
+  bunker_portal: p(9.0, 4.0, 5.0),
+  funicular_car: p(3.4, 9.0, 7.0),
+  pass_desk: p(0.9, 0.6, 1.4),
+  // Level 129: the listening station
+  radar_dome: p(8.0, 8.0, 9.0),
+  radar_dish: p(5.0, 5.0, 7.5),
+  black_pine: p(0.9, 0.9, 22),
+  snow_tractor: p(2.7, 5.2, 2.8, true, { loot: 'car', hide: true }),
+  buried_hut: p(6.0, 5.0, 3.0),
+  scope_console: p(1.7, 0.85, 1.7),
+  oil_heater: p(0.7, 0.7, 1.4),
+  // Level 180: the pens
+  buoyant_boat: p(5.0, 26.0, 6.5),
+  dock_crane: p(2.4, 2.4, 7.0),
+  torpedo_rack: p(5.0, 1.7, 1.45, true, { loot: 'armory' }),
+  dock_bollard: p(0.7, 0.7, 0.8),
+  sonar_set: p(1.7, 0.85, 1.65),
+  sea_gate: p(7.0, 0.5, 5.0, false),
+  dive_locker: p(1.5, 0.6, 2.0, true, { loot: 'locker', hide: true }),
+  pen_pump: p(1.4, 1.0, 1.5),
+  // Level 682: the line in the wood
+  trench_bank: p(4.0, 1.5, 2.0),
+  wire_coil: p(4.0, 1.0, 1.1, false),
+  shell_crater: p(5.0, 5.0, 0.4, false),
+  shattered_pine: p(0.8, 0.8, 4.0),
+  dusk_pine: p(0.8, 0.8, 14),
+  auto_turret: p(1.4, 1.4, 1.7),
+  array_mast: p(2.6, 2.6, 16),
+  dugout_mouth: p(3.4, 3.0, 2.3, true, { hide: true }),
+  // Level 113: the machine complex
+  silo_top: p(8.0, 8.0, 8.0),
+  silo_waist: p(8.0, 8.0, 10.0),
+  silo_root: p(8.0, 8.0, 10.0),
+  launch_console: p(1.7, 0.95, 1.5),
+  status_wall: p(4.4, 0.25, 2.0, false),
+  tunnel_rib: p(4.2, 0.5, 3.1, false),
+  shock_spring: p(1.3, 1.3, 3.6),
+  unit_rack: p(1.3, 0.8, 2.3),
+  fuel_sphere: p(3.4, 3.4, 4.0),
 } satisfies Record<string, PropDef>;

@@ -742,7 +742,7 @@ export class World {
     const run = this.run, pr = room.props.find(o => o.id === pid); if (!run || !pr) return;
     let box = run.boxes.get(pid);
     if (!box) {
-      const c: Container = { w: 5, h: pr.loot === 'armory' ? 8 : 4, items: [] };
+      const c: Container = { w: 5, h: pr.loot === 'armory' || pr.loot === 'kit' ? 8 : 4, items: [] };
       const won = Jobs.prizeOf(run, pid); if (!pr.looted) for (const [id, n] of won ? this.winnings(won) : this.rollLoot(run, pr.loot as LootContainerKind, room.depth)) insert(c, defs, this.make(id, n), this.time, () => this.uid());
       for (const it of c.items) this.wear(it, run);
       box = { id: pid, room: room.id, x: pr.x, z: pr.z, title: Jobs.prizeOf(run, pid)?.name ?? pr.kind.replaceAll('_', ' '), c, user: null, userUntil: 0 }; run.boxes.set(pid, box);

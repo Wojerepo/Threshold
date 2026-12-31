@@ -6,7 +6,7 @@ import { createPreview, createRenderer } from '../index.ts';
 import { FALLBACK, debugPalettes } from '../room.ts';
 import { loading, manifests } from '../art.ts';
 import { bakeStats } from '../bake.ts';
-import { itemPicture } from './icon.ts';
+import { bagPicture, drawnByHand, itemPicture } from './icon.ts';
 
 const P = (o: Partial<FloorPalette>): FloorPalette => ({ ...FALLBACK, ...o });
 const pals: Record<string, FloorPalette> = {
@@ -80,6 +80,6 @@ W.strip = (name: string, o: Record<string, any>, times: number[], step = 1 / 30)
   for (let t = 0; k < times.length && i < 900; i++, t = i * step) { o.ev = undefined; at?.(t, o); W.shot(name, { ...o, frames: 1, step, t: 100 + t }); while (k < times.length && t + step * 0.5 >= times[k]!) { out.push(canvas.toDataURL('image/jpeg', 0.86)); k++; } } return out;
 };
 W.mods = () => [...((real as Map<string, FloorDef> | undefined)?.values() ?? [])].map(f => f.modules.map(m => ({ id: m.id, w: m.w, d: m.d, h: m.h, l: m.lights.length, p: m.props.length, out: m.features?.outdoor, water: m.features?.water })));
-W.picture = itemPicture; W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
+W.picture = itemPicture; W.bag = bagPicture; W.drawn = drawnByHand; W.items = () => [...Content.ITEMS.keys()]; W.R = R; W.preview = (wear: string[], look: any, hands: string | null, yaw = 0) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:620px'; document.body.append(c); const p = createPreview(c); p.set(wear, look, hands); p.rotate(yaw); return { p, c }; }; W.artBusy = () => loading() > 0 || (R as unknown as { lib: { busy(): boolean } }).lib.busy(); W.bake = bakeStats; W.manifests = manifests; W.setGhost = (g: any) => R.setGhost(g); W.scenes = scenes; W.ready = true;
 // interactive: ?scene=office
 const q = new URLSearchParams(location.search).get('scene'); if (q) { let yaw = 0, pitch = 0; addEventListener('mousemove', e => { if (e.buttons) { yaw -= e.movementX * 0.004; pitch -= e.movementY * 0.004; } }); const loop = (ms: number) => { W.shot(q, { frames: 1, step: 0.016, t: ms / 1000, pose: { yaw, pitch } }); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

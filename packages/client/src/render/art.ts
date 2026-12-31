@@ -35,10 +35,10 @@ export function loadManifests(): Promise<void> {
 }
 
 // ---------------------------------------------------------------- work queue: few parallel requests, most recently wanted first
-interface Job { run: () => Promise<void>; prio: number }
+interface Job { run: () => Promise<void>; prio: number; key?: string }
 const queue: Job[] = []; let active = 0;
 const pump = () => { while (active < 5 && queue.length) { queue.sort((a, b) => b.prio - a.prio); const j = queue.shift()!; active++; void j.run().catch(() => undefined).finally(() => { active--; pump(); }); } };
-export const enqueue = (run: () => Promise<void>, prio = 0) => { queue.push({ run, prio }); queueMicrotask(pump); };
+export const enqueue = (run: () => Promise<void>, prio = 0, key?: string) => { queue.push({ run, prio, key }); queueMicrotask(pump); };
 export const loading = () => queue.length + active;
 
 // ---------------------------------------------------------------- images
@@ -78,7 +78,7 @@ loader.register(parser => {
 const glbs = new Map<string, { v: Glb | null; state: 0 | 1 | 2; at: number }>(); // 0 loading 1 ready 2 failed
 /** Synchronous peek; starts the download the first time it is asked for. */
 export function glb(path: string, prio = 0): Glb | null {
-  const c = glbs.get(path); if (c) { c.at = performance.now(); return c.v; }
+  const c = glbs.get(path); if (c) { c.at = performance.now(); if (prio && !c.v && !c.state) { const j = queue.find(q => q.key === path); if (j && j.prio < prio) j.prio = prio; } return c.v; }
   const e = { v: null as Glb | null, state: 0 as 0 | 1 | 2, at: performance.now() }; glbs.set(path, e);
   enqueue(async () => {
     try {
@@ -86,7 +86,7 @@ export function glb(path: string, prio = 0): Glb | null {
       gltf.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return; const mat = (Array.isArray(m.material) ? m.material[0]! : m.material) as THREE.MeshStandardMaterial; parts.push({ geo: m.geometry, mat, matrix: m.matrixWorld.clone(), name: m.name }); tris += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3; });
       box.setFromObject(gltf.scene); e.v = { gltf, parts, box, tris }; e.state = 1; tell(path);
     } catch (err) { e.state = 2; if (!/404|Failed to fetch|Unexpected token/.test(String(err))) console.warn('art:', path, err); }
-  }, prio);
+  }, prio, path);
   return null;
 }
 async function shrink(root: THREE.Object3D) {

@@ -136,7 +136,7 @@ const OWN = /junk\.(mug|desk_toy|toy|snow_globe|jewelry|license_plate|trophy|wal
 /** The scanned or modelled file for an item: by id, by slug, or by the closest short name. */
 export function itemFile(id: string): string | null {
   if (/^furniture\./.test(id)) { const f = manifests.props?.[furnitureProp(id)]; return f?.length ? `props/${f[0]!}` : null; }
-  if (OWN.test(id) || ARMS_ID.test(id)) return null; const m = manifests.items; if (!m || MORE_MODELS.some(([re]) => re.test(id))) return null; const s = id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
+  if (OWN.test(id) || ARMS_ID.test(id)) return null; const m = manifests.items; if (!m || MORE_MODELS.some(([re]) => re.test(id))) return null; const s = id.startsWith('item.blueprint.') ? 'blueprint' : id.split('.').pop()!, k = m[id] ? id : m[s] ? s : Object.keys(m).filter(x => !x.includes('.') && s.includes(x)).sort((a, b) => b.length - a.length)[0]; return k ? (m[k]!.includes('/') ? m[k]! : `items/${m[k]!}`) : null;
 }
 /** What is in a clear bottle or jar, so a full one looks full. Colour, how opaque, and how far up it comes. */
 const LIQUID: [RegExp, number, number, number, number][] = [[/water\.clean_bottle/, 0x7fb4cc, 0.5, 0.72, 0.8], [/water\.dirty_bottle/, 0x6a5228, 0.86, 0.7, 0.8], [/water_sample/, 0x5f7a4a, 0.75, 0.6, 0.86], [/greek_fire/, 0xd8601c, 0.9, 0.62, 0.86]];
