@@ -37,9 +37,8 @@
 - The Kitchen Moth can clip low ceilings, and the Mouse can clip door frames.
 - About ten of the newest rooms are slightly over the 60,000-vertex guide.
 - Danger, loot and creature numbers on the thirty newest levels are estimates.
-- The conveyor belts on Level 902 are drawn still and do not carry anybody.
-- The Outline on Level 808 should glow turquoise and stays mostly dark.
+- The conveyor belts on Level 902 run but do not carry anybody.
 - Many hazards and finished jobs have been played by tests but not looked at on screen.
-- Levels 54, 64, 71, 72, 88, 405, 427, 448, 456 and 463 were checked by tests and stills, not by people. Their page authors still need adding to ATTRIBUTION.md.
-- Unfinished work sits on branches: `set-i` (three dark outdoor levels), `set-k` (five showpiece levels), `set-c` (how creatures and doors move).
+- Levels 54, 64, 71, 72, 88, 235, 249, 251, 288, 307, 405, 427, 448, 456 and 463 were checked by tests and stills, not by people. Their page authors still need adding to ATTRIBUTION.md.
+- Unfinished work sits on the branch `set-i`: three dark outdoor levels.
 - About twenty foods and chemicals borrow a model that does not suit them (sandwich, cheese, fried egg, fire salt).

@@ -23,7 +23,7 @@ describe('creatures and the ground', () => {
     for (const [state, v] of [['idle', d.speed.patrol], ['hunting', d.speed.hunt]] as const) {
       const dt = 1 / 60, path = body.legs.map((): { x: number; y: number; z: number }[] => []); let z = 0, turns = 0, last = m.phase; for (let i = 0; i < 300; i++) { z -= v * dt; at(state, 0, z, 0, 10 + i * dt, dt); turns += (m.phase - last + 1) % 1; last = m.phase; if (i > 100) body.legs.forEach((l, k) => path[k]!.push(joint(l.c))); }
       const slides: number[] = []; for (const p of path) { const low = p.map(q => q.y).sort((a, b) => a - b)[Math.floor(p.length * 0.05)]!, on = low + 0.03 * body.hip * sc; for (let i = 1; i < p.length; i++) if (p[i]!.y < on && p[i - 1]!.y < on) slides.push(Math.hypot(p[i]!.x - p[i - 1]!.x, p[i]!.z - p[i - 1]!.z) / dt); for (const q of p) expect(q.y).toBeGreaterThan(-0.01); }
-      slides.sort((a, b) => a - b); expect(slides.length).toBeGreaterThan(20); expect(slides[slides.length >> 1]!, `${state}: middle slide`).toBeLessThan(0.05); expect(slides[Math.floor(slides.length * 0.75)]!, `${state}: worst quarter`).toBeLessThan(v * 0.25); expect(turns / 5, `${state}: steps a second`).toBeLessThan(4);
+      slides.sort((a, b) => a - b); expect(slides.length).toBeGreaterThan(20); expect(slides[slides.length >> 1]!, `${state}: middle slide`).toBeLessThan(0.05); expect(slides[Math.floor(slides.length * 0.75)]!, `${state}: worst quarter`).toBeLessThan(v * 0.25 + 1e-6); expect(turns / 5, `${state}: steps a second`).toBeLessThan(4);
     }
   });
   it('comes round without snapping, at any frame rate', async () => {

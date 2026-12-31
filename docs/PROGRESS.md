@@ -11,7 +11,7 @@
 | 4 Hub systems | Done, with building, upgrades, digging, finishes and hands-on wiring |
 | 5 Research and Archive | Done |
 | 6 Non-Euclidean and glitch | Done |
-| 7 Content | Done, still growing: 103 floors, 1,310 authored rooms and 190 army caches, 59 entities, 551 items |
+| 7 Content | Done, still growing: 108 floors, 1,371 authored rooms and 200 army caches, 62 entities, 556 items |
 | 8 Terminal | Done |
 | 9 Audio and polish | Built; needs human ears |
 | 10 Hardening | Save tests, soak test, input fuzzing and dedicated server done. Cross-platform launch, signing and real-GPU performance open |
@@ -35,3 +35,5 @@
 **Weapons:** 20 guns, 5 kinds of ammunition, reloads you walk through, and no counter. Armour, and army caches that can turn up on any floor.
 
 **Things to do:** jobs with a locked prize, hazards on a clock, a bench that takes things apart, a catalogue shop, 14 emotes, a host console.
+
+**Motion:** creatures plant their feet and carry weight, door leaves, lids, lamps, belts and clocks move, dropped things tumble. Trampolines throw you, and gravity can change by room or by event.

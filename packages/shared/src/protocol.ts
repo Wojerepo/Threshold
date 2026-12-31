@@ -5,7 +5,7 @@ import type { InputCmd } from './movement.ts';
 import type { EmoteView } from './emotes.ts';
 import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
 
