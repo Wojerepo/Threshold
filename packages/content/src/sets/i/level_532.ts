@@ -1,0 +1,48 @@
+import type { FloorDef } from '@threshold/shared';
+import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
+import { fringe } from '../g/common.ts';
+import { FINDS, NIGHT, page, prize } from './common.ts';
+
+const room = roomsFor(532);
+/** Walls whose tops nobody has seen, open only at the doors, with a mark over each. Rooms are sized so that six-metre stones come out even. */
+const court = (b: RoomBuilder, gates: string) => { fringe(b, gates, 'yard_wall', 6, 2.4, 1.1); for (const q of gates.split(' ')) b.wall(q[0] as 'n', 'door_mark', Number(q.slice(1))); return b; };
+/** Ash pots at these places. The ones listed in `hot` still have fire in them. */
+const pots = (b: RoomBuilder, at: [number, number][], hot: number[] = []) => { at.forEach(([x, z], i) => b.put(hot.includes(i) ? 'ash_pot_ember' : 'ash_pot', x, z, i % 4)); return b; };
+
+export const level_532: FloorDef = {
+  id: 'floor.level_532', number: 532, name: 'Level 532', subtitle: 'Pit of Despair', status: 'active',
+  summary: 'Stone courts with walls that go up out of sight and eleven great pots of ash in each. The sky is black for twelve hours and white for twelve. You have come in the black half. Count the shadows before you count the pots.',
+  danger: 3, techEra: 'Older than its own door',
+  palette: { wall: 0x5a5b57, wall2: 0x4a4b48, floor: 0x6b6b66, ceiling: 0x000000, trim: 0x4c4d49, accent: 0xff5a1e, light: 0xc8d2e0, fog: 0x0a0b0e, fogDensity: 0.026, ambient: 0.2, grade: { tint: 0xeaf0f6, sat: 0.62, contrast: 1.2 }, wallTex: 'void', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x000000, low: 0x040507, far: 'plain' } },
+  ambience: { hum: 0, hvac: 0, drip: 0.1, wind: 0.35, machinery: 0, water: 0, tone: 31, reverb: 0.8, footstep: 'rock', oneshots: ['moan', 'whisper', 'knock', 'distant_steps'] },
+  quirks: ['light_attracts', 'no_live_shift'], rooms: { min: 14, max: 19 }, runSeconds: 1260, powerCost: 34,
+  modules: [
+    room('threshold', 'The First Court', [26.4, 28.6, 6], 'n0 s0 e0', b => pots(court(b, 'n0 s0 e0'), [[-8, -8], [-4, -9.6], [6, -8.4], [9.4, -5], [-9.4, -2], [-8.6, 4], [-5, 8.6], [4, 9.4], [9, 7], [-4.6, 1.4], [5.4, 3.4]], [2, 6]).put('backpack_abandoned', 2.4, 10).put('crate', -9, 11).put('ash_drift', 3, -4), { role: 'threshold', features: NIGHT }),
+    room('court', 'Eleven Pots', [26.4, 26.2, 6], 'n0 s0', b => pots(court(b, 'n0 s0'), [[-8, -7], [-3.4, -4], [4, -8], [8.4, -3.4], [-9.4, 0], [3.8, -1], [-5, 3.8], [9, 4.4], [4.4, 5.4], [-8.4, 8.4], [-2.6, 9]], [5]).put('ash_drift', -5, -8).put('ash_drift', 7, 8, 1).put('corpse', 0.6, 2), { doc: true, weight: 2, features: NIGHT }),
+    room('four_ways', 'Court of Four Marks', [38.4, 40.6, 6], 'n0 s0 e0 w0', b => pots(court(b, 'n0 s0 e0 w0'), [[-6, -6], [6, -6], [-6, 6], [6, 6], [-14, -13], [14, -13], [-14, 13], [14, 13], [-13, -4], [13, 4], [0, 0]], [10]).put('yard_slab', -9, 0).put('yard_slab', 9.4, -1.4, 1).put('ash_drift', 2, 8).put('ash_drift', -3, -10).put('suitcase', 10, 11), { doc: true, weight: 1.5, features: NIGHT }),
+    room('colonnade', 'The Colonnade', [26.4, 38.2, 6], 'n0 s0', b => { court(b, 'n0 s0'); for (const x of [-4.4, 4.4]) for (let z = -14; z <= 14; z += 5.6) b.put('ruin_column', x, z); return pots(b, [[-9, -12], [9, -6], [-9, 1], [9, 8], [-9, 14]], [2]).put('yard_slab', 8.4, 0.6).put('ash_drift', 0.4, 5).put('corpse', -7.4, -6, 1).put('crate', 9.6, 15); }, { weight: 1.5, features: NIGHT }),
+    room('slot', 'Between Two Walls', [8, 38.2, 6], 'n0 s0', b => { for (const w of ['e', 'w'] as const) for (const z of [-15, -9, -3, 3, 9, 15]) b.wall(w, 'yard_wall', z); return b.wall('n', 'door_mark', 0).wall('s', 'door_mark', 0).put('ash_pot', -1.6, -7).put('ash_pot_ember', 1.7, 6).put('ash_drift', 0.4, 0).put('corpse', -1.2, 13); }, { weight: 1.7, features: { ...NIGHT, narrow: true } }),
+    room('sunk_court', 'The Sunk Court', [38.4, 38.2, 6], 'n0 s0', b => { court(b, 'n0 s0'); for (const [x, z] of [[0, 9.6], [-1.6, 6.8], [0.6, 4], [1.8, 1.2], [0, -1.6], [-1.8, -4.4], [0.2, -7.2], [0.8, -9.8]] as const) b.put('court_tile_block', x, z); return pots(b, [[-15, -14], [15, -14], [-15, 14], [15, 14], [-14.6, 0], [14.6, 0]], [0, 3]).put('crate', 11, 15.4).put('ash_drift', -9, -15); }, { doc: true, weight: 1.2, minDepth: 1, features: { ...NIGHT, water: { depth: 1.9, dark: true, rect: { x: 0, z: 0, w: 24, d: 22 } } } }),
+    room('fallen_court', 'The Court That Fell In', [38.4, 38.2, 6], 'n0 s0', b => { court(b, 'n0 s0'); for (const [x, z, r] of [[-7, -9, 0], [5, -6, 1], [-4, -1, 1], [8, 3, 0], [-9, 6, 0], [3, 9, 1], [12, -11, 0], [-13, -2, 1]] as const) b.put('yard_slab', x, z, r); return pots(b, [[-13, -12], [11, 10], [2, -12.4]], [1]).scatter('boulder', 5).scatter('rock', 9).put('ash_drift', 0, 2).put('barrel', 14, 0).put('corpse', 5, 1, 1).put('nest', -14, 12); }, { weight: 1.3, features: NIGHT }),
+    room('skull_stair', 'The Seventh Door', [26.4, 26.2, 6], 's0 n-9', b => { fringe(b, 's0', 'yard_wall', 6, 2.4, 1.1, ['s', 'e', 'w']); for (const x of [-4.8, 1.2, 7.2]) b.wall('n', 'yard_wall', x); return pots(b.wall('s', 'door_mark', 0).wall('n', 'door_mark', -9).put('skull_door', 3, -11.7), [[-0.4, -10.6], [6.4, -10.6], [-8, 2], [8.6, 3], [-6, 8], [6, 9]], [0, 1]).put('yard_slab', -3, -2).put('ash_drift', 3, -6).put('corpse', 4.4, -8.6); }, { doc: true, weight: 1, minDepth: 2, features: NIGHT }),
+    room('cell', 'Room 532.1, With Nobody In It', [9, 16, 4], 's0 w5', b => b.put('pit_bars', -3, -2).put('pit_bars', 3, -2).put('pit_bars', 0, -2, 0, { y: 0 }).put('chair', 0, -5.4).put('ash_pot_ember', -3.2, 1.6).put('ash_drift', 2, -5).put('ash_drift', 2.4, 4).put('crate', 3.4, 6.4).put('papers', 0.6, 1).put('barrel', 3.8, 1), { weight: 0.9, minDepth: 2, features: { dark: true } }),
+    room('ash_store', 'The Ash Store', [14, 11, 3.6], 'n-4 e2', b => pots(b, [[-5.6, 4], [-3.6, 4.2], [-1.6, 4], [0.6, 4.2], [2.8, 4], [5.6, 4.2], [2.4, -4.2], [5.4, -4], [0.2, -4.2]], [3]).put('ash_drift', 0, 0).put('ash_drift', 3, 1, 1).wall('w', 'shelf', [-1.6, -0.2]).wall('w', 'crate', 1.6).put('plough', -2, 0.6), { weight: 0.9, features: { dark: true } }),
+    room('meg_court', 'Outpost Lanternless', [38.4, 38.2, 6], 'n0 s0', b => pots(court(b, 'n0 s0'), [[-14, -14], [14, -14], [-14, 14], [14, 14]]).put('field_tent', -10, -5, 1).put('field_tent', -10, 1, 1).put('campfire', -5.6, -2).put('meg_table', -9, 7).put('meg_crate', -11.6, 7).put('meg_crate', -11.6, 8.2).put('sleeping_bag', -4, 3).put('water_tank', 9, -7).put('yard_slab', 8, 4), { role: 'outpost', minDepth: 2, features: NIGHT }),
+    room('white_hour', 'One Pot Too Many', [26.4, 26.2, 6], 'n0 s0', b => pots(court(b, 'n0 s0'), [[0, -8.6], [5, -7], [8.2, -2.6], [8.2, 2.6], [5, 7], [-5, 7], [-8.2, 2.6], [-8.2, -2.6], [-5, -7], [2.8, 4.4], [-2.8, 4.4]]).put('ash_pot_ember', 0, -0.4, 0, anomaly('orb')), { role: 'anomaly', minDepth: 3, features: NIGHT }),
+    room('last_court', 'The Eleventh', [38.4, 50.2, 6], 'n0 s0', b => { court(b, 'n0 s0'); return pots(b, [[-8, -16], [8, -16], [-8, -9], [8, -9], [-8, -2], [8, -2], [-8, 5], [8, 5], [-8, 12], [8, 12], [0, 1]], [10]).put('corpse', -3, -14).put('corpse', 4, -6, 1).put('corpse', -4, 8).put('corpse', 2.6, 15, 1).put('nest', 14, -19).put('crate', -14, 18).put('ash_drift', 0, -9).put('ash_drift', -2, 5); }, { role: 'deep', doc: true, minDepth: 5, features: { ...NIGHT, fog: 0.3 } }),
+  ],
+  loot: stock(['barrel', 'crate', 'suitcase', 'nest', 'medkit'], {
+    barrel: [['junk.jewelry', 5], ['junk.gold_watch', 3], ['component.salt', 6], ['research.document_page', 6], ['junk.empty_bottle', 0]], crate: [['tool.rope', 5], ['power.battery', 6, 0, 1, 2], ['tech.fire_salt', 3, 2]],
+  }),
+  jobs: [{ id: 'embers', title: 'Pots relit', hint: 'This one is laid and not lit. There are four like it. The marks on them are numerals, and older than ours.', prop: 'cold_ash_pot', count: 4, verb: 'Blowing on the ash', seconds: 5, ordered: true, noise: 5, sound: 'fire', then: ['calm'], prize: prize('stone_coffer', 'stone coffer', FINDS, [5, 7]), done: 'Four fires, and every shadow is back where it was cast. A lid has slid open somewhere, stone on stone.', rp: 35 }],
+  events: [{ id: 'ash_out', name: 'the dark between the pots', every: [240, 380], lasts: [14, 22], warn: { text: 'The pots are dying down, all together. Have a light in your hand.', seconds: 10, sound: 'e_wind' }, look: 'dark', unsafe: 'dark', sanity: 2.2, caught: 'Something passes through you. Put a light on.', end: 'The ash glows again.' }],
+  spawns: [
+    { entity: 'entity.courtyard_shadow', weight: 6, minDepth: 1, max: 5, when: 'always' }, { entity: 'entity.smiler', weight: 1.4, minDepth: 3, max: 1, when: 'dark' }, { entity: 'entity.clump', weight: 0.8, minDepth: 3, max: 1, when: 'late' },
+    { entity: 'entity.duller', weight: 1.4, minDepth: 2, max: 1, when: 'lowSanity' },
+  ],
+  unlock: { key: 'item.key.level_532', docs: 17, hint: 'A stone tile with a circle cut in it. One was built into a grave on Level 97, and there is one on a street in Level 11 where a paving slab should be.' },
+  killEvent: { id: 'kill.level_532', text: 'You count the shadows again. There are twelve, and one of them is lying down.' },
+  radio: 'blocked', megCache: 0.2, outpost: 0.3, scarcity: 0.5,
+  canonNote: 'After Level 532 of the Backrooms wiki, by CutTheBirch: a small stone courtyard with walls out of sight, eleven pots of ash and bone, doors marked with symbols, a sky that turns between black and white, and eleven incorporeal shadows that walk in the black hours. THRESHOLD has many such courts and leaves the prisoner behind the seventh door out of it.',
+  wikiUrl: page(532),
+};

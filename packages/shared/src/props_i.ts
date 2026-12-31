@@ -9,6 +9,7 @@ export const PROPS_I = {
   corn_crib: p(3.2, 3.2, 4.8, true, { loot: 'crate' }),
   irrigation_rig: p(12, 1.6, 3.8, false),
   stake_lantern: p(0.4, 0.4, 1.7, false),
+  row_lantern: p(0.4, 0.4, 1.7, false),
   // Level 510: grey concrete and something knocking
   knock_wall: p(3, 0.16, 2.3, false),
   feather_heap: p(1.8, 1.4, 0.35, false, { loot: 'nest' }),
@@ -28,6 +29,9 @@ export const PROPS_I = {
   yard_wall: p(6, 1.0, 14),
   ash_pot: p(1.6, 1.6, 1.7, true, { loot: 'barrel' }),
   ash_pot_ember: p(1.6, 1.6, 1.7),
+  cold_ash_pot: p(1.6, 1.6, 1.7),
+  stone_coffer: p(1.7, 0.9, 0.95),
+  court_tile_block: p(1.7, 1.7, 0.3),
   ash_drift: p(2.8, 2.2, 0.3, false),
   door_mark: p(1.6, 0.3, 1.2, false),
   skull_door: p(3.0, 0.6, 3.8, false),
