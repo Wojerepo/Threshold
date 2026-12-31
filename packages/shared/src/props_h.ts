@@ -43,7 +43,7 @@ export const PROPS_H = {
   glow_stake: p(0.2, 0.2, 1.5, false),
   dead_reeds: p(1.8, 1.4, 1.7, false),
   // Level 405: the wave
-  black_sea: p(1.0, 1.0, 0.03, false),
+  wave_sea: p(1.0, 1.0, 0.03, false),
   great_wave: p(1.0, 1.0, 0.03, false),
   lamp_buoy: p(1.4, 1.4, 3.2),
   drowned_pylon: p(3.4, 3.4, 15),
