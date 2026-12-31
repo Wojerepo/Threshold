@@ -32,7 +32,7 @@ export const PROPS_I = {
   door_mark: p(1.6, 0.3, 1.2, false),
   skull_door: p(3.0, 0.6, 3.8, false),
   yard_slab: p(3.0, 1.6, 0.9),
-  cell_bars: p(3.0, 0.3, 2.6),
+  pit_bars: p(3.0, 0.3, 2.6),
   // Level 566: the works
   growth_vat: p(2.4, 2.4, 3.3),
   growth_vat_lit: p(2.4, 2.4, 3.3),
@@ -47,6 +47,9 @@ export const PROPS_I = {
   dam_road: p(10, 10, 0.03, false),
   dam_rail: p(4, 0.4, 0.95),
   dam_rail_box: p(4, 0.5, 1.0, true, { loot: 'toolbox' }),
+  dam_mesh: p(4, 0.4, 2.1),
+  dam_void: p(16, 20, 0.02, false),
+  road_breach: p(4.4, 3.0, 0.35),
   dam_face: p(10, 2.4, 16),
   intake_tower: p(5, 5, 15),
   spill_gate: p(6, 1.4, 5.2),
