@@ -13,7 +13,7 @@ export const ENTITIES_G: EntityDef[] = [
     id: 'entity.outline', name: 'Outline', threat: 1, hp: 60, speed: { patrol: 1.4, hunt: 3.4 }, damage: 14, attackRange: 1.4, attackCooldown: 1.3, radius: 0.4, height: 1.8,
     senses: { sight: 16, sound: 8 }, behavior: 'faceling', lightReaction: 'none', repelledBy: ['spray', 'firesalt', 'greekfire'], searchSeconds: 5,
     drops: [{ id: 'item.component.electronics', chance: 0.6 }, { id: 'item.component.glass', chance: 0.6, min: 1, max: 2 }, { id: SAMPLE, chance: 0.2 }], doc: doc('outline', false, false, 0.45),
-    look: { shape: 'humanoid', tint: 0x2ff0ff, scale: 1.02, glow: 0.7, like: 'entity.faceling' }, voice: 'click', habitat: [],
+    look: { shape: 'humanoid', tint: 0x2ff0ff, scale: 1.02, glow: 0.7, lit: { k: 1, hollow: 0.8 }, like: 'entity.faceling' }, voice: 'click', habitat: [],
   },
   {
     id: 'entity.usher', name: 'Usher', threat: 3, hp: 130, speed: { patrol: 1.3, hunt: 3.7 }, damage: 24, attackRange: 1.7, attackCooldown: 1.5, radius: 0.45, height: 2.05,
