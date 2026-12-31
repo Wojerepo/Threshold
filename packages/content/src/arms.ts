@@ -59,4 +59,5 @@ export const ARMORY: LootEntry[] = ([
   ['weapon.single_shotgun', 2.5], ['weapon.double_barrel', 1.8], ['weapon.sawn_off', 1.6], ['weapon.pump_shotgun', 2], ['weapon.auto_shotgun', 0.7], ['weapon.rimfire_rifle', 2.5], ['weapon.hunting_rifle', 1.6], ['weapon.lever_rifle', 1.6],
   ['weapon.carbine', 1.6], ['weapon.service_rifle', 1.1], ['weapon.battle_rifle', 0.7], ['weapon.marksman_rifle', 0.45], ['weapon.trench_knife', 2], ['weapon.entrenching_tool', 2], ['weapon.riot_baton', 1.5], ['weapon.sabre', 0.5],
   ['ammo.pistol', 9, 6, 16], ['ammo.revolver', 7, 4, 12], ['ammo.rimfire', 8, 10, 30], ['ammo.shells', 8, 4, 10], ['ammo.carbine', 7, 8, 30], ['ammo.rifle', 5, 4, 12], ['medical.bandage', 3, 1, 2], ['medical.first_aid', 1.2],
+  ['gear.vest_soft', 1.6], ['gear.flak_jacket', 1.2], ['gear.vest_plate', 0.6], ['gear.suit_riot', 0.35], ['gear.helmet_steel', 2], ['gear.helmet_ballistic', 0.9], ['gear.helmet_riot', 0.8], ['gear.gauntlets_plate', 1.2], ['gear.boots_combat', 1.6], ['gear.shin_guards', 1.5], ['gear.neck_guard', 1.2],
 ] as [string, number, number?, number?][]).map(([id, weight, min = 1, max = min]) => ({ id: `item.${id}`, weight, min, max }));

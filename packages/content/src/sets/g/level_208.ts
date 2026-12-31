@@ -1,0 +1,49 @@
+import type { FloorDef } from '@threshold/shared';
+import { ARMORY } from '../../arms.ts';
+import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
+import { page, prize, SIDES, span } from './common.ts';
+
+const room = roomsFor(208), OUT = { outdoor: true };
+/** A roof: low wall round it, a stairhead over each door, and the rest of the city past the edge. */
+const roof = (b: RoomBuilder, gates: string) => {
+  for (const w of SIDES) {
+    const L = span(b, w) / 2, cuts = gates.split(' ').filter(q => q[0] === w).map(q => Number(q.slice(1))).sort((p, q) => p - q); b.wall(w, 'rooftop_city', cuts.includes(0) ? 0.01 : 0); let from = -L;
+    for (const to of [...cuts, null]) { const end = to === null ? L : to - 1.45, len = end - from, n = Math.max(1, Math.ceil(len / 4 - 0.02)); if (len >= 4) for (let i = 0; i < n; i++) b.wall(w, 'rooftop_edge', from + 2 + (n > 1 ? (i * (len - 4)) / (n - 1) : 0)); if (to !== null) { b.wall(w, 'rooftop_head', to); from = to + 1.45; } }
+  }
+  return b;
+};
+
+export const level_208: FloorDef = {
+  id: 'floor.level_208', number: 208, name: 'Level 208', subtitle: 'Rooftop Run', status: 'active',
+  summary: 'A city used from the top. The roofs are solid, the upper floors are mostly solid, and the street was only ever painted on. The people up here are black, wet and fast, and they push.',
+  danger: 4, techEra: 'Big city, pre-war brick to last year',
+  palette: { wall: 0xb8b4a0, wall2: 0x8f8c7c, floor: 0x6a6862, ceiling: 0xa8a494, trim: 0x5a5850, accent: 0x9a3a2c, light: 0xf4f0cc, fog: 0xb0ae88, fogDensity: 0.0085, ambient: 0.92, grade: { tint: 0xfffbe4, sat: 0.92, contrast: 1.12 }, wallTex: 'field', floorTex: 'asphalt', ceilTex: 'sky', sky: { top: 0x7f8a74, low: 0xe0d8a4, far: 'dunes', sun: { az: 236, el: 38, color: 0xfff0b8, k: 1.15 } } },
+  ambience: { hum: 0.05, hvac: 0.25, drip: 0, wind: 0.8, machinery: 0.15, water: 0, tone: 62, reverb: 0.08, footstep: 'asphalt', oneshots: ['siren', 'distant_steps', 'dog', 'flutter', 'creak'] },
+  quirks: ['no_live_shift'], rooms: { min: 12, max: 17 }, runSeconds: 1320, powerCost: 48,
+  modules: [
+    room('threshold', 'The First Roof', [36, 36, 5], 'n0 s0 e6', b => roof(b, 'n0 s0 e6').put('rooftop_tank', -10, -8).put('rooftop_unit', 7, -6).put('rooftop_unit', 7, -3.6).put('rooftop_duct', 7, 0, 1).put('rooftop_skylight', -7, 6).put('crate', 4, 10).put('crate', 5.2, 10.4).put('lounge_chair', -3, 11, 1).put('rooftop_grease', 1, 2), { role: 'threshold', features: OUT }),
+    room('tar_beach', 'Tar and Pigeons', [40, 40, 5], 'n-8 s8 w4', b => roof(b, 'n-8 s8 w4').put('rooftop_coop', -12, -10, 1).put('rooftop_coop', -12, -6, 1).put('rooftop_skylight', 4, -9).put('rooftop_skylight', 4, -4).put('rooftop_mast', 13, -13).put('rooftop_unit', 12, 2, 1).put('rooftop_hide', -11, 12, 1).put('lounge_chair', 2, 9).put('lounge_chair', 3.6, 9).put('cooler_box', 2.8, 10.6).put('court_washing', -4, 2, 0, { y: 1.3 }).put('corpse', 9, 10), { doc: true, weight: 2, features: OUT }),
+    room('the_gap', 'Mind the Gap', [40, 44, 5], 'n0 s0', b => { roof(b, 'n0 s0'); for (const [x, z] of [[-10, 12], [-10, 5.4], [-10, -1.2], [-3.4, -4.4], [10, -2], [10, 4.8]] as const) b.put('rooftop_slab', x, z); return b.put('rooftop_ledge', -10, 16.2).put('rooftop_ledge', 4.8, -4.4).put('rooftop_ledge', 10, 9).put('crate', -3.4, -4.4, 0, { y: 1.2 }).put('suitcase', -10, -1.2, 0, { y: 1.2 }).put('toolbox', 10, 5, 0, { y: 1.2 }).put('rooftop_grease', -10, 5.4, 0, { y: 1.21 }).put('rooftop_unit', 12, 15).put('rooftop_mast', -14, -15).put('corpse', 1, 7, 1); }, { doc: true, weight: 1.8, features: OUT }),
+    room('billboard', 'It Is Not Far', [44, 36, 5], 'e0 w0 s-10', b => roof(b, 'e0 w0 s-10').put('rooftop_board', 0, -9).put('rooftop_board', 14, -10).put('rooftop_duct', -10, 6).put('rooftop_duct', -14.2, 6).put('rooftop_unit', 6, 8).put('rooftop_unit', 9, 8).put('scaffold', -8, -8).put('crate', -4, -6).put('barrel', 3, -6).put('rooftop_hide', 14, 6, 3), { doc: true, weight: 1.5, features: OUT }),
+    room('tanks', 'Four Tanks', [40, 40, 5], 'n6 s-6 e0', b => roof(b, 'n6 s-6 e0').put('rooftop_tank', -9, -9).put('rooftop_tank', -9, 5).put('rooftop_tank', 9, 9).put('rooftop_tank', 2, -4).put('rooftop_duct', 10, -8, 1).put('rooftop_unit', 12, -13).put('rooftop_skylight', -1, 9, 1).put('rooftop_grease', 5, 2).put('rooftop_grease', -4, 0, 1).put('crate', -13, 12).put('rooftop_coop', 13, 4, 3), { weight: 1.6, features: OUT }),
+    room('plant_deck', 'Everything That Hums', [38, 38, 5], 'n0 e-8 w8', b => { roof(b, 'n0 e-8 w8'); for (const x of [-9, -5.6, 5.6, 9]) for (const z of [-7, 0, 7]) if (!(x === 9 && z === -7)) b.put('rooftop_unit', x, z, (x + z) % 2 ? 1 : 0); return b.put('rooftop_duct', 0, 11).put('rooftop_duct', -4.2, 11).put('rooftop_duct', 0, -6).put('electrical_panel', 0, 0).put('toolbox', 2, 9).put('rooftop_mast', 14, 14).put('rooftop_hide', -14, -12, 1); }, { weight: 1.4, features: OUT }),
+    room('top_floor', 'Top Floor, Furnished', [14, 11, 3], 'n0 s0 e2', b => b.part(2.4, -5.5, 2.4, -1.8).put('couch', -3.6, 1.6, 2).put('rug', -3.6, 0).put('tv', -3.6, -1.8).wall('w', 'bookshelf', [-4, 3.6]).wall('n', 'kitchen_counter', [4, 5.6]).wall('e', 'fridge', -2.6).put('table', 4.8, -2).put('chair', 4.8, -1.2, 2).wall('s', 'painting', [-4, 4]).wall('s', 'dresser', 3.4).put('rooftop_grease', 0.6, 0.6).lit(2, 1, { kind: 'bulb', intensity: 0.9 }), { doc: true, weight: 1.5 }),
+    room('lower_floor', 'Lower Floor, Not Finished', [16, 14, 3], 's0 w0', b => b.grid('pillar', [-4, 4], [-3.4, 3.4]).put('chair', 0, -2).put('cardboard_boxes', 6.6, -5).put('crate', 5.6, 5).put('mattress', -5.6, 5).put('rooftop_grease', 2, 0).put('rooftop_grease', 1, -4.4, 2).put('corpse', 5.6, 2, 1).light(-2, 0, { kind: 'bulb', intensity: 0.6, flicker: 0.4 }), { weight: 1.2, minDepth: 2 }),
+    room('stairwell', 'Stairs, Going Out of Focus', [8, 9, 5], 'n0 e1', b => b.put('stairs_nowhere', -2.4, -1, 0, anomaly('stairs_nowhere')).put('rooftop_grease', 1.4, -1).wall('w', 'extinguisher', 3).light(0, 0, { kind: 'bulb', intensity: 0.7 }), { role: 'anomaly', minDepth: 2 }),
+    room('water_tower_camp', 'Outpost Parapet', [36, 36, 5], 'n-4 s4', b => roof(b, 'n-4 s4').put('field_tent', -9, -4, 1).put('field_tent', -9, 0.6, 1).put('meg_table', 8, -3, 3).put('meg_crate', 10.4, -6).put('meg_crate', 10.4, -4.8).put('radio_station', 8, 3, 3).put('campfire', -4, -2).put('rooftop_tank', 10, 10).put('build_wall_sandbag', -3, 9).put('build_wall_sandbag', -5.2, 9).put('build_wall_sandbag', 1, -9), { role: 'outpost', minDepth: 2, features: OUT }),
+    room('downtown', 'Downtown, Where They Lean Together', [40, 60, 5], 'n0 s0', b => { roof(b, 'n0 s0'); for (const [x, z] of [[-11, -18], [11, -14], [-10, -4], [10, 6], [-11, 12], [9, 20]] as const) b.put('rooftop_slab', x, z); for (const [x, z] of [[-6.6, -18], [6.6, 6], [-6.6, 12]] as const) b.put('rooftop_ledge', x, z); for (const [x, z] of [[2, -10], [-3, 4], [3, 14], [-2, -20]] as const) b.put('rooftop_grease', x, z, Math.abs(z) % 4); return b.put('rooftop_mast', 15, -25).put('rooftop_mast', -15, 24).put('corpse', -1, -12).put('corpse', 3, 2, 1).put('corpse', -10, -4, 0, { y: 1.2 }).put('nest', 12, 13).put('crate', 11, -14, 0, { y: 1.2 }).put('crate', 9, 20, 0, { y: 1.2 }).put('rooftop_hide', -14, -10, 1).put('rooftop_hide', 14, 0, 3); }, { role: 'deep', minDepth: 5, doc: true, features: { ...OUT, fog: 0.05 } }),
+  ],
+  loot: stock(['crate', 'suitcase', 'toolbox', 'barrel', 'cabinet', 'dresser', 'fridge', 'kitchen', 'nest', 'medkit', 'floor', 'locker'], {
+    crate: [['tool.rope', 7], ['component.wiring', 9, 0, 1, 3], ['food.canned_beans', 8], ['component.seeds', 5]], toolbox: [['component.fasteners', 10, 0, 2, 4], ['component.motor', 6], ['weapon.hammer', 6]], suitcase: [['gear.sneakers', 3], ['junk.wallet', 8]], corpse: [['ammo.pistol', 4, 0, 4, 8]],
+  }),
+  jobs: [{ id: 'dishes', title: 'Dishes', hint: 'A dish somebody has turned to face the wall. Two others will be the same. All three want to look at the same bit of sky.', prop: 'rooftop_dish', count: 3, verb: 'Turning the dish round', seconds: 5, noise: 14, sound: 'clank', then: ['hold', 'alarm'], prize: prize('rooftop_case', 'long green case', ARMORY, [3, 4]), done: 'A clear voice gives the weather for a street that is not there. Someone had been waiting for that signal, with a rifle, and does not need it now. Neither did the runners need to hear.', rp: 45 }],
+  events: [{ id: 'gust', name: 'the wind', every: [170, 290], lasts: [10, 16], warn: { text: 'Every pigeon in the city goes up at once. Wind coming. Get low.', seconds: 8, sound: 'e_flutter' }, sound: 'e_wind', look: 'fog', unsafe: 'standing', hurt: 2.8, caught: 'It has you by the coat. Crouch.', end: 'The air lets go. The pigeons come back, not all of them.' }],
+  spawns: [
+    { entity: 'entity.roof_runner', weight: 6, minDepth: 1, max: 5, when: 'always' }, { entity: 'entity.hound', weight: 1.6, minDepth: 2, max: 2, when: 'always' }, { entity: 'entity.faceling', weight: 2, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.skin_stealer', weight: 1, minDepth: 3, max: 1, when: 'always' }, { entity: 'entity.clump', weight: 1, minDepth: 3, max: 1, when: 'vents' },
+  ],
+  unlock: { key: 'item.key.level_208', docs: 28, hint: 'A padlock key on a loop of wire, for a roof door. Supers on Level 11 carried them, and one is in a garage on Level 9.' },
+  killEvent: { id: 'kill.level_208', text: 'It goes over the edge without a sound and through the street without a mark. Four roofs away, the others stop running to look.' },
+  radio: 'clear', megCache: 0.25, outpost: 0.25, scarcity: 0.45,
+  canonNote: 'After Level 208 of the Backrooms wiki: an endless city whose lower floors and streets are not solid, crossed by its roofs, and hunted in groups by oily black runners who like an edge.',
+  wikiUrl: page(208),
+};

@@ -186,7 +186,7 @@ export function validate(pack: ContentPack): string[] {
   for (const f of pack.floors) {
     for (const j of f.jobs ?? []) { if (!Object.hasOwn(PROPS, j.prop) || (j.prize && !Object.hasOwn(PROPS, j.prize.prop))) err(`${f.id} job ${j.id} uses an unknown prop`); if (j.need) needItem(j.need, `${f.id} job ${j.id}`); for (const e of j.prize?.loot ?? []) needItem(e.id, `${f.id} job ${j.id}`); if (j.count < 1 || j.count > 8) err(`${f.id} job ${j.id} has an odd count`); }
     for (const h of f.events ?? []) if (h.every[0] < 60 || h.warn.seconds < 4) err(`${f.id} event ${h.id} gives people no chance`);
-    const n = f.modules.length;
+    const n = f.modules.filter(m => m.role !== 'arms').length;
     if (f.status === 'active') {
       if (n < 10 || n > 20) err(`${f.id} has ${n} modules, needs 10 to 20`);
       if (!Object.values(f.loot).some(t => t?.length)) err(`${f.id} has no loot`);

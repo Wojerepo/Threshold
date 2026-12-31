@@ -4,16 +4,22 @@ import { buildArchive, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive }
 import { BASE_ENTITIES } from './entities.ts';
 import { SET_ENTITIES } from './sets/index.ts';
 import { FLOORS as RAW_FLOORS } from './floors/index.ts';
-import { FURNITURE } from './furniture.ts';
+import { FURNITURE as BASE_FURNITURE } from './furniture.ts';
 import { FLOOR_EVENTS, FLOOR_JOBS } from './jobs.ts';
+import { ARMOUR } from './armour.ts';
 import { ARMS, ARMORY } from './arms.ts';
-import { GEAR } from './gear.ts';
+import { armsRooms, KIT } from './caches.ts';
+import { FURNITURE_MORE, placeFinds } from './furniture_more.ts';
+import { GEAR as BASE_GEAR } from './gear.ts';
+import { GEAR_MORE } from './gear_more.ts';
+import { MORE_ITEMS, MORE_RECIPES } from './items_more.ts';
 import { STRUCTURES } from './structures.ts';
 import { BASE_ITEMS, LOOT_HINTS } from './items.ts';
 import { BASE_MILESTONES } from './milestones.ts';
 import { BASE_RECIPES } from './recipes.ts';
 
-export { ARMORY, FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
+const GEAR: ItemDef[] = [...BASE_GEAR, ...GEAR_MORE], FURNITURE: ItemDef[] = [...BASE_FURNITURE, ...FURNITURE_MORE];
+export { ARMORY, ARMOUR, FURNITURE, GEAR, STRUCTURES, LOOT_HINTS, PROP_HAULS, PROP_SUBJECTS, resourceArchive, roomArchive };
 export { RUNES, RUNE_PATHS, RUNE_NAMES, routeOf } from './route.ts';
 export const CONTENT_VERSION = '0.2.0';
 
@@ -26,7 +32,7 @@ const HINT_SHARE = 0.4;
  */
 export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
   const authored = new Set<string>();
-  for (const f of floors) for (const t of Object.values(f.loot)) for (const e of t ?? []) authored.add(e.id);
+  for (const f of floors) for (const [k, t] of Object.entries(f.loot)) if (k !== 'armory') for (const e of t ?? []) authored.add(e.id); // an armory lists every gun there is; that says nothing about where else one turns up
   return floors.map(f => {
     const add: Partial<Record<LootContainerKind, LootEntry[]>> = {};
     for (const it of items) {
@@ -43,13 +49,15 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
       const want = extra.reduce((a, e) => a + e.weight * mean, 0), scale = mean * Math.min(1, (total * HINT_SHARE) / want);
       loot[k] = [...base, ...extra.map(e => ({ ...e, weight: +(e.weight * scale).toFixed(4) }))];
     }
-    const modules = f.modules.map(m => ({
+    loot.armory ??= ARMORY; loot.kit ??= KIT;
+    const modules = [...f.modules, ...armsRooms(f)].map(m => ({
       ...m,
       props: m.props.map(p => {
         const subject = p.subject ?? PROP_SUBJECTS[p.kind], haul = p.haul ?? (p.noHaul ? undefined : PROP_HAULS[p.kind]);
         return subject === p.subject && haul === p.haul ? p : { ...p, ...(subject ? { subject } : {}), ...(haul ? { haul } : {}) };
       }),
     }));
+    placeFinds(f.id, modules);
     // anomalous furniture hides among its ordinary twins, once per source floor, in the deepest room that has one
     for (const it of items) if (it.furniture?.anomalous && it.sourceFloors.includes(f.id)) {
       const spots = modules.filter(m => m.role !== 'threshold').flatMap(m => m.props.flatMap((p, i) => p.kind === it.furniture!.prop && !p.haul && !p.noHaul ? [{ m, i }] : []));
@@ -63,11 +71,11 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
 
 /** A creature lives wherever a level puts it, so habitats never fall behind the levels. */
 const entities = [...BASE_ENTITIES, ...SET_ENTITIES].map(e => ({ ...e, habitat: [...new Set([...e.habitat, ...RAW_FLOORS.filter(f => f.spawns.some(r => r.entity === e.id)).map(f => f.id)])] }));
-const items = [...BASE_ITEMS, ...ARMS, ...GEAR, ...FURNITURE, ...STRUCTURES];
+const items = [...BASE_ITEMS, ...ARMS, ...MORE_ITEMS, ...ARMOUR, ...GEAR, ...FURNITURE, ...STRUCTURES];
 const floors = finishFloors(RAW_FLOORS, items);
 /** Everything currently loaded. `registerPack` appends to it in place. */
 export const PACK: ContentPack = {
-  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES], floors, entities: [...entities], archive: buildArchive(items, floors, entities), milestones: [...BASE_MILESTONES],
+  version: CONTENT_VERSION, items, recipes: [...BASE_RECIPES, ...MORE_RECIPES], floors, entities: [...entities], archive: buildArchive(items, floors, entities), milestones: [...BASE_MILESTONES],
 };
 
 const index = <T extends { id: string }>(xs: T[], what: string): Map<string, T> => {

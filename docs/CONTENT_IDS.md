@@ -14,7 +14,8 @@ Starter / systems: `item.food.canned_beans` `item.food.crackers` `item.water.cle
 `item.cable.short` `item.cable.extension` `item.cable.outlet_strip`
 `item.pack.rig_basic` `item.pack.rig_meg` `item.pack.backpack_school` `item.pack.backpack_hiker` `item.pack.backpack_meg`
 `item.research.document_page` `item.research.entity_sample` `item.research.water_sample`
-Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 10 11 12 15 16 17 18 19 20 24 28 31 33 34 36 37 40 41 43 46 48 49 52 56 57 78 80 84 94 97 98 118 128 144 151 211 214 217 240 261 304 318 333 361 377 (Level 4 needs none).
+Keys: `item.key.level_<n>` for 0 1 2 3 5 6 7 8 9 10 11 12 15 16 17 18 19 20 24 28 31 33 34 36 37 40 41 43 46 48 49 52 56 57 78 80 84 94 97 98 118 128 144 151 211 214 217 240 261 304 318 333 361 377 13 14 21 22 23 25 26 27 29 30 32 35 42 44 45 47 68 92 113 129 157 170 180 184 185 188 197 208 290 469 607 682 688 808 828 902 903 974 (Level 4 needs none).
+Weapons and ammunition are in `packages/content/src/arms.ts`, armour in `armour.ts`, the second round of items, clothes and furniture in `items_more.ts`, `gear_more.ts` and `furniture_more.ts`.
 Blueprints: `item.blueprint.<slug>`.
 
 ## Furniture (carry items)
@@ -33,6 +34,8 @@ Anomalous: `furniture.fridge.anomalous` `furniture.lamp.anomalous` `furniture.lo
 Entities `archive.entity.<slug>` (deathmoth sexes share `archive.entity.deathmoth`, facelings share `archive.entity.faceling`), rooms `archive.room.level_<n>.<slug>` (3 to 5 per floor),
 anomalies `archive.anomaly.<slug>`: must include `asymmetric_door` `rearrangement` `threshold` `phenomenon_15` `dead_light` `looping_hall` `stairs_nowhere` `static_tear` `wrong_clock` `orb`,
 resources `archive.resource.<item id without the "item." prefix>`.
+
+Army caches share five room entries on every floor: `archive.room.arms_cage` `quartermaster` `checkpoint` `billet` `dump`; their modules are `room.level_<n>.<slug>` with role `arms`.
 
 ## Milestones
 `milestone.<slug>`

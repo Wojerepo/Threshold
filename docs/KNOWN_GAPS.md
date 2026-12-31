@@ -37,3 +37,6 @@
 - The Kitchen Moth can clip low ceilings, and the Mouse can clip door frames.
 - About ten of the newest rooms are slightly over the 60,000-vertex guide.
 - Danger, loot and creature numbers on the thirty newest levels are estimates.
+- The conveyor belts on Level 902 are drawn still and do not carry anybody.
+- The Outline on Level 808 should glow turquoise and stays mostly dark.
+- Many hazards and finished jobs have been played by tests but not looked at on screen.

@@ -54,6 +54,8 @@ export const solvable = (rooms: Rooms, start: string) => reachable(rooms, start)
 
 /** Runs are long and layouts hold still, so there has to be somewhere to get to. */
 export const SPRAWL = 1.6;
+/** How often soldiers have been here first. Rare everywhere, rarer where nothing wants to hurt you. */
+export const armsChance = (f: Pick<FloorDef, 'armsCache' | 'danger'>) => f.armsCache ?? 0.08 + f.danger * 0.025;
 export function generate(floor: FloorDef, seed: number, prefix = ''): Level {
   const rng = new Rng(seed);
   const rooms: Rooms = new Map();
@@ -68,6 +70,8 @@ export function generate(floor: FloorDef, seed: number, prefix = ''): Level {
   if (rng.chance(floor.megCache) && role('cache').length) special.push(rng.pick(role('cache')));
   if (rng.chance(floor.outpost) && role('outpost').length) special.push(rng.pick(role('outpost')));
   for (const m of role('anomaly')) if (rng.chance(0.7)) special.push(m);
+  // its own dice: a level without one is laid out exactly as it always was
+  const dice = new Rng(seed ^ 0x5a1d), stores = role('arms'); if (stores.length && dice.chance(armsChance(floor))) special.push(dice.pick(stores));
 
   type Slot = { room: string; door: number };
   const open: Slot[] = rooms.get(start)!.doors.slice(1).map(d => ({ room: start, door: d.i }));

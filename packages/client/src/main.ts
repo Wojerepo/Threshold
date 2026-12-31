@@ -141,6 +141,8 @@ const place = () => {
 input.onAction = (a, down) => {
   const v = state.view; if (!v || !session) return;
   if (a === 'talk') { voice?.setTalking(down); return; }
+  if (a === 'emotes' && !down) { ui.wheel.release(); return; }
+  if (ui.wheel.open && (a === 'primary' || a === 'secondary' || a === 'escape')) { if (down) { if (a === 'primary') ui.wheel.choose(); else ui.wheel.cancel(); } return; }
   if (down && building && a === 'escape') { stopBuild(); return; }
   if (down && ui.action(a, v)) { if (ui.open) input.unlock(); return; }
   if (ui.open) return;
@@ -166,7 +168,8 @@ input.onAction = (a, down) => {
 };
 let cursorOff = false; function canvasCursor(hide: boolean) { hide = hide && !input.noLock; if (hide !== cursorOff) { cursorOff = hide; document.documentElement.style.cursor = hide ? 'none' : ''; } }
 addEventListener('keydown', e => { if ((e.altKey && e.code === 'Enter') || (e.code === 'F11' && !(window as { thresholdDesktop?: unknown }).thresholdDesktop)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) void setFull(!isFull()).then(ok => { if (!ok) ui.onEvent({ e: 'toast', text: 'This window does not allow full screen.', tone: 'warn' }, state.view!); }); } }, true);
-input.onUnlock = () => { const v = state.view; if (session && v && !ui.open) ui.action('escape', v); };
+input.onUnlock = () => { const v = state.view; if (session && v && ui.wheel.open) { ui.wheel.cancel(); input.lock(); return; } // Escape closes the wheel, not the game
+  if (session && v && !ui.open) ui.action('escape', v); };
 document.addEventListener('pointerlockerror', () => document.documentElement.classList.add('no-lock'));
 let wheelAt = 0;
 const cordInHand = (v: GameView) => v.pose.room === 'hub' && (!!v.self.cord || !!itemDef(v.self.hands?.itemId ?? '')?.cable);
@@ -198,7 +201,8 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
   const v = state.view; if (!v || !session) return;
   v.uiOpen = ui.open; const active = !ui.open && (input.locked || input.free); if (ui.open) input.rest(); canvasCursor(active);
-  const cmd = state.frame(input.sample(dt, active), dt, now); if (cmd) queue.push(cmd);
+  const inp = input.sample(dt, active); if (ui.wheel.open) { const k = 0.0021 * Math.max(0.1, settings.sensitivity); ui.wheel.steer(-inp.dyaw / k, (-inp.dpitch / k) * (settings.invertY ? -1 : 1)); inp.dyaw = inp.dpitch = 0; }
+  const cmd = state.frame(inp, dt, now); if (cmd) queue.push(cmd);
   if (queue.length && now >= sendAt) { sendAt = now + (session.mode === 'solo' ? 0 : 33); send({ t: 'input', i: queue }); queue = []; }
   lastPick = ui.open || v.self.state === 'dead' ? null : renderer.pick(v, v.self.carrying ? 0 : 2.6);
   holding(v, now); drawWorld(v, now); audio.update(v); voice?.update(v); ui.update(v, lastPick);

@@ -2,9 +2,10 @@ import type { Container, ItemStack, Shot } from './grid.ts';
 import type { WearSlot } from './content-types.ts';
 import type { RoomInst } from './geometry.ts';
 import type { InputCmd } from './movement.ts';
+import type { EmoteView } from './emotes.ts';
 import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
 
@@ -45,6 +46,7 @@ export type Command =
   | { t: 'unlock'; floorId: string }
   | { t: 'resolve'; archiveId: string }                      // spend RP to resolve variant reports
   | { t: 'route'; op: 'digit' | 'jack' | 'fade' | 'carrier'; i: number; v: number } | { t: 'open' } | { t: 'power'; id: string; on: boolean } | { t: 'zoom'; v: number } | { t: 'seal' } // threshold console
+  | { t: 'emote'; id: string | null }                       // a gesture or dance; null stops it
   | { t: 'showid' } | { t: 'ping'; target?: Target } | { t: 'chat'; text: string } | { t: 'console'; text: string }
   | { t: 'takeoff'; slot: WearSlot | 'rig' | 'backpack' }     // equip puts gear on; the respirator can only be swapped
   | { t: 'look'; look: Look }                                // hub only: wardrobe
@@ -64,13 +66,14 @@ export interface PlayerView {
   carryHelper: boolean;
   wear: string[];                      // worn item ids, respirator always present
   look: Look;
-  /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
-  act: string | null;
+  /** current upper-body action for animation, one of 'search' 'revive' 'drink' 'eat' 'read' 'bandage' 'reload' 'pickup' 'pry' 'rest' 'use' 'film' 'build' 'craft' */
+  act: string | null; /** the item that action is about, if it is one */ using?: string;
   hiding: boolean; /** what they are hiding in */ spot?: string;
   moving: 0 | 1 | 2;                   // still / walk / sprint
   swing: number;                       // world time of last attack, for animation
   idShown: number;                     // world time until which "show ID" is up
   talking: number;
+  emote?: EmoteView;
 }
 export interface EntityView {
   id: string; def: string; room: string; x: number; z: number; yaw: number;
@@ -114,7 +117,7 @@ export interface SelfView {
   frame: { subject: string; title: string; q: number; why?: FrameFault; dead?: boolean; /** a still will only ever be partial */ film?: boolean } | null;
   open: ContainerRef | null;           // container currently open
   station: string | null;              // hub fixture/furniture UI to show: 'selector' | 'terminal' | 'archive' | 'stash' | 'bench' | 'stove'
-  hiding: boolean;
+  hiding: boolean; emote?: EmoteView;
   isHost: boolean;
   wear: string[]; look: Look;
   /** respirator: 0..1 filter left, and whether the air here is bad right now */

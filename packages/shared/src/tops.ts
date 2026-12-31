@@ -11,6 +11,7 @@ import { rotY } from './math.ts';
 export const TOPS: Partial<Record<PropKind, number>> = {
   desk: 0.75, table: 0.75, round_table: 0.75, party_table: 0.8, meg_table: 0.75, dresser: 1.0, nightstand: 0.55, kitchen_counter: 0.92, kitchen_unit: 0.95, workbench: 0.95, workbench_heavy: 0.95, electronics_bench: 0.85,
   reception_desk: 1.1, freezer: 0.9, filing_cabinet: 1.35, crate: 0.9, meg_crate: 0.7, ammo_crate: 0.4, footlocker: 0.5, barrel: 0.9, piano: 1.25, bench: 0.46, school_desk: 0.73, hay_bale: 1.2, battery_bank: 1.1, machine_block: 2.2, fridge: 1.75, stove: 0.95, copier: 1.1, returns_bin: 1.0,
+  home_table_farm: 0.76, home_table_side: 0.56, home_sideboard: 0.86, home_trunk: 0.56, home_pew: 0.45,
 } as Partial<Record<PropKind, number>>;
 export interface Standing { kind: string; x: number; z: number; rot: number }
 /** Highest flat top under a point, or 0 for the floor. `inset` keeps things from balancing on an edge. */

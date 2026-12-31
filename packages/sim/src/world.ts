@@ -18,6 +18,7 @@ import type { LootEntry, WeaponDef } from '@threshold/shared';
 import * as Jobs from './jobs.ts';
 import * as Console from './console.ts';
 import * as Route from './route.ts';
+import * as Emotes from './emotes.ts';
 
 const defs = (id: string) => itemDef(id);
 /** Pace of two people sharing one load, whichever end they have. */
@@ -30,7 +31,7 @@ export const HOLDS = [15 * 60, 30 * 60] as const;
 const FOREVER = 1e9;
 let uidN = 0;
 /** Animation key for a timed action, from its label. */
-const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear|dig/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
+const actKind = (l: string) => /reviv/i.test(l) ? 'revive' : /search|develop/i.test(l) ? 'search' : /drink/i.test(l) ? 'drink' : /eat/i.test(l) ? 'eat' : /^reading/i.test(l) ? 'read' : /^treating/i.test(l) ? 'bandage' : /build/i.test(l) ? 'build' : /^making|cook/i.test(l) ? 'craft' : /reload/i.test(l) ? 'reload' : /pick|lift/i.test(l) ? 'pickup' : /pry|forc|clear|dig/i.test(l) ? 'pry' : /rest|sit/i.test(l) ? 'rest' : 'use';
 
 /** A picture of a body is worth this share of what full documentation asks for, so it can only ever be partial. */
 const REMAINS = 0.9;
@@ -95,7 +96,7 @@ export class World {
       id, key, name, hue: (this.players.size * 67 + 28) % 360, isHost, online: true,
       m: { room: 'hub', x: -0.8 + this.players.size * 0.5, z: hubMid(this.save.base.tier) + 0.6, yaw: 0, pitch: 0, vx: 0, vz: 0, crouch: false, sprinting: false }, ack: 0, queue: [], budget: 0.3,
       state: 'alive', bleedout: 0, deadAt: 0, downCause: '', g, stamina: 100, breath: 1, light: false, camera: false, zoom: 1, recording: null, frame: null, action: null, open: null, station: null, hiding: null,
-      carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
+      carrying: null, helper: null, helping: null, inRun: false, enteredAt: -1, checkpoint: null, emote: null, cooldown: 0, swing: -9, idShown: 0, talking: 0, stepAcc: 0, moving: 0,
       events: [], sent: new Map(), sentInv: -1, sentBase: -1, sentCat: -1, invRev: 1, field: null, fieldAt: 0, prox: 0, waterTime: 0, lastHurt: -99, unsealed: false,
       phantoms: { until: 0, players: [], entities: [], ground: [] }, bad: 0, rope: null, cord: null, bar: [], leaving: 0, aim: false, god: false, unseen: false, boost: 1,
     };
@@ -261,6 +262,7 @@ export class World {
   }
   private exec(p: Player, c: Command) {
     const alive = p.state === 'alive', inHub = p.m.room === 'hub';
+    if (p.emote && Emotes.ENDS.has(c.t)) p.emote = null;
     switch (c.t) {
       case 'input': for (const i of c.i.slice(0, 30)) if (i.seq > p.ack && p.queue.length < 60 && [i.mx, i.mz, i.yaw, i.pitch, i.dt].every(Number.isFinite)) p.queue.push({ ...i, mx: clamp(i.mx, -1, 1), mz: clamp(i.mz, -1, 1), dt: clamp(i.dt, 0, 0.1) }); return;
       case 'console': Console.run(this, p, c.text); return;
@@ -291,6 +293,7 @@ export class World {
       case 'light': this.toggleLight(p, c.on); return;
       case 'camera': p.zoom = 1; p.camera = c.raised && !!p.g.hands && ['camera', 'video', 'scanner'].includes(defs(p.g.hands.itemId)?.device?.kind ?? ''); if (!p.camera) this.stopRecording(p); return;
       case 'capture': this.capture(p, c.on); return;
+      case 'emote': Emotes.start(this, p, c.id); return;
       case 'showid': p.idShown = this.time + 5; return;
       case 'sort': { const box = this.container(p, c.ref); if (box) { if (!this.sort(box)) this.toast(p, 'It is packed too tightly to rearrange. Nothing was moved.', 'warn'); this.touchInv(p); this.touchBase(); } return; }
       case 'putdown': this.putdown(p, c.x, c.z, c.rot); return;
@@ -592,9 +595,9 @@ export class World {
     if (p.state !== 'alive') { if (p.state === 'downed') p.bleedout -= amount * 0.4; return; }
     if (!quiet) amount *= 1 - Gear.stats(p).armor;
     p.g.health -= amount; p.lastHurt = this.time;
-    if (!quiet) { p.hiding = null; this.endAction(p); this.emit(p, { e: 'hurt', amount, ...(from ? { from } : {}) }); this.sound('hurt', p.m.room, p.m.x, p.m.z, 0.8); p.g.sanity = Math.max(0, p.g.sanity - amount * 0.12); }
+    if (!quiet) { p.hiding = null; p.emote = null; this.endAction(p); this.emit(p, { e: 'hurt', amount, ...(from ? { from } : {}) }); this.sound('hurt', p.m.room, p.m.x, p.m.z, 0.8); p.g.sanity = Math.max(0, p.g.sanity - amount * 0.12); }
     if (p.g.health <= 0) {
-      p.g.health = 0; p.state = 'downed'; p.hiding = null; p.downCause = from ?? 'exhaustion'; const solo = this.players.size === 1; p.bleedout = solo ? 14 : 60;
+      p.g.health = 0; p.state = 'downed'; p.hiding = null; p.emote = null; p.downCause = from ?? 'exhaustion'; const solo = this.players.size === 1; p.bleedout = solo ? 14 : 60;
       this.endAction(p); p.camera = false; this.stopRecording(p); this.releaseHelpers(p); if (p.carrying) this.putdown(p); this.closeBox(p); p.station = null;
       this.sound('down', p.m.room, p.m.x, p.m.z); for (const q of this.players.values()) if (q !== p) this.toast(q, `${p.name} is down.`, 'bad');
     }
@@ -739,7 +742,7 @@ export class World {
     const run = this.run, pr = room.props.find(o => o.id === pid); if (!run || !pr) return;
     let box = run.boxes.get(pid);
     if (!box) {
-      const c: Container = { w: 5, h: pr.loot === 'armory' ? 8 : 4, items: [] };
+      const c: Container = { w: 5, h: pr.loot === 'armory' || pr.loot === 'kit' ? 8 : 4, items: [] };
       const won = Jobs.prizeOf(run, pid); if (!pr.looted) for (const [id, n] of won ? this.winnings(won) : this.rollLoot(run, pr.loot as LootContainerKind, room.depth)) insert(c, defs, this.make(id, n), this.time, () => this.uid());
       for (const it of c.items) this.wear(it, run);
       box = { id: pid, room: room.id, x: pr.x, z: pr.z, title: Jobs.prizeOf(run, pid)?.name ?? pr.kind.replaceAll('_', ' '), c, user: null, userUntil: 0 }; run.boxes.set(pid, box);
@@ -935,6 +938,7 @@ export class World {
     while (p.queue.length && p.budget > 0) {
       const i: InputCmd = p.queue.shift()!; p.budget -= i.dt; p.ack = i.seq;
       if (p.state === 'downed') { i.sprint = false; i.crouch = true; }
+      if (p.emote && Emotes.moved(p, i)) p.emote = null;
       if (p.hiding) { p.leaving = Math.abs(i.mx) + Math.abs(i.mz) > 0.3 ? p.leaving + i.dt : 0; if (p.leaving > 0.35) { p.hiding = null; p.leaving = 0; } } // walking off is a way out too
       const res = stepMovement(p.m, i, this.env(p)); moved += res.moved;
       if (res.jumped) p.stamina = Math.max(0, p.stamina - 6);
@@ -951,6 +955,7 @@ export class World {
       const a = p.action; if (!a.walk && dist(a.x, a.z, p.m.x, p.m.z) > 0.7) this.endAction(p);
       else if (this.time - a.start >= a.dur) { p.action = null; a.done(); }
     }
+    Emotes.tick(this, p);
     const run = this.run?.rooms.has(p.m.room) ? this.run : null, r = this.roomOf(p.m.room)!, q = run?.floor.quirks ?? [], D = this.save.difficulty;
     // footsteps and voices carry
     p.stepAcc += moved;
@@ -1080,11 +1085,11 @@ export class World {
         health: g.health, food: g.food, water: g.water, stamina: p.stamina, weight: w, cap: WEIGHT_CAP, speed: this.speed(p), canSprint: this.canSprint(p), sick: g.sick > 0, breath: p.breath,
         corruption: { sanity: clamp((62 - g.sanity) / 62), stability, proximity: clamp(p.prox), health: clamp((45 - g.health) / 45), base: hubSide && this.power.state !== 'ok' ? (this.power.state === 'blackout' ? 0.35 : 0.12) : 0 },
         signal, action: p.action ? { label: p.action.label, start: p.action.start, dur: p.action.dur, ...(p.action.item ? { item: p.action.item } : {}) } : null, cord: p.cord, hands: g.hands, carrying: p.carrying ? { itemId: p.carrying.itemId, condition: p.carrying.condition } : null,
-        wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, ...(p.station === 'selector' ? { route: Route.view(this) } : {}), hiding: !!p.hiding, isHost: p.isHost,
+        wear: Gear.worn(p), look: g.look, filter: Gear.filterLeft(p), badAir: p.bad > 0, light: p.light, camera: p.camera, recording: p.recording?.total ?? 0, frame: p.frame, open: p.open, station: p.station, ...(p.station === 'selector' ? { route: Route.view(this) } : {}), hiding: !!p.hiding, ...Emotes.view(p), isHost: p.isHost,
       },
       players: [...[...this.players.values()].filter(o => o !== p && !(iso || this.isolated(o) && !hubSide)).map(o => ({
         id: o.id, name: o.name, hue: o.hue, room: o.m.room, x: o.m.x, z: o.m.z, yaw: o.m.yaw, pitch: o.m.pitch, crouch: o.m.crouch || !!o.hiding, ...((o.m.y ?? 0) > 0.01 ? { y: o.m.y! } : {}), state: o.state, hands: o.action?.item ?? o.g.hands?.itemId ?? null, light: o.light,
-        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, hiding: !!o.hiding, ...(o.hiding ? { spot: o.hiding } : {}),
+        radio: this.hasRadio(o) && this.hasRadio(p) && this.covered(o) && this.covered(p) && run?.floor.radio !== 'blocked', camera: o.camera, carrying: o.carrying?.itemId ?? null, ...(o.cord ? { cord: o.cord.uid } : {}), carryHelper: !!o.helping, moving: o.moving, swing: o.swing, idShown: o.idShown, talking: o.talking, wear: Gear.worn(o), look: o.g.look, act: o.recording ? 'film' : o.action?.kind ?? null, ...(o.action?.item ? { using: o.action.item } : {}), hiding: !!o.hiding, ...(o.hiding ? { spot: o.hiding } : {}), ...Emotes.view(o),
       })), ...p.phantoms.players],
       entities: [...[...(run?.entities ?? []), ...this.breach].filter(e => vis.has(e.room)).map(e => ({ id: e.id, def: e.def.id, room: e.room, x: e.x, z: e.z, yaw: e.yaw, state: e.state, heat: e.heat, phase: e.phase, ...(e.disguise ? { disguise: e.disguise } : {}) })), ...p.phantoms.entities],
       ground: [
