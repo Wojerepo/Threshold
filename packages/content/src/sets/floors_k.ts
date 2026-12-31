@@ -2,4 +2,6 @@
 import type { FloorDef } from '@threshold/shared';
 import { level_235 } from './k/level_235.ts';
 import { level_249 } from './k/level_249.ts';
-export const FLOORS_K: FloorDef[] = [level_235, level_249];
+import { level_251 } from './k/level_251.ts';
+import { level_288 } from './k/level_288.ts';
+export const FLOORS_K: FloorDef[] = [level_235, level_249, level_251, level_288];
