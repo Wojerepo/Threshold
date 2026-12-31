@@ -29,7 +29,7 @@ export const JUMP = 5, GRAVITY = 13.5;
 const STEP = 0.2, PERCH = 1.5, BODY = 1.72;
 const topOf = (c: Obb) => c.y + c.h;
 /** Too tall to stand on, or higher than the feet: it is in the way. */
-const blocks = (c: Obb, y: number) => { const t = topOf(c); return (t > PERCH && !c.foot?.high) || t > y + STEP; };
+const blocks = (c: Obb, y: number) => { const t = topOf(c); return (t > PERCH && !c.foot?.high && !c.foot?.bounce) || t > y + STEP; };
 /** Height of whatever is underfoot. */
 export function groundAt(sets: readonly (readonly Obb[])[], x: number, z: number, y: number): number {
   const c = underfoot(sets, x, z, y); return c ? topOf(c) : 0;

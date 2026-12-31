@@ -7,7 +7,7 @@ const room = roomsFor(288), INLAND = { outdoor: true, dark: true, cover: 'grass'
 const sea = (d: number) => ({ outdoor: true, dark: true, cover: 'dune' as const, water: { depth: 0.9, dark: true, rect: { x: 0, z: d / 2 - 11, w: 90, d: 22 } } });
 /** Every light the sky used to have. They are all wired up still. */
 const sky = (b: RoomBuilder) => { b.put('star_sky', 0, 0); for (const x of [-0.25, 0.25]) for (const z of [-0.25, 0.25]) b.light(x * b.w, z * b.d, { kind: 'street', y: 8.8, color: 0xc4d4ff, intensity: 0.75, range: 40 }); return b; };
-const shore = (b: RoomBuilder) => { sky(b).wall('s', 'sea_beyond', 0, { y: 0.9 }); for (let i = 0; i < 7; i++) b.put('star_plankton_buoy', -36 + i * 12, b.d / 2 - 6 - ((i * 5) % 11), i % 2); for (let i = 0; i < 9; i++) { const x = -36 + ((i * 31.7) % 72); if (Math.abs(x) > 4) b.put('star_palm', x, -b.d / 2 + 6 + ((i * 7.3) % 7), i); } return b; };
+const shore = (b: RoomBuilder) => { sky(b).wall('s', 'sea_beyond', 0, { y: 0.9 }); for (let i = 0; i < 7; i++) b.put('star_plankton_buoy', (i - 3) * (b.w / 7.6), b.d / 2 - 6 - ((i * 5) % 11), i % 2); for (let i = 0; i < 9; i++) { const x = -b.w / 2 + 3 + ((i * 31.7) % (b.w - 6)); if (Math.abs(x) > 4) b.put('star_palm', x, -b.d / 2 + 6 + ((i * 7.3) % 7), i); } return b; };
 const grove = (b: RoomBuilder, n: number) => { sky(b); for (let i = 0; i < n; i++) { const a = i * 2.39996, r = Math.sqrt((i + 1.4) / (n + 2)) * Math.min(b.w, b.d) * 0.47, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 2.2) continue; b.put(i % 3 ? 'star_palm' : 'camp_pine', x, z, i); if (i % 2) b.put('star_fern', x + 1.4, z + 0.8); } return b; };
 const DIM = { kind: 'bulb' as const, color: 0xffe0b0, intensity: 0.9 };
 
