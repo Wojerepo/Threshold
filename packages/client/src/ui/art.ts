@@ -132,12 +132,17 @@ const RENDERED = /^item\.(gear|pack)\./, base = './art/icons/', missing = new Se
 let haveArt = false; const waiting: (() => void)[] = [];
 /** Called once if rendered pictures turn out to be available, so open panels can redraw. */
 export const onItemArt = (fn: () => void) => { waiting.push(fn); };
-export function probeItemArt() { const i = new Image(); i.onload = () => { haveArt = true; for (const w of waiting) w(); }; i.src = `${base}item.gear.mask_half.webp`; }
+export function probeItemArt() { const i = new Image(); i.onload = () => { haveArt = true; for (const w of waiting) w(); }; i.src = `${base}item.gear.mask_half.webp`;
+  void fetch('./art/item-pictures.json').then(r => (r.ok ? r.json() as Promise<Pictures> : null)).then(j => { if (j?.pics) { models = j; for (const w of waiting) w(); } }).catch(() => undefined);
+}
+/** Everything that is not worn and has no drawing: photographed from its model by tools/item-pictures.cjs, all in one file. */
+interface Pictures { of: Record<string, number>; pics: string[] }
+let models: Pictures | null = null;
 
 /** The picture of an item, sized by its container. */
 export function itemArt(itemId: string, def: ItemDef | undefined): Element {
   if (!def) return lineIcon(itemId, def, 'ico pic');
-  const alt = drawing(def), plain = () => (alt ? h('img', { class: 'pic', src: alt, alt: '', draggable: 'false' }) : lineIcon(itemId, def, 'ico pic'));
+  const n = models?.of[itemId], alt = drawing(def) ?? (n === undefined ? null : models!.pics[n]!), plain = () => (alt ? h('img', { class: 'pic', src: alt, alt: '', draggable: 'false' }) : lineIcon(itemId, def, 'ico pic'));
   if (!haveArt || !RENDERED.test(itemId) || missing.has(itemId)) return plain();
   const img = h('img', { class: 'pic', src: `${base}${itemId}.webp`, alt: '', draggable: 'false' });
   img.addEventListener('error', () => { missing.add(itemId); img.replaceWith(plain()); }, { once: true });

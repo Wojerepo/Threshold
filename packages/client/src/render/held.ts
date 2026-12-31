@@ -11,7 +11,7 @@ export type Held = 'light' | 'lantern' | 'radio' | 'camera' | 'camcorder' | 'sca
 const kinds = new Map<string, Held>();
 export function heldKind(id: string): Held {
   let k = kinds.get(id); if (k) return k; const d = itemDef(id), f = itemFile(id) ?? '';
-  k = /flashlight|meg_lamp|search_lamp/.test(id + f) ? 'light' : /lantern/.test(id + f) ? 'lantern' : /tech\.radio/.test(id) ? 'radio' : /video_camera|camcorder/.test(id) ? 'camcorder' : d?.device?.kind === 'camera' ? 'camera' : d?.device?.kind === 'scanner' ? 'scanner'
+  k = /flashlight|_lamp|penlight/.test(id + f) ? 'light' : /lantern/.test(id + f) ? 'lantern' : /tech\.radio/.test(id) ? 'radio' : /video_camera|camcorder/.test(id) ? 'camcorder' : d?.device?.kind === 'camera' ? 'camera' : d?.device?.kind === 'scanner' ? 'scanner'
     : d?.weapon?.kind === 'gun' ? (/long_gun|rifle|shotgun|carbine|musket|double_barrel|sawn_off|submachine|kalthoff|nail_gun|crossbow/.test(id + f) ? 'rifle' : 'pistol') : /extinguisher/.test(id + f) ? 'tank' : /pole|spear|hook$/.test(id + f) ? 'pole' : /fire_axe|sledge|\bbat\b|weapon\.bat|machete_long|halberd/.test(id) ? 'axe' : d?.weapon?.kind === 'melee' || /crowbar|wrench|hammer|torch/.test(id) ? 'melee' : /fuel_can|jug|first_aid|toolbox|repair_kit/.test(id) ? 'hang' : /document|report|notes|newspaper|blueprint|map/.test(id) ? 'paper' : 'small';
   if (d) kinds.set(id, k); return k;
 }

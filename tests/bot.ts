@@ -4,7 +4,7 @@ import { itemDef } from '@threshold/content';
 import { World, nav, wayBack } from '@threshold/sim';
 export interface BotStats { rooms: number; searched: number; value: number; deaths: number; extracted: boolean; seconds: number; minSanity: number; endFood: number; endWater: number; weight: number; reason: string }
 export class Bot {
-  seq = 0; w: World; id: string; visited = new Set<string>(); done = new Set<string>(); stuck = 0; lastX = 0; lastZ = 0; goal: { door?: DoorInst; x: number; z: number } | null = null; blockedDoors = new Map<string, number>(); sprint = false;
+  seq = 0; w: World; id: string; visited = new Set<string>(); done = new Set<string>(); stuck = 0; lastX = 0; lastZ = 0; goal: { door?: DoorInst; x: number; z: number } | null = null; blockedDoors = new Map<string, number>(); sprint = false; want = ''; wanted = 0;
   constructor(w: World, id = 'bot', name = 'Bot') { this.w = w; this.id = id; const r = w.join(id, `key-${id}`, name, w.players.size === 0); if (!r.ok) throw new Error(r.reason); }
   get p() { return this.w.players.get(this.id)!; }
   cmd(c: Command) { this.w.command(this.id, c); }
@@ -20,6 +20,8 @@ export class Bot {
     const use = (k: 'food' | 'water' | 'health') => { const it = all.filter(i => (itemDef(i.itemId)?.use?.[k] ?? 0) > 4 && freshness(i, itemDef(i.itemId), this.w.time) > 0).sort((a, b) => (itemDef(a.itemId)!.use!.sick ?? 0) - (itemDef(b.itemId)!.use!.sick ?? 0))[0]; if (it) this.cmd({ t: 'use', uid: it.uid }); return !!it; };
     if (p.g.water < 45 && use('water')) return; if (p.g.food < 45 && use('food')) return; if (p.g.health < 50) use('health');
   }
+  /** Something in plain sight that cannot be got at from here is left behind after a while. */
+  tired(id: string, dt: number) { if (this.want !== id) { this.want = id; this.wanted = 0; } return (this.wanted += dt) > 14; }
   /** One decision step on an expedition. `turnBack` = seconds after which to head home. */
   step(dt: number, turnBack: number) {
     const w = this.w, p = this.p, run = w.run; if (!run || p.state !== 'alive') { this.idle(dt); return; }
@@ -32,8 +34,8 @@ export class Bot {
     const home = run.t > turnBack || w.weight(p) > 24 || p.g.health < 35; this.sprint = home || p.prox > 0.4;
     if (home) { const b = wayBack(run.rooms, run.start).get(r.id); this.door(r.doors[!b || b.door < 0 ? 0 : b.door]!, r, dt); return; }
     if (p.open) { const box = run.boxes.get(p.open.slice(5)); for (const it of [...(box?.c.items ?? [])]) { this.cmd({ t: 'move', from: p.open, uid: it.uid, to: 'backpack' }); if (box!.c.items.includes(it)) this.cmd({ t: 'move', from: p.open, uid: it.uid, to: 'rig' }); } this.cmd({ t: 'cancel' }); }
-    const g = run.ground.find(g => g.room === r.id && !this.done.has(g.id)); if (g) { if (dist(p.m.x, p.m.z, g.x, g.z) < 1.6 || this.stuck > 3) { this.done.add(g.id); this.stuck = 0; this.cmd({ t: 'interact', target: { kind: 'ground', id: g.id } }); } else this.walk(g.x, g.z, dt); return; }
-    const pr = r.props.find(q => q.loot && !q.looted && !q.locked && !this.done.has(q.id)); if (pr) { if (dist(p.m.x, p.m.z, pr.x, pr.z) < 1.4 + Math.max(propDef(pr.kind).w, propDef(pr.kind).d) / 2 || this.stuck > 3) { this.done.add(pr.id); this.stuck = 0; this.cmd({ t: 'interact', target: { kind: 'prop', id: pr.id } }); } else this.walk(pr.x, pr.z, dt); return; }
+    const g = run.ground.find(g => g.room === r.id && !this.done.has(g.id)); if (g) { if (dist(p.m.x, p.m.z, g.x, g.z) < 1.6 || this.stuck > 3 || this.tired(g.id, dt)) { this.done.add(g.id); this.stuck = 0; this.cmd({ t: 'interact', target: { kind: 'ground', id: g.id } }); } else this.walk(g.x, g.z, dt); return; }
+    const pr = r.props.find(q => q.loot && !q.looted && !q.locked && !this.done.has(q.id)); if (pr) { if (dist(p.m.x, p.m.z, pr.x, pr.z) < 1.4 + Math.max(propDef(pr.kind).w, propDef(pr.kind).d) / 2 || this.stuck > 3 || this.tired(pr.id, dt)) { this.done.add(pr.id); this.stuck = 0; this.cmd({ t: 'interact', target: { kind: 'prop', id: pr.id } }); } else this.walk(pr.x, pr.z, dt); return; }
     const ds = r.doors.filter(d => doorPassable(d) && d.kind !== 'threshold').sort((a, b) => (+this.visited.has(a.to!.room) * 9 + (this.blockedDoors.get(`${r.id}:${a.i}`) ?? 0)) - (+this.visited.has(b.to!.room) * 9 + (this.blockedDoors.get(`${r.id}:${b.i}`) ?? 0)));
     const d = this.goal?.door && r.doors.includes(this.goal.door) && doorPassable(this.goal.door) ? this.goal.door : ds[0]; if (!d) { this.idle(dt); return; }
     if (this.goal?.door !== d) { this.goal = { door: d, x: 0, z: 0 }; const k = `${r.id}:${d.i}`; this.blockedDoors.set(k, (this.blockedDoors.get(k) ?? 0) + 1); } if (this.stuck > 6) { this.goal = null; this.stuck = 0; return; }

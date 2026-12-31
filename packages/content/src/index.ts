@@ -8,6 +8,7 @@ import { FURNITURE as BASE_FURNITURE } from './furniture.ts';
 import { FLOOR_EVENTS, FLOOR_JOBS } from './jobs.ts';
 import { ARMOUR } from './armour.ts';
 import { ARMS, ARMORY } from './arms.ts';
+import { armsRooms, KIT } from './caches.ts';
 import { FURNITURE_MORE, placeFinds } from './furniture_more.ts';
 import { GEAR as BASE_GEAR } from './gear.ts';
 import { GEAR_MORE } from './gear_more.ts';
@@ -31,7 +32,7 @@ const HINT_SHARE = 0.4;
  */
 export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
   const authored = new Set<string>();
-  for (const f of floors) for (const t of Object.values(f.loot)) for (const e of t ?? []) authored.add(e.id);
+  for (const f of floors) for (const [k, t] of Object.entries(f.loot)) if (k !== 'armory') for (const e of t ?? []) authored.add(e.id); // an armory lists every gun there is; that says nothing about where else one turns up
   return floors.map(f => {
     const add: Partial<Record<LootContainerKind, LootEntry[]>> = {};
     for (const it of items) {
@@ -48,7 +49,8 @@ export function finishFloors(floors: FloorDef[], items: ItemDef[]): FloorDef[] {
       const want = extra.reduce((a, e) => a + e.weight * mean, 0), scale = mean * Math.min(1, (total * HINT_SHARE) / want);
       loot[k] = [...base, ...extra.map(e => ({ ...e, weight: +(e.weight * scale).toFixed(4) }))];
     }
-    const modules = f.modules.map(m => ({
+    loot.armory ??= ARMORY; loot.kit ??= KIT;
+    const modules = [...f.modules, ...armsRooms(f)].map(m => ({
       ...m,
       props: m.props.map(p => {
         const subject = p.subject ?? PROP_SUBJECTS[p.kind], haul = p.haul ?? (p.noHaul ? undefined : PROP_HAULS[p.kind]);

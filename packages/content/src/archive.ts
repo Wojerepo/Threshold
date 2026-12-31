@@ -131,7 +131,13 @@ export const resourceArchive = (items: ItemDef[]): ArchiveDef[] => {
 };
 
 /** Room entries written by hand win over generated ones. Keyed by archive id. */
-export const ROOM_ARCHIVE_OVERRIDES: Record<string, Partial<Pick<ArchiveDef, 'title' | 'partial' | 'full' | 'rp'>>> = {};
+export const ROOM_ARCHIVE_OVERRIDES: Record<string, Partial<Pick<ArchiveDef, 'title' | 'partial' | 'full' | 'rp'>>> = {
+  'archive.room.arms_cage': { title: 'Rifle Store', partial: 'A locked cage of rifles in a place that has never had a war.', full: 'Every rifle is signed for in the same hand, one line each, dated the same day. The number of names is one more than the number of rifles. No unit, no flag, no country.', rp: 16 },
+  'archive.room.quartermaster': { title: 'Quartermaster', partial: 'Uniforms, folded, on shelves.', full: 'Every size there is, and two there are not. The counter has a bell. The ledger ends halfway down a page with the words "issued to myself".', rp: 16 },
+  'archive.room.checkpoint': { title: 'Checkpoint', partial: 'Sandbags and wire across a room with one way in and one way out.', full: 'Whoever held this was facing both ways. The log lists everything that asked to pass. Most of the entries are the same person.', rp: 17 },
+  'archive.room.billet': { title: 'Billet', partial: 'Army cots, made up and never slept in.', full: 'The blankets are squared off and the stove is laid. A duty roster gives four names for tonight. It has given the same four for as long as anyone has been filming.', rp: 16 },
+  'archive.room.dump': { title: 'Ammunition Point', partial: 'Boxes of cartridges under a net, indoors.', full: 'The net is to hide it from above. There is nothing above but the ceiling, and somebody has drawn an eye on the ceiling.', rp: 17 },
+};
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = <T>(xs: readonly T[], seed: string): T => xs[hash(seed) % xs.length]!;
