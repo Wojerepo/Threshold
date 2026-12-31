@@ -168,8 +168,12 @@ void main(){
 #else
   if(aMat.y>.5) vC.a*=uLv[int(aMat.y+.5)];
 #ifdef USE_INSTANCING
+#ifndef CUT
+  p=(instanceMatrix*vec4(p,1.)).xyz; n=mat3(instanceMatrix)*n;
+#else
   { float up=max(p.y,0.); p=(instanceMatrix*vec4(p,1.)).xyz; n=normalize(mat3(instanceMatrix)*n+vec3(0.,1.6,0.)); // growth: lit from above, bent by the wind
     float gust=vn(p.xz*.11+vec2(uTime*.55,uTime*.2)); p.xz+=vec2(.8,.35)*(gust-.35+.12*sin(uTime*3.1+p.x*2.3+p.z*1.7))*up*up*.55; }
+#endif
 #endif
 #endif
   vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n;
