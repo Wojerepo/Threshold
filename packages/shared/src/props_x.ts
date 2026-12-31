@@ -33,4 +33,8 @@ export const PROPS_X = {
   home_lamp_paper: p(0.35, 0.35, 1.25, false, { haul: 'furniture.lamp.paper' }),
   home_lamp_tripod: p(0.8, 0.8, 1.7, false, { haul: 'furniture.lamp.work' }),
   home_lamp_candles: p(0.3, 0.3, 0.22, false, { haul: 'furniture.lamp.candles' }),
+  // what soldiers leave behind
+  kit_shelf: p(1.7, 0.5, 1.95, true, { loot: 'kit' }),
+  kit_bags: p(1.25, 0.8, 0.6, true, { loot: 'kit' }),
+  kit_stove: p(0.55, 0.55, 2.1),
 } satisfies Record<string, PropDef>;

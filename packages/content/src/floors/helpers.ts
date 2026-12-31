@@ -236,6 +236,7 @@ export const BASE = {
   poolbin: [['component.cloth', 10], ['junk.toy', 7], ['weapon.chlorine', 4], ['water.purification_tabs', 5], ['weapon.pool_hook', 3], ['junk.empty_bottle', 6]],
   mailbox: [['junk.old_newspaper', 14], ['research.document_page', 7], ['junk.keycard', 2], ['junk.toy', 2]],
   armory: [['ammo.pistol', 9, 0, 4, 12], ['ammo.rimfire', 7, 0, 8, 24], ['ammo.shells', 6, 0, 3, 8], ['ammo.revolver', 6, 0, 4, 10], ['weapon.pocket_pistol', 2], ['weapon.compact_pistol', 1.5], ['weapon.single_shotgun', 1.5], ['weapon.trench_knife', 2], ['weapon.riot_baton', 2], ['medical.bandage', 4, 0, 1, 2]],
+  kit: [['food.mre', 9], ['water.canteen', 7], ['gear.boots_combat', 4], ['gear.helmet_steel', 4], ['gear.jacket_field', 4], ['gear.mask_surplus', 4], ['medical.field_dressing', 6], ['tool.gun_oil', 4], ['power.battery', 5], ['junk.dog_tags', 4]],
   floor: [['junk.paperclips', 9], ['junk.empty_bottle', 9], ['junk.old_newspaper', 8], ['food.spoiled_mush', 4], ['component.scrap', 5]],
 } satisfies Record<LootContainerKind, Loot[]>;
 export const wiki = (n: number) => `https://backrooms.fandom.com/wiki/Level_${n}`;

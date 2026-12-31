@@ -59,3 +59,6 @@
 57. **The shop is a catalogue, not a raffle.** Ordinary things are nearly always there, good ones now and then, and a few are cheap today. It never sells at a price you could resell above.
 58. **Levels ask for things and do things.** Jobs and hazards are plain data on a floor, placed and run by one small engine, and a test plays every one of them.
 59. **Letting go is a choice.** Holding the key while bleeding out ends the wait.
+60. **Soldiers came through everywhere.** Any floor can hold one of five army rooms, rare like the M.E.G. ones, rolled on its own dice so known layouts do not move. No flag and no unit: nobody knows whose army it was.
+61. **Guns stay in ordinary places.** An armory lists every gun, so it no longer counts as "placed by hand" when loot is spread, and a test keeps them in drawers, lockers and cars.
+62. **What is in your hands loads first,** ahead of anything in the room.
