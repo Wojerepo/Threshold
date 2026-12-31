@@ -2,6 +2,7 @@
  * THRESHOLD renderer. Every room keeps its own coordinate space; seeing through a door means moving the camera into the
  * next room's space and drawing it inside a stencil mask of the opening. Nothing is ever placed in a shared world frame.
  */
+import { who } from './places_k.ts';
 import * as THREE from 'three';
 import { OUTLET_PLUGS, plugsIn,
   BUILD_GRID, DIG, DOOR_H, DOOR_W, clamp, clearLine, emoteDef, wrapAngle, type EmoteView, defaultSettings, doorPassable, doorPos, hashString, lerp, portalTransform, propDef, rotY, waterDepthAt,
@@ -105,7 +106,7 @@ class Renderer implements IRenderer {
 
   // ------------------------------------------------------------------ frame
   render(view: GameView) {
-    if (this.lost) return; if (this.canvas.clientWidth && (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h)) this.resize();
+    if (this.lost) return; who.name = view.players.find(p => p.id === view.self.id)?.name ?? who.name; if (this.canvas.clientWidth && (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h)) this.resize();
     const s = this.set, dt = clamp(view.dt, 0, 0.1), C = view.self.corruption; this.time = view.t; this.tick += dt; this.frame++;
     this.transit = Math.max(0, this.transit - dt / 0.12 * (this.transit > 0.6 ? 0.8 : 1)); this.hurt = Math.max(0, this.hurt - dt * 1.8); this.punch = Math.max(0, this.punch - dt * 5.5); this.blows = this.blows.filter(q => this.time - q.at < 0.8); for (const f of this.flashes) f.life -= dt; this.flashes = this.flashes.filter(f => f.life > 0);
     const run = view.run, bo = run?.blackout && view.rooms.get(view.pose.room)?.floorId !== 'hub'; this.power += ((bo ? 0 : 1) - this.power) * Math.min(1, dt * (bo ? 9 : 3)); const ps = view.base?.power.state, hp = ps === 'blackout' ? 0.03 : view.base?.breakers.includes('main') ? 0.08 : ps === 'brownout' ? 0.55 : 1; this.hubPower += (hp - this.hubPower) * Math.min(1, dt * 5);

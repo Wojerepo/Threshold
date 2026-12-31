@@ -1,6 +1,6 @@
 import type { Wall, PropKind, LightPlacement, RoomFeatures } from './content-types.ts';
 import { clamp, rotY, wrapAngle } from './math.ts';
-import { propDef } from './props.ts';
+import { propDef, type Footing } from './props.ts';
 
 export const DOOR_W = 1.5;
 export const DOOR_H = 2.2;
@@ -63,10 +63,10 @@ export function portalTransform(a: RoomInst, ai: number, b: RoomInst, bi: number
   };
 }
 
-export interface Obb { x: number; z: number; hw: number; hd: number; rot: number; h: number; y: number }
+export interface Obb { x: number; z: number; hw: number; hd: number; rot: number; h: number; y: number; foot?: Footing }
 export function propObb(p: { kind: string; x: number; z: number; y?: number; rot: number }): Obb {
   const d = propDef(p.kind);
-  return { x: p.x, z: p.z, hw: d.w / 2, hd: d.d / 2, rot: p.rot, h: d.h, y: p.y ?? 0 };
+  return { x: p.x, z: p.z, hw: d.w / 2, hd: d.d / 2, rot: p.rot, h: d.h, y: p.y ?? 0, ...(d.foot ? { foot: d.foot } : {}) };
 }
 /** Solid colliders of a room excluding the outer walls (those are handled analytically with door gaps). */
 export function roomColliders(room: RoomInst): Obb[] {

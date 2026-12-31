@@ -135,7 +135,7 @@ function patrol(w: World, run: Run, e: Entity, dt: number, stay = false) {
   if (left === Infinity) e.goal = null;
 }
 function attack(w: World, run: Run, e: Entity, p: Player, mult = 1) {
-  if (e.cd > 0) return;
+  if (e.cd > 0 || (p.m.y ?? 0) > Math.max(1.6, e.def.height + 0.2)) return; // out of its reach, overhead or up on something
   e.cd = e.def.attackCooldown; w.hurt(p, e.def.damage * mult, e.def.name);
   w.sound('hit', e.room, e.x, e.z, 1);
 }
