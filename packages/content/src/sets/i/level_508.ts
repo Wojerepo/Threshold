@@ -1,0 +1,46 @@
+import type { FloorDef } from '@threshold/shared';
+import { anomaly, roomsFor, stock, type RoomBuilder } from '../../floors/helpers.ts';
+import { fringe } from '../g/common.ts';
+import { NIGHT, page, prize, RATIONS } from './common.ts';
+
+const room = roomsFor(508);
+const field = (b: RoomBuilder, gates: string) => fringe(b, gates, 'corn_row', 4, 2.4, 1.25);
+/** Rows of corn: [x, z, how many, along]. x and z are the middle of the first piece. */
+const rows = (b: RoomBuilder, list: [number, number, number, 'x' | 'z'][]) => { for (const [x, z, n, a] of list) for (let i = 0; i < n; i++) b.put('corn_row', x + (a === 'x' ? i * 4 : 0), z + (a === 'z' ? i * 4 : 0), a === 'x' ? 0 : 1); return b; };
+
+export const level_508: FloorDef = {
+  id: 'floor.level_508', number: 508, name: 'Level 508', subtitle: 'The Corn Maze', status: 'active',
+  summary: 'Dead corn, higher than you can reach, and dirt tracks between it. It was afternoon when the first people came. You will hear someone walking one row over. They stop a moment after you do.',
+  danger: 3, techEra: 'Harvest, abandoned',
+  palette: { wall: 0x5a4a30, wall2: 0x46391f, floor: 0x6a5438, ceiling: 0x020202, trim: 0x4a3c28, accent: 0xff9a40, light: 0xffe0b0, fog: 0x100c08, fogDensity: 0.03, ambient: 0.2, grade: { tint: 0xfff0dc, sat: 0.86, contrast: 1.18 }, wallTex: 'field', floorTex: 'rock', ceilTex: 'sky', sky: { top: 0x030305, low: 0x120d0a, stars: 0.12, far: 'plain' } },
+  ambience: { hum: 0, hvac: 0, drip: 0, wind: 0.7, machinery: 0, water: 0, tone: 43, reverb: 0.02, footstep: 'rock', oneshots: ['creak', 'distant_steps', 'whisper', 'flutter', 'dog'] },
+  quirks: ['no_live_shift'], rooms: { min: 12, max: 16 }, runSeconds: 1320, powerCost: 31,
+  modules: [
+    room('threshold', 'Where You Stopped Running', [36, 36, 5], 'n0 s0 e-6', b => rows(field(b, 'n0 s0 e-6'), [[-10, 4, 2, 'x'], [6, 6, 2, 'x'], [-6, -8, 2, 'z']]).put('stake_lantern', 2, -10).put('corn_flat', 0, -3).put('corn_flat', 1, 8, 1).put('crate', 8, -3).put('backpack_abandoned', -3, 9).put('barrel', 10, -9), { role: 'threshold', features: NIGHT }),
+    room('crossroads', 'Four Tracks', [40, 40, 5], 'n0 s0 e0 w0', b => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.put('corn_row', sx * 4.6, sz * 3.6).put('corn_row', sx * 8.6, sz * 3.6).put('corn_row', sx * 3.2, sz * 6.4, 1).put('corn_row', sx * 3.2, sz * 10.4, 1); } return field(b, 'n0 s0 e0 w0').put('scarecrow', 0.6, 0.4, 1).put('corn_flat', -1, 5).put('corn_flat', 6, 0.4, 1).put('suitcase', -9, 0.8).put('corpse', 0.9, -12); }, { doc: true, weight: 1.6, features: NIGHT }),
+    room('maze', 'The Maze', [44, 44, 5], 'n-10 s10 e4', b => rows(field(b, 'n-10 s10 e4'), [[-6, -12, 4, 'x'], [-12, -8, 3, 'z'], [-8, -4, 3, 'x'], [6, -8, 3, 'z'], [-6, 4, 3, 'z'], [0, 8, 2, 'x'], [12, -8, 2, 'z'], [-14, 10, 2, 'x'], [14, 8, 1, 'x']]).put('corn_flat', -10, -16).put('corn_flat', 0, 0.5, 1).put('crate', -2, 10.6).put('stake_lantern', 9.4, -14).put('barrel', -16, 4).put('corpse', 2, 14, 1), { doc: true, weight: 2.4, features: NIGHT }),
+    room('narrow_row', 'One Row Over', [14, 44, 5], 'n0 s0', b => { for (const x of [-2.4, 2.4]) for (let z = -16; z <= 16; z += 4) b.put('corn_row', x + (z % 8 ? 0.3 : 0), z, 1); return field(b, 'n0 s0').put('corn_flat', 0, -6).put('corn_flat', 0.2, 9, 1).put('suitcase', 0.7, 2); }, { weight: 1.9, features: { ...NIGHT, narrow: true } }),
+    room('cut_field', 'Half Harvested', [56, 60, 5], 'n-8 s8', b => rows(b, [[-26, -20, 6, 'x'], [-4, -20, 4, 'z'], [6, 12, 5, 'x']]).put('harvester', -8, 4, 2).scatter('corn_flat', 22).put('irrigation_rig', 14, -8, 1).put('crate', -14, 14).put('barrel', -4, 11).put('corpse', -8, 10.6).put('stake_lantern', 10, 20).scatter('rock', 4), { doc: true, weight: 1.5, features: NIGHT }),
+    room('rig', 'The Rig', [52, 50, 5], 'n10 s-10 w0', b => rows(field(b, 'n10 s-10 w0'), [[-14, -12, 3, 'x'], [8, -12, 2, 'z'], [-4, 14, 4, 'x']]).put('irrigation_rig', -12, 0).put('irrigation_rig', 0, 0).put('irrigation_rig', 12, 0).put('water_tank', 20, 6).put('barrel', 18.6, 7).put('corn_flat', -4, 4).put('corn_flat', 6, -5, 1).put('stake_lantern', -15, 6).put('crate', 4, 8), { weight: 1.4, minDepth: 1, features: NIGHT }),
+    room('cribs', 'The Cribs', [46, 44, 5], 'n0 s0', b => field(b, 'n0 s0').put('corn_crib', -8, -8).put('corn_crib', -8, 0).put('corn_crib', -8, 8).put('corn_crib', 8, -4).put('corn_crib', 8, 4).put('plough', 3.6, 10, 1).put('hay_bale', -3, 12).put('hay_bale', -4.6, 12.4, 1).put('stake_lantern', 5.4, -9).put('corpse', 5.2, 0).put('toolbox', -5.4, 4).put('corn_flat', 0, 0), { doc: true, weight: 1.4, features: NIGHT }),
+    room('barn', 'The Barn', [16, 20, 5.5], 's0 n4', b => b.grid('barn_beam', [-3.5, 3.5], [-6, 0, 6]).wall('w', 'hay_bale', [-7, -5.4, -3.8]).wall('e', 'hay_bale', [4, 5.4]).put('hay_bale', -5.6, -5.4, 0, { y: 0 }).wall('w', 'workbench', 2).wall('w', 'toolbox', 2, { y: 0.95 }).wall('e', 'crate', [-6, -4.8]).put('plough', 3, -2.4, 1).put('scarecrow', -6, 8, 1).put('scarecrow', -4.6, 8.4, 2).wall('e', 'barrel', 0).put('hulk_lantern', 0, -1, 0, { y: 2.6 }).light(0, 0, { kind: 'bulb' }), { weight: 1.2, features: { dark: true } }),
+    room('kitchen', 'Table Laid for One Fewer', [9, 8, 2.7], 'n0 e2', b => b.wall('w', 'kitchen_counter', [-2.4, -0.7]).wall('w', 'stove', 0.7).wall('s', 'fridge', -3.6).dining(0, 0.6).wall('s', 'dresser', 1).wall('e', 'chair', -1).wall('n', 'crate', -3.4).put('papers', 1, -2).wall('w', 'desk_lamp', -2.4, { y: 0.92 }).light(0, 0, { kind: 'bulb' }), { weight: 0.8, features: { dark: true } }),
+    room('truck_camp', 'Outpost Headland', [44, 42, 5], 'n0 s0', b => field(b, 'n0 s0').put('field_tent', -9, -5, 1).put('field_tent', -9, 1, 1).put('campfire', -4, -2).put('meg_table', -8, 7).put('meg_crate', -10.4, 7).put('meg_crate', -10.4, 8.2).put('car', 7, 3).put('stake_lantern', 3, -9).put('stake_lantern', 3, 10).put('barrel', 10, -6).put('radio_station', 9, -8), { role: 'outpost', minDepth: 2, features: NIGHT }),
+    room('clearing', 'The Clearing That Was Cut', [44, 44, 5], 'n0 s0', b => { field(b, 'n0 s0'); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + 0.35; if (Math.abs(Math.sin(a)) > 0.25) b.put('scarecrow', Math.sin(a) * 8, Math.cos(a) * 8, i); } return b.put('door_nowhere', 0, 0, 0, anomaly('door_nowhere')).put('corn_flat', 2, 2).put('corn_flat', -2, -2, 1).put('corn_flat', -2, 3, 2); }, { role: 'anomaly', minDepth: 3, features: NIGHT }),
+    room('still_field', 'Where the Wind Does Not Go', [48, 60, 5], 'n-8 s8', b => rows(field(b, 'n-8 s8'), [[-10, -18, 4, 'z'], [-2, -22, 3, 'z'], [6, -14, 4, 'z'], [-2, 0, 3, 'z'], [10, 10, 2, 'z'], [-14, 10, 3, 'x']]).put('corpse', -6, -10).put('corpse', 2, -4, 1).put('corpse', 14, 4).put('nest', 16, -14).put('crate', -16, 18).put('corn_flat', 2, 8).put('corn_flat', -6, 4, 1).put('stake_lantern', 14, 20), { role: 'deep', doc: true, minDepth: 5, features: { ...NIGHT, fog: 0.3 } }),
+  ],
+  loot: stock(['crate', 'toolbox', 'barrel', 'suitcase', 'fridge', 'kitchen', 'dresser', 'car', 'nest', 'medkit'], {
+    crate: [['component.seeds', 12, 0, 1, 3], ['food.canned_beans', 10], ['tool.rope', 5]], toolbox: [['component.motor', 6], ['weapon.hammer', 5]], suitcase: [['power.battery', 7, 0, 1, 2]], barrel: [['power.fuel_can', 9]], floor: [['component.seeds', 8]],
+  }),
+  jobs: [{ id: 'field_lamps', title: 'Row lanterns', hint: 'Lanterns on stakes, all out. Somebody meant to be able to find the way back. Four of them.', prop: 'row_lantern', count: 4, verb: 'Coaxing the wick', seconds: 4, noise: 4, sound: 'fire', then: ['calm'], prize: prize('gun_safe', 'farmer\'s gun cupboard', RATIONS, [5, 7]), done: 'Four lights in the corn. Whatever was walking one row over has gone back to its own row. In the barn a cupboard unlatches.', rp: 30 }],
+  events: [{ id: 'listening_corn', name: 'the one in the next row', every: [220, 360], lasts: [12, 18], warn: { text: 'The wind drops. Every leaf hangs still except the ones near you. Stop moving.', seconds: 8, sound: 'e_wind' }, unsafe: 'moving', sanity: 1.5, hunt: true, caught: 'The corn gives you away. Stand still.', end: 'The wind picks up and covers you.' }],
+  spawns: [
+    { entity: 'entity.row_walker', weight: 4, minDepth: 1, max: 2, when: 'always' }, { entity: 'entity.hound', weight: 1.6, minDepth: 3, max: 1, when: 'always' }, { entity: 'entity.deathmoth_male', weight: 1.4, minDepth: 1, max: 2, when: 'always' },
+    { entity: 'entity.duller', weight: 1.4, minDepth: 2, max: 1, when: 'lowSanity' }, { entity: 'entity.smiler', weight: 1.2, minDepth: 4, max: 1, when: 'dark' },
+  ],
+  unlock: { key: 'item.key.level_508', docs: 12, hint: 'A twist of corn husk tied with wire. The wheat on Level 10 is full of them, and one was found in a car on Level 80.' },
+  killEvent: { id: 'kill.level_508', text: 'The footsteps in the next row have stopped. You did not stop first.' },
+  radio: 'distorted', megCache: 0.25, outpost: 0.35, scarcity: 0.45,
+  canonNote: 'After Level 508 of the Backrooms wiki, by Endrew1: an endless field of standing corn with dirt tracks and crossroads that turns from day to night, and a presence behind you that may only be in your head. THRESHOLD keeps the night and gives the presence a pair of legs. The barn and the machinery are ours.',
+  wikiUrl: page(508),
+};
