@@ -232,7 +232,7 @@ export class World {
   canSprint(p: Player) { return p.state === 'alive' && p.stamina > 6 && !p.aim && !p.action?.walk && !p.carrying && !p.helping && !p.camera && this.weight(p) <= WEIGHT_CAP; }
   canJump(p: Player) { return p.state === 'alive' && p.stamina > 12 && !p.carrying && !p.helping && !p.hiding && !p.action && this.weight(p) <= WEIGHT_CAP; }
   env(p: Player): MoveEnv {
-    return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canJump: this.canJump(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []), gravity: this.run?.hazard?.on && this.run.rooms.has(p.m.room) ? this.run.hazard.def.gravity ?? 1 : 1 };
+    return { rooms: this.rooms, speed: this.speed(p), canSprint: this.canSprint(p), canJump: this.canJump(p), canPass: (r, d) => this.canPass(p, r, d), extra: id => (id === 'hub' ? this.hubObbs : []), ...(this.run?.hazard?.on && this.run.rooms.has(p.m.room) ? { gravity: this.run.hazard.def.gravity ?? 1, belts: this.run.hazard.def.belts ?? 1 } : {}) };
   }
   canPass(p: Player, r: RoomInst, d: DoorInst): boolean {
     if (!doorPassable(d)) return false;

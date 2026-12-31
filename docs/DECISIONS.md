@@ -62,3 +62,6 @@
 60. **Soldiers came through everywhere.** Any floor can hold one of five army rooms, rare like the M.E.G. ones, rolled on its own dice so known layouts do not move. No flag and no unit: nobody knows whose army it was.
 61. **Guns stay in ordinary places.** An armory lists every gun, so it no longer counts as "placed by hand" when loot is spread, and a test keeps them in drawers, lockers and cars.
 62. **What is in your hands loads first,** ahead of anything in the room.
+63. **Every creature has its own body.** Recoloured stand-ins are gone; `look.like` stays only as a fallback for a creature whose model is not built yet.
+64. **The breaker box has a door.** The first use opens it, the second reaches the breakers, and it stays the way it was left.
+65. **Belts carry people.** A running belt adds its speed to whoever stands on it, and Level 902's hazard reverses them.

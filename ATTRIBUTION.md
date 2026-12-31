@@ -4,7 +4,7 @@ THRESHOLD uses level and entity names, numbers and premises from the **Backrooms
 
 Levels 12, 15, 17, 18, 19, 24, 28, 31, 33, 34, 36, 41, 43, 48, 49, 56, 57, 78, 80, 84, 94, 97, 98, 118, 128, 144, 151 and 211 also draw on the **Backrooms Wiki on Wikidot** (https://backrooms-wiki.wikidot.com) and its contributors, licensed **CC BY-SA 3.0**.
 
-So do Levels 13, 14, 21, 22, 23, 25, 26, 27, 29, 30, 32, 35, 42, 44, 45, 47, 68, 92, 113, 129, 157, 170, 180, 184, 185, 188, 197, 208, 290, 469, 607, 682, 688, 808, 828, 902, 903 and 974, whose pages name these authors (as credited there when read in December 2026):
+So do Levels 13, 14, 21, 22, 23, 25, 26, 27, 29, 30, 32, 35, 42, 44, 45, 47, 68, 92, 113, 129, 157, 170, 180, 184, 185, 188, 197, 208, 290, 469, 607, 682, 688, 808, 828, 902, 903 and 974, and also 54, 64, 71, 72, 88, 235, 249, 251, 288, 307, 405, 427, 448, 456, 463, 508, 532 and 595, whose pages name these authors (as credited there when read in December 2026):
 
 | Level | Page credits | Level | Page credits |
 |---|---|---|---|
@@ -27,6 +27,15 @@ So do Levels 13, 14, 21, 22, 23, 25, 26, 27, 29, 30, 32, 35, 42, 44, 45, 47, 68,
 | 688 | Ascriber | 808 | vallerback, translated by iccaarus |
 | 828 | Klammolt | 902 | Derrick770 |
 | 903 | Natedagreat563; original by an unknown Reddit user | 974 | jikupa, AndromedeadReal |
+| 54 | Stretchsterz; original by Fox"Foxtrot"Carmen | 64 | Stretchsterz; original by an anonymous Fandom user |
+| 71 | Stretchsterz, code help by etoisle | 72 | r a t i f |
+| 88 | LaundryFan_04, r a t i f | 235 | Noodles4Lunch |
+| 249 | LiminalDoctor | 251 | LackDIdea |
+| 288 | InspectingCritters | 307 | doubleaurelian |
+| 405 | Sky3 | 427 | Boring Talking (also given as Greggita Mahayfaio); earlier u/TheUltimm, Xboy1, Egglord1 |
+| 448 | CutTheBirch | 456 | StrangeyBird |
+| 463 | Cosmological | 508 | Endrew1 |
+| 532 | CutTheBirch | 595 | Wondrous Expanse |
 
 - All text in the game was written for the game. No wiki prose, images or audio were copied.
 - Every floor in `packages/content/src/floors` and `packages/content/src/sets` carries the URL of the page it draws on. Levels 214, 217, 240, 261, 304, 318, 333, 361 and 377 were invented for this game and link only to a wiki's front page.

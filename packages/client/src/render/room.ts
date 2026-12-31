@@ -214,7 +214,7 @@ export function buildRoom(inst: RoomInst, mats: Materials, base: BaseView | null
     const lampy = p.kind === 'floor_lamp' || p.kind === 'desk_lamp'; if (lampy) { c.lit = r.chance(f.dark ? 0 : 0.6); if (c.lit) addLight({ x: p.x, y: y + (p.kind === 'floor_lamp' ? 1.45 : 0.34), z: p.z, color: 0xffca86, intensity: p.kind === 'floor_lamp' ? 0.7 : 0.4, range: 5.5, flicker: 0, broken: false, halo: 0.55 }); }
     const gl = (p.on ? (PROP_GLOW as Record<string, [number, number, number, number] | undefined>)[`${p.kind}:on`] : undefined) ?? PROP_GLOW[p.kind]; if (gl) { const q = rotY(0, p.kind === 'street_lamp' ? 0.8 : 0.3, p.rot); addLight({ x: p.x + q.x, y: y + gl[0], z: p.z + q.z, color: gl[1], intensity: gl[2] * 1.3 * (gl[0] > 3 ? 1.9 : 1), range: gl[3], flicker: p.kind === 'campfire' ? 0.3 : 0, broken: false, halo: 0.8 }); }
     if (p.kind === 'campfire') fires.push({ x: p.x, y, z: p.z });
-    g.push(p.x, y, p.z, p.rot); g.fresh = was.fresh.has(p.id); prop(p.kind, c, hashString(p.id), c.lit ?? !f.dark); g.fresh = false; g.pop();
+    g.push(p.x, y, p.z, p.rot); g.fresh = was.fresh.has(p.id); g.live = p.kind === 'fix_breakers' ? 'breakers' : null; prop(p.kind, c, hashString(p.id), c.lit ?? !f.dark); g.fresh = false; g.live = null; g.pop();
   }
   // ---- features
   for (const v of f.vents ?? []) { g.push(v.x, outdoor ? 0.02 : h - 0.02, v.z, 0, outdoor ? -Math.PI / 2 : Math.PI / 2, 0, 1.1); g.push(0, -0.3, 0); buildProp(g, 'vent', { r: rng, accent: 0, wall: 0, roomH: h }); g.pop(); g.pop(); }

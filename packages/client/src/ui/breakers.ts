@@ -20,7 +20,7 @@ export class BreakerPanel implements Panel {
   readonly el: HTMLElement; private sig = ''; private rows = h('div', { class: 'bx-rows' }); private main: HTMLButtonElement; private say = h('p', { class: 'bx-say', role: 'status' }); private fuel = dial('Fuel'); private bank = dial('Bank'); private load = dial('Load');
   constructor(private ctx: Ctx) {
     this.main = h('button', { type: 'button', class: 'bx-main', role: 'switch', onclick: () => this.flip('main', !!this.base?.breakers.includes('main')) }, h('span', null, 'Main'), h('i'));
-    this.el = h('div', { class: 'bx' }, h('div', { class: 'bx-top' }, this.main, this.fuel.el, this.bank.el, this.load.el), this.say, this.rows, h('p', { class: 'mut bx-tip' }, 'Flip a breaker to cut everything on that socket, or switch single machines. Food in a dead fridge spoils faster.'));
+    this.el = h('div', { class: 'bx' }, h('div', { class: 'bx-top' }, this.main, this.fuel.el, this.bank.el, this.load.el), this.say, this.rows, h('p', { class: 'mut bx-tip' }, 'Flip a breaker to cut everything on that socket, or switch single machines. Food in a dead fridge spoils faster.'), h('button', { type: 'button', class: 'btn bx-shut', onclick: () => this.flip('door', false) }, 'Close the box'));
   }
   private get base() { return this.ctx.view()?.base ?? null; }
   private flip(id: string, on: boolean) { this.ctx.send({ t: 'power', id, on }); }

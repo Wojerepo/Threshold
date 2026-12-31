@@ -21,6 +21,8 @@ export interface MoveEnv {
   extra?: (roomId: string) => readonly Obb[];
   /** what the level is doing to everybody's weight just now, 1 = nothing */
   gravity?: number;
+  /** how fast and which way belts run just now: 1 as built, -1 backwards, 0 stopped */
+  belts?: number;
 }
 export interface MoveResult { crossed: { from: string; door: number; to: string; dyaw: number } | null; moved: number; jumped: boolean; /** downward speed on touching down, else 0 */ landed: number }
 export const WALK = 2.5, SPRINT = 4.6, CROUCH = 1.2;
@@ -88,7 +90,8 @@ export function stepMovement(s: MoveState, i: InputCmd, env: MoveEnv): MoveResul
   const k = 1 - Math.exp(-(grounded ? 12 : 7.5) * dt); // less say in where you go once you are off the ground
   s.vx += (want.x - s.vx) * k; s.vz += (want.z - s.vz) * k;
   const cur = room.features.water?.current;
-  const cx = depth > 0.3 && cur ? cur.x : 0, cz = depth > 0.3 && cur ? cur.z : 0;
+  const ride = grounded ? underfoot(footing(room, env), s.x, s.z, s.y) : null, run = ride?.foot?.carry ? rotY(0, -ride.foot.carry * (env.belts ?? 1), ride.rot) : null;
+  const cx = run ? run.x : depth > 0.3 && cur ? cur.x : 0, cz = run ? run.z : depth > 0.3 && cur ? cur.z : 0;
   const total = Math.hypot((s.vx + cx) * dt, (s.vz + cz) * dt);
   const steps = Math.max(grounded ? 1 : Math.ceil(dt / 0.034), Math.ceil(total / 0.2), 1);
   for (let q = 0; q < steps; q++) {

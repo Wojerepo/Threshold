@@ -30,7 +30,7 @@ Several people can add levels at once. Each works on one set (`a` to `k`) and to
 - `rooms` is multiplied by 1.6. Use 18 to 28 for ordinary rooms and 8 to 12 for rooms 80 m long.
 - Text is plain, dry and slightly wrong. No jokes that explain themselves, no em dashes, no real brands, films, games, songs or living people. Never copy wiki prose.
 - Never name another video game anywhere.
-- New creature: borrow an animated model with `look: { like: 'entity.hound', ... }`, a `tint` and a `scale`, and pick the `behavior` closest to it. It needs an `archive.entity.<slug>` entry.
+- New creature: build its model with `art/creatures/beings.py` (people-shaped) or `beasts.py` (the rest). Until then, borrow one with `look: { like: 'entity.hound', ... }`, a `tint` and a `scale`, and pick the `behavior` closest to it. It needs an `archive.entity.<slug>` entry.
 
 ## Things to do, and things that happen
 

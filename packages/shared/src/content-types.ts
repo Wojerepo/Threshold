@@ -290,6 +290,8 @@ export interface HazardDef {
   look?: 'dark' | 'red' | 'flash' | 'quake' | 'fog';
   unsafe?: 'moving' | 'still' | 'standing' | 'light' | 'dark' | 'outdoor' | 'indoor' | 'alone' | 'unhidden';
   hurt?: number; sanity?: number; hunt?: boolean; // per second; hunt: everything hears where you are
+  /** belts run at this many times their speed while it lasts: -2 is backwards and fast */
+  belts?: number;
   /** how heavy everybody is on the whole level while it lasts, 1 = as usual */
   gravity?: number;
   caught?: string; end?: string;

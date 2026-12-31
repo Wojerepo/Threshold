@@ -1,7 +1,7 @@
 import type { LootContainerKind } from './content-types.ts';
 export interface PropDef { w: number; d: number; h: number; solid: boolean; loot?: LootContainerKind; haul?: string; hide?: boolean; draw?: string; /** what it does to whoever is on top of it */ foot?: Footing }
 /** `bounce`: top speed in m/s it can throw you upwards. `high`: can be stood on however tall it is, by anyone who can get up there. `note`: semitones above middle C that a step on it sounds. */
-export interface Footing { bounce?: number; high?: boolean; note?: number }
+export interface Footing { bounce?: number; high?: boolean; note?: number; /** m/s it carries whoever stands on it, along the way the thing points */ carry?: number }
 const p = (w: number, d: number, h: number, solid = true, extra: Omit<PropDef, 'w' | 'd' | 'h' | 'solid'> = {}): PropDef => ({ w, d, h, solid, ...extra });
 import { PROPS_A } from './props_a.ts';
 import { PROPS_B } from './props_b.ts';

@@ -33,12 +33,10 @@
 - Content packs can be registered in code (`registerPack`), but there is no in-game mod loader.
 - Wiki pages for Levels 9 and 11 did not load; those floors rest on the spec's own table. Levels 16, 20, 40 and 52 were designed from their titles alone, because their pages did not load either.
 - Levels 80 and 128 follow the Wikidot versions, not Fandom's. So do the twenty wiki levels added after them. Those pages were read as summaries, and each level's `canonNote` lists what was changed or added.
-- The 16 newest creatures borrow the models of older ones with a new colour and size. Three do not match their descriptions well: the Trenchcleaner has no visible gun, the Collagen Leviathan looks like an anglerfish, and the Blue Knight is a shrouded figure without plate armour.
+- Every creature has its own model now, except the window and the false puddle, which are drawn by code. About 45 of them were seen in stills and motion tests; about 20 of those were also looked at walking or standing in the game's own renderer.
 - The Kitchen Moth can clip low ceilings, and the Mouse can clip door frames.
 - About ten of the newest rooms are slightly over the 60,000-vertex guide.
 - Danger, loot and creature numbers on the thirty newest levels are estimates.
-- The conveyor belts on Level 902 run but do not carry anybody.
 - Many hazards and finished jobs have been played by tests but not looked at on screen.
-- Levels 54, 64, 71, 72, 88, 235, 249, 251, 288, 307, 405, 427, 448, 456 and 463 were checked by tests and stills, not by people. Their page authors still need adding to ATTRIBUTION.md.
-- Unfinished work sits on the branch `set-i`: three dark outdoor levels.
+- Levels 54, 64, 71, 72, 88, 235, 249, 251, 288, 307, 405, 427, 448, 456, 463, 508, 532 and 595 were checked by tests and stills, not by people.
 - About twenty foods and chemicals borrow a model that does not suit them (sandwich, cheese, fried egg, fire salt).

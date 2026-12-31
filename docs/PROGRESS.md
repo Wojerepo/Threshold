@@ -11,7 +11,7 @@
 | 4 Hub systems | Done, with building, upgrades, digging, finishes and hands-on wiring |
 | 5 Research and Archive | Done |
 | 6 Non-Euclidean and glitch | Done |
-| 7 Content | Done, still growing: 108 floors, 1,371 authored rooms and 200 army caches, 62 entities, 556 items |
+| 7 Content | Done, still growing: 111 floors, 1,615 rooms including army caches, 64 entities, 559 items |
 | 8 Terminal | Done |
 | 9 Audio and polish | Built; needs human ears |
 | 10 Hardening | Save tests, soak test, input fuzzing and dedicated server done. Cross-platform launch, signing and real-GPU performance open |

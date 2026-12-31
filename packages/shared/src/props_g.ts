@@ -157,7 +157,7 @@ export const PROPS_G = {
   rooftop_dish: p(1.2, 1.2, 2.4, false),
   rooftop_case: p(1.6, 0.7, 0.8),
   // 902: the conveyors
-  conv_belt: p(2.2, 4.0, 0.5),
+  conv_belt: p(2.2, 4.0, 0.5, true, { foot: { carry: 0.55 } }),
   conv_over: p(2.2, 4.0, 0.9, false),
   conv_crate: p(1.2, 1.2, 1.1, true, { loot: 'crate' }),
   conv_carton: p(0.8, 0.8, 0.6, true, { loot: 'crate' }),

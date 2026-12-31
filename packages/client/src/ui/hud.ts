@@ -46,7 +46,8 @@ export function describe(t: Target, view: GameView, s: Settings): Prompt | null 
       if (p.job) { const j = FLOORS.get(view.run?.floorId ?? '')?.jobs?.find(j => j.id === p.job), prize = p.id.endsWith('-prize'), label = prize ? j?.prize?.name ?? name : p.kind.replaceAll('_', ' ');
         if (prize) return { title: label, lines: [{ key: E, text: p.locked ? 'Try it' : p.looted ? 'Look inside again' : 'Open it' }] };
         return { ...(j?.ordered ? { title: `Stamped ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][(p.step ?? 1) - 1]}` } : {}), lines: [p.on ? { text: 'Done' } : { key: E, text: j?.need && !have(view, j.need) ? `Needs ${itemName(j.need).toLowerCase()}` : `Work the ${label}` }] }; }
-      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' || p.kind === 'fix_breakers' ? `Open ${name}` : `Use ${name}` }, ...(isFixture(p.kind) ? [{ key: F, text: 'Pick it up and move it' }] : [])] };
+      if (p.kind === 'fix_breakers') return view.base?.boxOpen ? { lines: [{ key: E, text: 'Use the breakers' }, { key: F, text: 'Close the breaker box' }] } : { lines: [{ key: E, text: 'Open the breaker box' }] };
+      if (p.kind.startsWith('fix_')) return { lines: [{ key: E, text: p.kind === 'fix_stash' || p.kind === 'fix_archive' ? `Open ${name}` : `Use ${name}` }, ...(isFixture(p.kind) ? [{ key: F, text: 'Pick it up and move it' }] : [])] };
       if (p.kind === 'battery_bank' && view.base) return { title: `Battery bank, ${Math.round(view.base.power.stored)} of ${Math.round(view.base.power.capacity)} stored`, lines: [] };
       if (p.locked) lines.push({ key: E, text: can('pry') ? `Pry open ${name}` : `Force ${name} open (slow and loud)` });
       else if (p.loot && !(p.looted && d.hide)) lines.push({ key: E, text: p.looted ? `Look in ${name} again` : `Search ${name}` });

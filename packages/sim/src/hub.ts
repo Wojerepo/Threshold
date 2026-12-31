@@ -194,13 +194,19 @@ export function addOutlet(w: World, p: Player): boolean {
 }
 export function fixture(w: World, p: Player, kind: string, alt = false) {
   if (alt && isFixture(kind)) { carryOff(w, p, kind); return; }
+  if (kind === 'fix_breakers' && (alt || !w.save.base.boxOpen)) { doorOf(w, p, !alt); return; } // first the door, then what is behind it
   const s = { fix_selector: 'selector', fix_terminal: 'terminal', fix_archive: 'archive', fix_stash: 'stash', fix_breakers: 'breakers' }[kind]; if (!s) return;
   if (s === 'terminal' && (w.power.state === 'blackout' || w.save.base.breakers?.includes('main'))) { w.toast(p, 'The terminal is dead.', 'warn'); return; }
   p.station = s; if (s === 'stash') { p.open = 'c:stash'; w.touchInv(p); } w.emit(p, { e: 'sound', key: s === 'terminal' ? 'terminal' : s === 'archive' ? 'page' : 'click' });
 }
+/** Swing the breaker box open or shut. Shutting it takes everybody's hands out of it. */
+function doorOf(w: World, p: Player, open: boolean) {
+  if (!!w.save.base.boxOpen === open) return; w.save.base.boxOpen = open; w.sound(open ? 'open_container' : 'clank', 'hub', p.m.x, p.m.z, 0.5);
+  if (!open) for (const q of w.players.values()) if (q.station === 'breakers') q.station = null; w.touchBase();
+}
 /** Flip something at the breaker box. */
 export function breaker(w: World, p: Player, id: string, on: boolean) {
-  if (p.station !== 'breakers' || p.m.room !== 'hub') return; const B = w.save.base, f = B.furniture.find(f => f.uid === id);
+  if (p.station !== 'breakers' || p.m.room !== 'hub') return; if (id === 'door') { doorOf(w, p, on); return; } const B = w.save.base, f = B.furniture.find(f => f.uid === id);
   if (f) { if (!wired(fdef(f))) return; f.on = on; } else if (id === 'main' || B.outlets.some(o => o.id === id)) { const s = new Set(B.breakers ?? []); if (on) s.delete(id); else s.add(id); B.breakers = [...s].filter(x => x === 'main' || B.outlets.some(o => o.id === x)); } else return;
   w.sound(id === 'main' ? (on ? 'power_up' : 'power_down') : 'click', 'hub', p.m.x, p.m.z); tickPower(w, 0); w.touchBase();
 }
@@ -473,7 +479,7 @@ export function command(w: World, p: Player, c: Command) {
 export function view(w: World): BaseView {
   const S = w.save, T = HUB_TIERS[S.base.tier + 1];
   return structuredClone({
-    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: ends(w), containers: { stash: S.stash, ...S.containers }, power: w.power, breakers: w.save.base.breakers ?? [],
+    rev: w.baseRev, tier: S.base.tier, dug: S.base.dug, finish: S.base.finish, lift: S.base.lift, name: S.name, furniture: S.base.furniture.map(f => ({ ...f, ...(w.powered.get(f.uid) ?? { powered: false, volt: 0 }) })), outlets: ends(w), containers: { stash: S.stash, ...S.containers }, power: w.power, breakers: w.save.base.breakers ?? [], boxOpen: !!w.save.base.boxOpen,
     rc: S.economy.rc, catalog: S.economy.catalog, refreshIn: Math.max(0, S.economy.refreshAt - w.time), rp: S.research.rp, archive: S.research.archive, blueprints: S.research.blueprints, unlocked: S.research.unlocked, milestones: S.research.milestones,
     undeveloped: [...w.players.values()].reduce((a, p) => a + [p.g.hands, ...w.packs(p).flatMap(c => c.items)].reduce((b, i) => b + (i?.shots?.length ?? 0), 0), 0) + S.stash.items.reduce((a, i) => a + (i.shots?.length ?? 0), 0),
     selected: w.selected, caches: S.caches.map(c => ({ floorId: c.floorId, owner: c.owner, count: c.items.length })), legacy: S.legacy, difficulty: S.difficulty, stats: S.stats, submitted: S.economy.submitted, reinforce: T ? { cost: T.cost, label: T.name } : null,

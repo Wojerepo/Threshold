@@ -14,7 +14,7 @@ export class Traffic {
   }
   at(i: number) { return this.list[i]!; }
 }
-export interface Stir { t: number; dt: number; room: string; traffic: Traffic; /** less of everything that is only for show */ calm: boolean; /** the ground is shaking, 0..1 */ shake: number; /** names of what is open just now */ open: ReadonlySet<string>; /** what is being forced, and how far along */ forced: { id: string; k: number } | null; ex: number; ez: number; /** the lights are on */ power: number }
+export interface Stir { t: number; dt: number; room: string; traffic: Traffic; /** less of everything that is only for show */ calm: boolean; /** the ground is shaking, 0..1 */ shake: number; /** names of what is open just now */ open: ReadonlySet<string>; /** how fast belts run, 1 = as built */ belts: number; /** what is being forced, and how far along */ forced: { id: string; k: number } | null; ex: number; ez: number; /** the lights are on */ power: number }
 interface Live { m: Motion; at: THREE.Matrix4; pre: THREE.Matrix4 | null; x: number; z: number; meshes: THREE.InstancedMesh[]; /** cut-out cloth and paper: drawn one by one, since many at once means grass */ single: THREE.Mesh | null; i: number; a: number; b: number; va: number; vb: number; k: number; v: number; t0: number; ph: number; still: boolean }
 const M = new THREE.Matrix4(), R = new THREE.Matrix4(), E = new THREE.Euler(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = new THREE.Vector3();
 
@@ -38,7 +38,7 @@ export class Parts {
       switch (m.how) {
         case 'spin': { const a = (t * m.rate * (o.calm && Math.abs(m.rate) > 2 ? 0.4 : 1) + l.ph) % 6.2832; if (m.axis === 'x') R.makeRotationX(a); else if (m.axis === 'y') R.makeRotationY(a); else R.makeRotationZ(a); break; }
         case 'hand': { const s = Math.floor(t), u = t - s, q = m.beat ? s + 1 - Math.exp(-u * 26) * Math.cos(u * 70) : t; R.makeRotationZ(-(m.at + ((q * m.rate) / 60) * 6.2832) % 6.2832); break; }
-        case 'belt': { const d = (((t * m.speed + (m.phase ?? 0) * m.pitch) % m.pitch) + m.pitch) % m.pitch; R.makeTranslation(0, 0, -d); break; }
+        case 'belt': { l.a += m.speed * o.belts * dt; const d = (((l.a + (m.phase ?? 0) * m.pitch) % m.pitch) + m.pitch) % m.pitch; R.makeTranslation(0, 0, -d); break; }
         case 'bob': R.makeRotationFromEuler(E.set(0.06 * Math.sin(t * 0.9 + l.ph), 0.12 * Math.sin(t * 0.23 + l.ph), 0.06 * Math.sin(t * 1.1 + l.ph * 2))); R.setPosition(0, m.amp * Math.sin(t * 1.3 + l.ph), 0); break;
         case 'hum': { const a = m.amp * (o.calm ? 0.35 : 1) * (0.8 + 0.2 * Math.sin(t * 1.7 + l.ph)); R.makeRotationFromEuler(E.set(a * 0.5 * Math.sin(t * 131 + l.ph), 0, a * 0.5 * Math.sin(t * 113))); R.setPosition(a * Math.sin(t * 139), a * (0.5 + 0.5 * Math.sin(t * 127 + l.ph)), a * 0.6 * Math.sin(t * 121 + 1)); break; }
         case 'hang': case 'rock': write = this.swing(l, m, o, dt); break;

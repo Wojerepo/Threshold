@@ -5,7 +5,7 @@ import type { InputCmd } from './movement.ts';
 import type { EmoteView } from './emotes.ts';
 import type { Finish, Zone } from './finishes.ts';
 import type { FurnitureSave, OutletSave, ArchiveSave, CatalogSlot, Difficulty, LegacyBucket, Look } from './save.ts';
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 export const MAX_PLAYERS = 6;
 export const TICK_HZ = 20;
 
@@ -146,7 +146,7 @@ export interface BaseView {
   outlets: OutletSave[];
   containers: Record<string, Container>; // 'stash' and furniture uids
   power: { stored: number; capacity: number; generation: number; draw: number; state: 'ok' | 'brownout' | 'blackout'; /** fuel burned a minute right now */ burn: number; /** the auto-start relay is resting the generators; the load shedder has cut the comforts */ held: boolean; shed: boolean };
-  breakers: string[];
+  breakers: string[]; boxOpen: boolean;
   rc: number; /** left out when it has not changed since the last base sent */ catalog: CatalogSlot[]; refreshIn: number;
   rp: number; archive: Record<string, ArchiveSave>; blueprints: string[]; unlocked: string[]; milestones: string[];
   undeveloped: number;

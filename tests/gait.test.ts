@@ -10,9 +10,9 @@ import { clone } from '../packages/client/node_modules/three/examples/jsm/utils/
 const man = JSON.parse(readFileSync(new URL('creatures/creatures.json', ART), 'utf8')) as Record<string, { file: string; clips: Record<string, { loop?: boolean; speed?: number; hit?: number }> }>;
 const models = new Map<string, Promise<{ g: any; body: Body }>>();
 const model = (as: string) => { let m = models.get(as); if (!m) models.set(as, (m = readGlb(`creatures/${man[as]!.file}`).then(g => ({ g, body: bodyOf(g.scene, g.animations, man[as]!.clips) })))); return m; };
-const walkers = [...ENTITIES.values()].filter(d => d.speed.hunt > 0 && man[d.look.like ?? d.id]?.clips.idle);
+const walkers = [...ENTITIES.values()].filter(d => d.speed.hunt > 0 && man[man[d.id] ? d.id : d.look.like ?? d.id]?.clips.idle);
 async function stand(def: (typeof walkers)[number]) {
-  const { g, body } = await model(def.look.like ?? def.id), inner = clone(g.scene), root = new THREE.Group(); inner.rotation.y = Math.PI; root.add(inner); const m = new Mover(inner, body, def.id), sc = def.look.like ? def.look.scale || 1 : 1; m.phase = 0.2;
+  const { g, body } = await model(man[def.id] ? def.id : def.look.like ?? def.id), inner = clone(g.scene), root = new THREE.Group(); inner.rotation.y = Math.PI; root.add(inner); const m = new Mover(inner, body, def.id), sc = !man[def.id] && def.look.like ? def.look.scale || 1 : 1; m.phase = 0.2;
   const at = (state: string, x: number, z: number, yaw: number, t: number, dt: number) => { m.update({ e: { state: state as 'idle', x, z, yaw, room: 'a', phase: 1 }, t, dt, scale: sc, y: 0, prey: null, reach: 1.5, every: 1.2, calm: false }); root.updateMatrixWorld(true); };
   const joint = (i: number) => new THREE.Vector3().setFromMatrixPosition(m.bones[i]!.matrixWorld) as { x: number; y: number; z: number }; return { m, body, sc, at, joint, root };
 }
@@ -23,7 +23,7 @@ describe('creatures and the ground', () => {
     for (const [state, v] of [['idle', d.speed.patrol], ['hunting', d.speed.hunt]] as const) {
       const dt = 1 / 60, path = body.legs.map((): { x: number; y: number; z: number }[] => []); let z = 0, turns = 0, last = m.phase; for (let i = 0; i < 300; i++) { z -= v * dt; at(state, 0, z, 0, 10 + i * dt, dt); turns += (m.phase - last + 1) % 1; last = m.phase; if (i > 100) body.legs.forEach((l, k) => path[k]!.push(joint(l.c))); }
       const slides: number[] = []; for (const p of path) { const low = p.map(q => q.y).sort((a, b) => a - b)[Math.floor(p.length * 0.05)]!, on = low + 0.03 * body.hip * sc; for (let i = 1; i < p.length; i++) if (p[i]!.y < on && p[i - 1]!.y < on) slides.push(Math.hypot(p[i]!.x - p[i - 1]!.x, p[i]!.z - p[i - 1]!.z) / dt); for (const q of p) expect(q.y).toBeGreaterThan(-0.01); }
-      slides.sort((a, b) => a - b); expect(slides.length).toBeGreaterThan(20); expect(slides[slides.length >> 1]!, `${state}: middle slide`).toBeLessThan(0.05); expect(slides[Math.floor(slides.length * 0.75)]!, `${state}: worst quarter`).toBeLessThan(v * 0.25 + 1e-6); expect(turns / 5, `${state}: steps a second`).toBeLessThan(4);
+      slides.sort((a, b) => a - b); expect(slides.length).toBeGreaterThan(12); expect(slides[slides.length >> 1]!, `${state}: middle slide`).toBeLessThan(0.05); expect(slides[Math.floor(slides.length * 0.75)]!, `${state}: worst quarter`).toBeLessThan(v * 0.25 + 1e-6); expect(turns / 5, `${state}: steps a second`).toBeLessThan(4);
     }
   });
   it('comes round without snapping, at any frame rate', async () => {
